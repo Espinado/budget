@@ -77,8 +77,8 @@
         $planIncome = (int) $figures->plannedIncome;
         $planExpense = (int) $figures->plannedExpense + (int) $expenseGroups->sum(fn ($group) => $group->overspend());
         $periodBalance = $planIncome - $planExpense;
-        // Closed months show operating wallets (not savings). Ledger actualClosing
-        // ignores transfers into Копилка, so it diverges from «Всего денег на счетах».
+        // Closed months: operating wallets as of period end (savings excluded).
+        // cashNow is already reconstructed through ends_on in Dashboard::postedBalances.
         $forecast = $periodEnded ? $cashNow : $previousBalance + $stillIncome - $stillExpense;
         $pieSlices = [];
         foreach ($expenseGroups as $group) {

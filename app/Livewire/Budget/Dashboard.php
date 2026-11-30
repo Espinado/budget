@@ -3,10 +3,13 @@
 namespace App\Livewire\Budget;
 
 use App\Enums\AccountRole;
-use App\Enums\DebtKind;
 use App\Enums\CashflowType;
 use App\Enums\DebtDirection;
+use App\Enums\DebtKind;
+use App\Livewire\Concerns\NormalizesMoneyInput;
+use App\Livewire\Concerns\PresentsDayFirstDates;
 use App\Models\Account;
+use App\Models\AccountInterestEntry;
 use App\Models\BudgetPeriod;
 use App\Models\Category;
 use App\Models\Debt;
@@ -14,15 +17,14 @@ use App\Models\Household;
 use App\Models\PlanLine;
 use App\Models\Transaction;
 use App\Models\Transfer;
+use App\Rules\AppDay;
+use App\Services\Budget\CategorySnapshot;
 use App\Services\Budget\DebtBook;
 use App\Services\Budget\FamilyActivity;
 use App\Services\Budget\PeriodCalendar;
 use App\Services\Budget\PeriodGenerator;
 use App\Services\Budget\PeriodSummary;
 use App\Services\Budget\Solvency;
-use App\Livewire\Concerns\NormalizesMoneyInput;
-use App\Livewire\Concerns\PresentsDayFirstDates;
-use App\Rules\AppDay;
 use App\Support\AppDate;
 use App\Support\CategoryIcons;
 use App\Support\CategoryTree;
@@ -42,6 +44,7 @@ class Dashboard extends Component
     use NormalizesMoneyInput;
     use PresentsDayFirstDates;
     use WithFileUploads;
+
     #[Url(as: 'period')]
     public ?int $periodId = null;
 
@@ -1400,7 +1403,7 @@ class Dashboard extends Component
 
         $transaction->loadMissing('category');
         $phrase = $this->factPhrase($transaction->type, (int) $transaction->amount_cents, $transaction->category->name ?? __('без категории'));
-        app(\App\Services\Budget\DebtBook::class)->reopen($transaction);
+        app(DebtBook::class)->reopen($transaction);
         $transaction->account?->apply($transaction->type, -$transaction->amount_cents);
         $transaction->delete();
         $this->tellFamily(__('удалён ').$phrase);
@@ -1463,7 +1466,10 @@ class Dashboard extends Component
         $today = $now->startOfDay();
         $figures = $summary->figures($period);
         $accounts = $period->household->accounts()->orderBy('sort')->get();
-        $walletBalances = $this->postedBalances($accounts);
+        $through = $today->toDateString() > $period->ends_on->toDateString()
+            ? CarbonImmutable::parse($period->ends_on)->startOfDay()
+            : null;
+        $walletBalances = $this->postedBalances($accounts, $through);
         $cashNow = $accounts->isEmpty()
             ? $figures->actualClosing()
             : (int) $accounts
@@ -1847,15 +1853,68 @@ class Dashboard extends Component
      * Money already posted. The operation date does not put it back:
      * a payment dated later has still left the account.
      *
+     * When $through is set (closed month), undo activity dated after that day
+     * so the badge and wallet list match the period end, not today's wallets.
+     *
      * @param  Collection<int, Account>  $accounts
      * @return array<int, int>
      */
-    private function postedBalances(Collection $accounts): array
+    private function postedBalances(Collection $accounts, ?CarbonImmutable $through = null): array
     {
         $balances = [];
 
         foreach ($accounts as $account) {
             $balances[$account->id] = (int) $account->balance_cents;
+        }
+
+        if ($through === null || $balances === []) {
+            return $balances;
+        }
+
+        $ids = array_keys($balances);
+        $day = $through->toDateString();
+
+        $transactions = Transaction::query()
+            ->whereIn('account_id', $ids)
+            ->whereDate('occurred_on', '>', $day)
+            ->get(['account_id', 'type', 'amount_cents']);
+
+        foreach ($transactions as $transaction) {
+            $amount = (int) $transaction->amount_cents;
+            $balances[(int) $transaction->account_id] += $transaction->type->increasesBalance()
+                ? -$amount
+                : $amount;
+        }
+
+        $transfers = Transfer::query()
+            ->where(function ($query) use ($ids): void {
+                $query->whereIn('from_account_id', $ids)
+                    ->orWhereIn('to_account_id', $ids);
+            })
+            ->whereDate('occurred_on', '>', $day)
+            ->get(['from_account_id', 'to_account_id', 'amount_cents']);
+
+        foreach ($transfers as $transfer) {
+            $amount = (int) $transfer->amount_cents;
+            $fromId = (int) $transfer->from_account_id;
+            $toId = (int) $transfer->to_account_id;
+
+            if (array_key_exists($fromId, $balances)) {
+                $balances[$fromId] += $amount;
+            }
+
+            if (array_key_exists($toId, $balances)) {
+                $balances[$toId] -= $amount;
+            }
+        }
+
+        $interest = AccountInterestEntry::query()
+            ->whereIn('account_id', $ids)
+            ->whereDate('accrued_on', '>', $day)
+            ->get(['account_id', 'amount_cents']);
+
+        foreach ($interest as $entry) {
+            $balances[(int) $entry->account_id] -= (int) $entry->amount_cents;
         }
 
         return $balances;
@@ -1904,8 +1963,8 @@ class Dashboard extends Component
     }
 
     /**
-     * @param  Collection<int, \App\Services\Budget\CategorySnapshot>  $groups
-     * @return Collection<int, \App\Services\Budget\CategorySnapshot>
+     * @param  Collection<int, CategorySnapshot>  $groups
+     * @return Collection<int, CategorySnapshot>
      */
     private function ofType(Collection $groups, CashflowType $type): Collection
     {

@@ -160,13 +160,34 @@ class BudgetPeriodTest extends TestCase
 
         $this->travelTo(CarbonImmutable::parse('2026-11-02 12:00:00', 'Europe/Riga'));
 
+        $food = $household->categories()->where('name', 'Питание')->firstOrFail();
+        $cash = $household->accounts()->where('name', 'Наличные')->firstOrFail();
+        app(PeriodGenerator::class)->record(
+            $household,
+            $food,
+            CashflowType::Expense,
+            2_000,
+            CarbonImmutable::parse('2026-11-02', 'Europe/Riga'),
+            'после закрытия',
+            null,
+            $user->id,
+            $cash,
+        );
+
+        $this->assertSame(10_274, (int) $household->accounts()
+            ->orderBy('sort')
+            ->get()
+            ->filter(fn ($account) => $account->role !== AccountRole::Savings)
+            ->sum(fn ($account) => (int) $account->fresh()->balance_cents));
+
         $this->actingAs($user)
             ->get('/budget?period='.$october->id)
             ->assertOk()
             ->assertSee('Баланс Октябрь 2026')
             ->assertSee('Столько денег было в кошельках в конце месяца.')
             ->assertSee(money($operating))
-            ->assertDontSee(money($ledger));
+            ->assertDontSee(money($ledger))
+            ->assertDontSee(money(10_274));
     }
 
     public function test_a_transfer_moves_money_between_accounts_without_changing_the_budget(): void
