@@ -18,6 +18,8 @@ use App\Services\Budget\PeriodSummary;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DemoBudgetSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -117,6 +119,75 @@ class BudgetPeriodTest extends TestCase
             ->assertSee('172,74')
             ->assertSee('50,00')
             ->assertDontSee('222,74');
+    }
+
+    public function test_a_closed_month_balance_matches_operating_wallets_not_the_ledger(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
+        $this->seed(DemoBudgetSeeder::class);
+
+        $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
+        $household = $user->currentHousehold();
+        $debit = $household->accounts()->where('name', 'Luminor Debet')->firstOrFail();
+        $savings = $household->accounts()->create([
+            'name' => 'Копилка',
+            'kind' => 'bank',
+            'role' => AccountRole::Savings,
+            'balance_cents' => 0,
+            'sort' => 40,
+        ]);
+        $october = app(PeriodGenerator::class)->periodFor($household, CarbonImmutable::now($household->timezone));
+
+        Livewire::actingAs($user)
+            ->withQueryParams(['period' => $october->id])
+            ->test(Dashboard::class)
+            ->call('openTransfer')
+            ->set('transferFromId', $debit->id)
+            ->set('transferToId', $savings->id)
+            ->set('transferAmount', '50,00')
+            ->call('transferFunds')
+            ->assertHasNoErrors();
+
+        $operating = (int) $household->accounts()
+            ->orderBy('sort')
+            ->get()
+            ->filter(fn ($account) => $account->role !== AccountRole::Savings)
+            ->sum(fn ($account) => (int) $account->fresh()->balance_cents);
+        $ledger = app(PeriodSummary::class)->figures($october->fresh())->actualClosing();
+
+        $this->assertSame(12_274, $operating);
+        $this->assertSame(17_274, $ledger);
+
+        $this->travelTo(CarbonImmutable::parse('2026-11-02 12:00:00', 'Europe/Riga'));
+
+        $food = $household->categories()->where('name', 'Питание')->firstOrFail();
+        $cash = $household->accounts()->where('name', 'Наличные')->firstOrFail();
+        app(PeriodGenerator::class)->record(
+            $household,
+            $food,
+            CashflowType::Expense,
+            2_000,
+            CarbonImmutable::parse('2026-11-02', 'Europe/Riga'),
+            'после закрытия',
+            null,
+            $user->id,
+            $cash,
+        );
+
+        $this->assertSame(10_274, (int) $household->accounts()
+            ->orderBy('sort')
+            ->get()
+            ->filter(fn ($account) => $account->role !== AccountRole::Savings)
+            ->sum(fn ($account) => (int) $account->fresh()->balance_cents));
+
+        $this->actingAs($user)
+            ->get('/budget?period='.$october->id)
+            ->assertOk()
+            ->assertSee('Баланс Октябрь 2026')
+            ->assertSee('Столько денег было в кошельках в конце месяца.')
+            ->assertSee(money($operating))
+            ->assertDontSee(money($ledger))
+            ->assertDontSee(money(10_274));
     }
 
     public function test_a_transfer_moves_money_between_accounts_without_changing_the_budget(): void
@@ -1558,7 +1629,7 @@ class BudgetPeriodTest extends TestCase
 
     public function test_income_and_expense_can_be_added_from_the_buttons_above_the_table(): void
     {
-        \Illuminate\Support\Facades\Storage::fake('public');
+        Storage::fake('public');
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -1581,7 +1652,7 @@ class BudgetPeriodTest extends TestCase
             ->assertHasErrors(['quickAccountId'])
             ->set('quickAccountId', $cash->id)
             ->set('quickNote', 'киоск')
-            ->set('quickReceipt', \Illuminate\Http\UploadedFile::fake()->image('check.jpg'))
+            ->set('quickReceipt', UploadedFile::fake()->image('check.jpg'))
             ->call('saveQuick')
             ->assertHasNoErrors()
             ->assertSet('quickKind', null)
@@ -1603,11 +1674,11 @@ class BudgetPeriodTest extends TestCase
             ->assertHasNoErrors()
             ->assertSet('quickKind', null);
 
-        $expense = \App\Models\Transaction::query()->where('household_id', $household->id)->where('note', 'киоск')->firstOrFail();
+        $expense = Transaction::query()->where('household_id', $household->id)->where('note', 'киоск')->firstOrFail();
         $this->assertSame(450, $expense->amount_cents);
         $this->assertSame($cigarettes->id, $expense->category_id);
         $this->assertNotNull($expense->receipt_path);
-        \Illuminate\Support\Facades\Storage::disk('public')->assertExists($expense->receipt_path);
+        Storage::disk('public')->assertExists($expense->receipt_path);
 
         $debit = $household->accounts()->where('name', 'Luminor Debet')->firstOrFail();
         $balance = $debit->fresh()->balance_cents;
@@ -1619,8 +1690,8 @@ class BudgetPeriodTest extends TestCase
         $this->assertNotNull($expense->fresh());
         $this->assertSame($balance, $debit->fresh()->balance_cents);
 
-        $this->assertSame(2000, \App\Models\Transaction::query()->where('household_id', $household->id)->where('note', 'аванс')->value('amount_cents'));
-        $this->assertSame(75, \App\Models\Transaction::query()->where('household_id', $household->id)->where('note', 'мелочь')->value('amount_cents'));
+        $this->assertSame(2000, Transaction::query()->where('household_id', $household->id)->where('note', 'аванс')->value('amount_cents'));
+        $this->assertSame(75, Transaction::query()->where('household_id', $household->id)->where('note', 'мелочь')->value('amount_cents'));
     }
 
     public function test_a_dot_in_an_amount_is_rewritten_to_a_comma(): void
