@@ -1,10 +1,5 @@
 @php
     $periodEnded = ! $progress['underway'] && $progress['remaining'] === 0;
-    $shown = $periodEnded ? $figures->actualClosing() : $cashNow;
-    $target = $figures->plannedClosing();
-    $delta = $target - $shown;
-    $scale = max($target, 1);
-    $nowPct = (int) max(0, min(100, round($shown / $scale * 100)));
     $periodPct = $progress['length'] > 0 ? (int) round($progress['elapsed'] / $progress['length'] * 100) : 0;
     $incomePct = $figures->plannedIncome > 0 ? (int) min(100, round($figures->actualIncome / $figures->plannedIncome * 100)) : 0;
     $expensePct = $figures->plannedExpense > 0 ? (int) min(100, round($figures->actualExpense / $figures->plannedExpense * 100)) : ($figures->actualExpense > 0 ? 100 : 0);
@@ -82,7 +77,9 @@
         $planIncome = (int) $figures->plannedIncome;
         $planExpense = (int) $figures->plannedExpense + (int) $expenseGroups->sum(fn ($group) => $group->overspend());
         $periodBalance = $planIncome - $planExpense;
-        $forecast = $periodEnded ? $figures->actualClosing() : $previousBalance + $stillIncome - $stillExpense;
+        // Closed months show operating wallets (not savings). Ledger actualClosing
+        // ignores transfers into Копилка, so it diverges from «Всего денег на счетах».
+        $forecast = $periodEnded ? $cashNow : $previousBalance + $stillIncome - $stillExpense;
         $pieSlices = [];
         foreach ($expenseGroups as $group) {
             if ($group->category->parent_id !== null) {
