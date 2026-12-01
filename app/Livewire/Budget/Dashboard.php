@@ -1479,14 +1479,17 @@ class Dashboard extends Component
         $priorPlans = collect();
 
         $openPeriod = app(PeriodGenerator::class)->periodFor($period->household, $today);
-        $monthNext = $today->lt($period->starts_on)
-            && CarbonImmutable::parse($openPeriod->ends_on)->addDay()->toDateString() === $period->starts_on->toDateString();
+        $asOfDay = $today->toDateString();
+        $periodStart = $period->starts_on->toDateString();
+        $periodEnd = $period->ends_on->toDateString();
+        $monthNext = $asOfDay < $periodStart
+            && CarbonImmutable::parse($openPeriod->ends_on)->addDay()->toDateString() === $periodStart;
 
-        if ($today->lt($period->starts_on)) {
+        if ($asOfDay < $periodStart) {
             $earlier = BudgetPeriod::query()
                 ->where('household_id', $period->household_id)
-                ->whereDate('ends_on', '>=', $today->toDateString())
-                ->whereDate('starts_on', '<', $period->starts_on->toDateString())
+                ->whereDate('ends_on', '>=', $asOfDay)
+                ->whereDate('starts_on', '<', $periodStart)
                 ->orderBy('starts_on')
                 ->get()
                 ->map(function (BudgetPeriod $item) use ($summary, $cashNow, &$carried) {
@@ -1503,10 +1506,32 @@ class Dashboard extends Component
                 ->values();
             $previous = $earlier->last();
 
-            if ($previous !== null && $today->toDateString() >= $previous['starts_on'] && ($earlier->count() > 1 || $previous['carry'] !== 0)) {
+            if ($previous !== null && $asOfDay >= $previous['starts_on'] && ($earlier->count() > 1 || $previous['carry'] !== 0)) {
                 $priorPlans = collect([[
                     'label' => $previous['label'],
                     'net' => $previous['net'],
+                ]]);
+            }
+        } elseif ($asOfDay <= $periodEnd) {
+            // Open/current month: also show the closed prior month's operating wallets
+            // as of its ends_on (same rule as after PR #1), next to this month's forecast.
+            $previous = BudgetPeriod::query()
+                ->where('household_id', $period->household_id)
+                ->whereDate('ends_on', CarbonImmutable::parse($period->starts_on)->subDay()->toDateString())
+                ->first();
+
+            if ($previous !== null) {
+                $priorThrough = CarbonImmutable::parse($previous->ends_on)->startOfDay();
+                $priorWallets = $this->postedBalances($accounts, $priorThrough);
+                $priorCash = $accounts->isEmpty()
+                    ? $summary->figures($previous)->actualClosing()
+                    : (int) $accounts
+                        ->filter(fn (Account $account) => $account->role !== AccountRole::Savings)
+                        ->sum(fn (Account $account) => $priorWallets[$account->id] ?? 0);
+
+                $priorPlans = collect([[
+                    'label' => ru_month($previous->starts_on),
+                    'net' => $priorCash,
                 ]]);
             }
         }
