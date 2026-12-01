@@ -106,27 +106,23 @@
             .fm-top > a span { white-space: nowrap; }
             .fm-icon-rows {
                 display: flex;
-                flex-direction: column;
                 margin-top: 0.85rem;
                 padding-top: 0.85rem;
                 border-top: 1px solid rgba(28, 25, 23, 0.18);
-                gap: 0;
             }
             .fm-icon-row {
                 display: flex;
+                flex-wrap: nowrap;
                 align-items: center;
                 justify-content: space-between;
+                width: 100%;
             }
-            .fm-icon-row + .fm-icon-row {
-                margin-top: 0.85rem;
-                padding-top: 0.85rem;
-                border-top: 1px solid rgba(28, 25, 23, 0.18);
-            }
-            .fm-icon-row form { display: inline-flex; margin: 0; }
+            .fm-icon-row form { display: inline-flex; margin: 0; flex: 0 0 auto; }
+            .fm-icon-row > a { flex: 0 0 auto; }
             @media (min-width: 768px) {
                 .fm-top { flex-direction: row; align-items: center; justify-content: space-between; gap: 1.5rem; }
-                .fm-icon-rows { margin-top: 0; padding-top: 0; border-top: 0; min-width: 17rem; }
-                .fm-icon-row { justify-content: flex-end; gap: 0.25rem; }
+                .fm-icon-rows { margin-top: 0; padding-top: 0; border-top: 0; }
+                .fm-icon-row { justify-content: flex-end; gap: 0.25rem; width: auto; }
             }
         </style>
         <header class="border-b border-stone-900/5 bg-paper/90 backdrop-blur">
@@ -156,8 +152,6 @@
                                 <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.78 7.78 5.5 5.5 0 0 1 7.78-7.78zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path>
                             </svg>
                         </a>
-                    </div>
-                    <div class="fm-icon-row">
                         <a href="{{ route('settings', array_filter(['period' => request('period')])) }}" title="{{ __('Настройки') }}" aria-label="{{ __('Настройки') }}" class="inline-grid place-items-center rounded-full text-sky-800 {{ request()->routeIs('settings') ? 'bg-white' : 'hover:bg-white' }}" style="width: 2.75rem; height: 2.75rem">
                             <svg class="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <circle cx="12" cy="12" r="3"></circle>
