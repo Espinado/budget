@@ -188,6 +188,16 @@ class BudgetPeriodTest extends TestCase
             ->assertSee(money($operating))
             ->assertDontSee(money($ledger))
             ->assertDontSee(money(10_274));
+
+        $november = app(PeriodGenerator::class)->periodFor($household, CarbonImmutable::now($household->timezone));
+
+        $this->actingAs($user)
+            ->get('/budget?period='.$november->id)
+            ->assertOk()
+            ->assertSee('Баланс Октябрь 2026')
+            ->assertSee(money($operating))
+            ->assertSee('Баланс Ноябрь 2026')
+            ->assertDontSee('Столько денег было в кошельках в конце месяца.');
     }
 
     public function test_a_transfer_moves_money_between_accounts_without_changing_the_budget(): void
@@ -288,6 +298,7 @@ class BudgetPeriodTest extends TestCase
 
     public function test_a_future_month_assumes_the_open_plan_will_be_spent(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -313,7 +324,7 @@ class BudgetPeriodTest extends TestCase
         );
 
         $this->actingAs($user)
-            ->get('/?period='.$next->id)
+            ->get('/budget?period='.$next->id)
             ->assertOk()
             ->assertDontSee('Всего денег на счетах')
             ->assertDontSee('Накопления')
@@ -328,7 +339,7 @@ class BudgetPeriodTest extends TestCase
         $later = $generator->periodAfter($next);
 
         $this->actingAs($user)
-            ->get('/?period='.$later->id)
+            ->get('/budget?period='.$later->id)
             ->assertOk()
             ->assertDontSee('Баланс '.ru_month($next->starts_on))
             ->assertDontSee('Баланс '.ru_month($current->starts_on))
@@ -339,6 +350,7 @@ class BudgetPeriodTest extends TestCase
 
     public function test_on_the_first_unspent_money_is_credited_to_the_new_month(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -353,12 +365,59 @@ class BudgetPeriodTest extends TestCase
         $this->travelTo(CarbonImmutable::parse($current->ends_on)->addDay()->startOfDay());
 
         $this->actingAs($user)
-            ->get('/?period='.$next->id)
+            ->get('/budget?period='.$next->id)
             ->assertOk()
             ->assertSee('172,74')
             ->assertSee('1 206,70')
-            ->assertDontSee('Октябрь 2026')
+            ->assertSee('Баланс Октябрь 2026')
+            ->assertSee('Баланс Ноябрь 2026')
             ->assertDontSee('−312,49');
+    }
+
+    public function test_an_open_current_month_shows_the_closed_prior_balance_too(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
+        $this->seed(DemoBudgetSeeder::class);
+
+        $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
+        $household = $user->currentHousehold();
+        $generator = app(PeriodGenerator::class);
+        $october = $generator->periodFor($household, CarbonImmutable::now($household->timezone));
+        $debit = $household->accounts()->where('name', 'Luminor Debet')->firstOrFail();
+        $savings = $household->accounts()->create([
+            'name' => 'Копилка',
+            'kind' => 'bank',
+            'role' => AccountRole::Savings,
+            'balance_cents' => 0,
+            'sort' => 40,
+        ]);
+
+        Livewire::actingAs($user)
+            ->withQueryParams(['period' => $october->id])
+            ->test(Dashboard::class)
+            ->call('openTransfer')
+            ->set('transferFromId', $debit->id)
+            ->set('transferToId', $savings->id)
+            ->set('transferAmount', '50,00')
+            ->call('transferFunds')
+            ->assertHasNoErrors();
+
+        $operating = (int) $household->accounts()
+            ->orderBy('sort')
+            ->get()
+            ->filter(fn ($account) => $account->role !== AccountRole::Savings)
+            ->sum(fn ($account) => (int) $account->fresh()->balance_cents);
+
+        $this->travelTo(CarbonImmutable::parse('2026-11-05 12:00:00', 'Europe/Riga'));
+        $november = $generator->periodFor($household, CarbonImmutable::now($household->timezone));
+
+        $this->actingAs($user)
+            ->get('/budget?period='.$november->id)
+            ->assertOk()
+            ->assertSee('Баланс Октябрь 2026')
+            ->assertSee(money($operating))
+            ->assertSee('Баланс Ноябрь 2026')
+            ->assertDontSee('Столько денег было в кошельках в конце месяца.');
     }
 
     public function test_copying_a_budget_adds_lines_without_removing_the_next_month(): void
