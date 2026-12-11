@@ -13,6 +13,7 @@ use App\Models\Household;
 use App\Models\Transaction;
 use App\Support\CreditCalculator;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 
 final class Solvency
 {
@@ -294,7 +295,7 @@ final class Solvency
         $debts = Debt::query()
             ->where('household_id', $household->id)
             ->where('direction', DebtDirection::Borrow)
-            ->with('installments')
+            ->with('installments.planLine.transactions')
             ->orderBy('counterparty')
             ->get();
 
@@ -422,7 +423,7 @@ final class Solvency
             return max(0, (int) $debt->principal_cents);
         }
 
-        $next = $debt->installments->first(fn (DebtInstallment $row): bool => $row->paid_transaction_id === null && (int) $row->principal_before_cents > 0);
+        $next = $debt->installments->first(fn (DebtInstallment $row): bool => ! $row->isPaid() && (int) $row->principal_before_cents > 0);
 
         return $next === null ? 0 : (int) $next->principal_before_cents;
     }
@@ -433,7 +434,7 @@ final class Solvency
     private function monthlyInstallment(Debt $debt, CarbonImmutable $today): ?array
     {
         $rows = $debt->installments
-            ->filter(fn (DebtInstallment $row): bool => $row->paid_transaction_id === null && (int) $row->total_cents > 0)
+            ->filter(fn (DebtInstallment $row): bool => ! $row->isPaid() && (int) $row->total_cents > 0)
             ->values();
 
         if ($rows->isEmpty()) {
@@ -441,7 +442,7 @@ final class Solvency
         }
 
         $next = $rows->first();
-        $cents = (int) $next->total_cents;
+        $cents = $next->outstandingCents();
 
         if ($rows->count() === 1 && $next->due_on !== null) {
             $span = ($next->due_on->year - $today->year) * 12 + ($next->due_on->month - $today->month);
@@ -456,7 +457,7 @@ final class Solvency
     }
 
     /**
-     * @param  \Illuminate\Support\Collection<int, DebtInstallment>  $rows
+     * @param  Collection<int, DebtInstallment>  $rows
      */
     private function stressedInstallment(Debt $debt, $rows): ?int
     {

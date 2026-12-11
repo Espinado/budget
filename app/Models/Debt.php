@@ -50,7 +50,8 @@ class Debt extends Model
             return app(DailyInterest::class)->position($this)['total'];
         }
 
-        $next = $this->installments->first(fn (DebtInstallment $row): bool => $row->paid_transaction_id === null && (int) $row->total_cents > 0);
+        $this->loadMissing('installments.planLine.transactions');
+        $next = $this->installments->first(fn (DebtInstallment $row): bool => ! $row->isPaid() && (int) $row->total_cents > 0);
 
         return $next === null ? 0 : (int) $next->principal_before_cents;
     }

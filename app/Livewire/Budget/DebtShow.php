@@ -2,12 +2,12 @@
 
 namespace App\Livewire\Budget;
 
+use App\Livewire\Concerns\NormalizesMoneyInput;
 use App\Models\Debt;
 use App\Models\DebtInstallment;
 use App\Models\Household;
 use App\Services\Budget\DebtBook;
 use App\Services\Budget\FamilyActivity;
-use App\Livewire\Concerns\NormalizesMoneyInput;
 use App\Support\DailyInterest;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
@@ -187,8 +187,10 @@ class DebtShow extends Component
 
     public function render()
     {
-        $debt = $this->debt()->load(['installments', 'household']);
-        $next = $debt->installments->first(fn (DebtInstallment $row): bool => $row->paid_transaction_id === null && (int) $row->total_cents > 0);
+        $debt = $this->debt()->load('installments.planLine.transactions');
+        app(DebtBook::class)->reconcileSchedulePayments($debt);
+        $debt->refresh()->load(['installments.planLine.transactions', 'household']);
+        $next = $debt->installments->first(fn (DebtInstallment $row): bool => ! $row->isPaid() && (int) $row->total_cents > 0);
         $daily = $debt->usesDailyInterest() ? app(DailyInterest::class) : null;
 
         return view('livewire.budget.debt-show', [
@@ -342,16 +344,16 @@ class DebtShow extends Component
 
     private function canEditFees(Debt $debt): bool
     {
-        $debt->loadMissing('installments');
+        $debt->loadMissing('installments.planLine.transactions');
 
-        return $debt->installments->contains(fn (DebtInstallment $row): bool => $row->paid_transaction_id === null && (int) $row->total_cents > 0);
+        return $debt->installments->contains(fn (DebtInstallment $row): bool => ! $row->isPaid() && (int) $row->total_cents > 0);
     }
 
     private function canChangeRate(Debt $debt): bool
     {
-        $debt->loadMissing('installments');
+        $debt->loadMissing('installments.planLine.transactions');
 
-        return $debt->installments->filter(fn (DebtInstallment $row): bool => $row->paid_transaction_id === null && (int) $row->total_cents > 0)->count() > 1;
+        return $debt->installments->filter(fn (DebtInstallment $row): bool => ! $row->isPaid() && (int) $row->total_cents > 0)->count() > 1;
     }
 
     private function fillRates(Debt $debt): void
@@ -403,5 +405,4 @@ class DebtShow extends Component
     {
         return auth()->user()->currentHousehold();
     }
-
 }

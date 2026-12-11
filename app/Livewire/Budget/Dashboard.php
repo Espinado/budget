@@ -1540,7 +1540,7 @@ class Dashboard extends Component
 
         $debts = Debt::query()
             ->where('household_id', $period->household_id)
-            ->with('installments')
+            ->with('installments.planLine.transactions')
             ->get();
 
         return view('livewire.budget.dashboard', [

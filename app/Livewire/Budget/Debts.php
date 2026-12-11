@@ -10,6 +10,7 @@ use App\Livewire\Concerns\NormalizesMoneyInput;
 use App\Livewire\Concerns\PresentsDayFirstDates;
 use App\Models\Debt;
 use App\Models\Household;
+use App\Services\Budget\DebtBook;
 use App\Services\Budget\Solvency;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -36,10 +37,15 @@ class Debts extends Component
         $this->presentDayFirstDates();
         $debts = Debt::query()
             ->where('household_id', $this->household()->id)
-            ->with('installments')
+            ->with('installments.planLine.transactions')
             ->orderBy('counterparty')
             ->orderBy('id')
             ->get();
+
+        $debts->each(function (Debt $debt): void {
+            app(DebtBook::class)->reconcileSchedulePayments($debt);
+            $debt->refresh()->load('installments.planLine.transactions');
+        });
 
         $personal = $debts->filter(fn (Debt $debt): bool => $debt->kind === DebtKind::Personal)->values();
         $bank = $debts->filter(fn (Debt $debt): bool => $debt->kind === DebtKind::Bank)->values();

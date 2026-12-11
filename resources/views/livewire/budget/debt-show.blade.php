@@ -28,7 +28,10 @@
                 <dt class="text-stone-600">{{ __('Ближайший платёж') }}</dt>
                 <dd class="shrink-0 text-right tabular-nums">
                     @if ($next)
-                        {{ $next->due_on ? ru_pay_date($next->due_on) : 'дата не указана' }} · {{ money($next->total_cents) }}
+                        {{ $next->due_on ? ru_pay_date($next->due_on) : 'дата не указана' }} · {{ money($next->outstandingCents()) }}
+                        @if ($next->paidCents() > 0)
+                            <span class="block text-sm font-normal text-stone-500">{{ __('Оплачено') }} {{ money($next->paidCents()) }} {{ __('из') }} {{ money($next->total_cents) }}</span>
+                        @endif
                     @else
                         выплачен
                     @endif
@@ -91,7 +94,7 @@
                         @endforeach
                     @else
                         @foreach ($debt->installments as $installment)
-                            @if ($installment->paid_transaction_id || (int) $installment->total_cents <= 0)
+                            @if ($installment->isPaid() || (int) $installment->total_cents <= 0)
                                 @continue
                             @endif
                             @php $upcoming = $next && $installment->id === $next->id; @endphp
@@ -101,7 +104,12 @@
                                 <td class="px-2 py-2 text-right tabular-nums whitespace-nowrap">{{ money($installment->principal_cents) }}</td>
                                 <td class="px-2 py-2 text-right tabular-nums whitespace-nowrap">{{ money($installment->interest_cents) }}</td>
                                 <td class="px-2 py-2 text-right tabular-nums whitespace-nowrap">{{ money($installment->fee_cents + $installment->other_cents) }}</td>
-                                <td class="px-2 py-2 text-right font-medium tabular-nums whitespace-nowrap">{{ money($installment->total_cents) }}</td>
+                                <td class="px-2 py-2 text-right font-medium tabular-nums whitespace-nowrap">
+                                    {{ money($installment->outstandingCents()) }}
+                                    @if ($installment->paidCents() > 0)
+                                        <span class="block text-sm font-normal text-stone-500">{{ __('Оплачено') }} {{ money($installment->paidCents()) }} {{ __('из') }} {{ money($installment->total_cents) }}</span>
+                                    @endif
+                                </td>
                             </tr>
                         @endforeach
                     @endif

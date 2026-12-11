@@ -16,6 +16,7 @@ use App\Models\Transaction;
 use App\Support\CreditCalculator;
 use App\Support\DailyInterest;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -174,7 +175,7 @@ final class DebtBook
             return;
         }
 
-        $amount = (int) $transaction->amount_cents;
+        $amount = $installment->paidCents();
         $planned = (int) $installment->total_cents;
 
         if ($amount > $planned) {
@@ -193,30 +194,109 @@ final class DebtBook
 
     public function reopen(Transaction $transaction): void
     {
-        $restored = $this->undoPrepay($transaction);
-        $installment = DebtInstallment::query()->where('paid_transaction_id', $transaction->id)->first();
+        $installment = $transaction->plan_line_id === null
+            ? null
+            : DebtInstallment::query()->where('plan_line_id', $transaction->plan_line_id)->first();
+        $installment ??= DebtInstallment::query()->where('paid_transaction_id', $transaction->id)->first();
 
         if ($installment === null) {
+            $this->undoPrepay($transaction);
+
             return;
         }
 
         $debt = $installment->debt;
 
         if ($debt->usesDailyInterest()) {
-            $this->reopenDaily($debt, $installment, $transaction);
+            $restored = $this->undoPrepay($transaction);
+
+            if ((int) $installment->paid_transaction_id === (int) $transaction->id) {
+                $this->reopenDaily($debt, $installment, $transaction);
+            } elseif (! $restored) {
+                return;
+            }
 
             return;
         }
 
+        if ($this->prepayCovers($debt, $transaction)
+            && (int) $installment->paid_transaction_id !== (int) $transaction->id) {
+            $this->undoPrepay($transaction);
+
+            return;
+        }
+
+        if ($installment->paid_transaction_id === null) {
+            return;
+        }
+
+        $marker = $installment->paidTransaction()->first();
+        $restored = $marker === null ? false : $this->undoPrepay($marker);
+        $remainingPaid = max(0, $installment->paidCents() - (int) $transaction->amount_cents);
         $installment->update(['paid_transaction_id' => null]);
+
+        if ($remainingPaid >= (int) $installment->total_cents && $installment->plan_line_id !== null) {
+            $replacement = Transaction::query()
+                ->where('plan_line_id', $installment->plan_line_id)
+                ->whereKeyNot($transaction->id)
+                ->orderByDesc('occurred_on')
+                ->orderByDesc('id')
+                ->first();
+
+            if ($replacement !== null) {
+                $installment->update(['paid_transaction_id' => $replacement->id]);
+                $extra = $remainingPaid - (int) $installment->total_cents;
+
+                if ($extra > 0) {
+                    $this->absorbExtraPrincipal($debt, (int) $installment->sequence, $extra, $replacement, false);
+                }
+            }
+
+            return;
+        }
 
         if (! $restored && in_array($debt->schedule, ['revolving', 'minimum'], true)) {
             $this->rewriteTail($debt, (int) $installment->sequence - 1, (int) $installment->principal_before_cents);
         }
     }
 
+    public function reconcileSchedulePayments(Debt $debt): void
+    {
+        if ($debt->usesDailyInterest()) {
+            return;
+        }
+
+        $debt->loadMissing('installments.planLine.transactions');
+
+        foreach ($debt->installments as $installment) {
+            if ($installment->paid_transaction_id !== null
+                || (int) $installment->total_cents <= 0
+                || $installment->paidCents() < (int) $installment->total_cents
+                || $installment->planLine === null) {
+                continue;
+            }
+
+            $transaction = $installment->planLine->transactions
+                ->sortBy([
+                    ['occurred_on', 'desc'],
+                    ['id', 'desc'],
+                ])
+                ->first();
+
+            if ($transaction !== null) {
+                $this->settle($installment->planLine, $transaction);
+            }
+        }
+    }
+
     public function materialize(Household $household): void
     {
+        Debt::query()
+            ->where('household_id', $household->id)
+            ->with('installments.planLine.transactions')
+            ->get()
+            ->each(fn (Debt $debt) => $this->reconcileSchedulePayments($debt));
+
         $limit = $this->forwardLimit($household);
 
         $rows = DebtInstallment::query()
@@ -341,9 +421,9 @@ final class DebtBook
             return 'same';
         }
 
-        $debt->loadMissing('installments');
+        $debt->loadMissing('installments.planLine.transactions');
         $future = $debt->installments
-            ->filter(fn (DebtInstallment $row): bool => $row->paid_transaction_id === null && ! ((int) $row->principal_cents === 0 && (int) $row->interest_cents === 0 && (int) $row->total_cents === 0))
+            ->filter(fn (DebtInstallment $row): bool => ! $row->isPaid() && ! ((int) $row->principal_cents === 0 && (int) $row->interest_cents === 0 && (int) $row->total_cents === 0))
             ->slice(1)
             ->values();
 
@@ -377,9 +457,9 @@ final class DebtBook
      */
     public function pricedTail(Debt $debt, int $annualBps): ?array
     {
-        $debt->loadMissing('installments');
+        $debt->loadMissing('installments.planLine.transactions');
         $unpaid = $debt->installments
-            ->filter(fn (DebtInstallment $row): bool => $row->paid_transaction_id === null && (int) $row->total_cents > 0)
+            ->filter(fn (DebtInstallment $row): bool => ! $row->isPaid() && (int) $row->total_cents > 0)
             ->values();
 
         if ($unpaid->isEmpty()) {
@@ -404,7 +484,7 @@ final class DebtBook
      * Обычный кредит и ипотека: срок до даты окончания тот же, месячный платёж новый.
      * Выкуп в конце остаётся отдельной последней строкой, как в draft().
      *
-     * @param  \Illuminate\Support\Collection<int, DebtInstallment>  $future
+     * @param  Collection<int, DebtInstallment>  $future
      * @return list<array{id: int, due_on: ?string, principal_before_cents: int, principal_cents: int, interest_cents: int, fee_cents: int, other_cents: int, total_cents: int}>
      */
     private function fixedPricedTail(Debt $debt, $future, int $balance, int $annualBps): array
@@ -490,7 +570,7 @@ final class DebtBook
     /**
      * Возобновляемый график. Срок может сжаться, если новый платёж закрывает остаток раньше.
      *
-     * @param  \Illuminate\Support\Collection<int, DebtInstallment>  $future
+     * @param  Collection<int, DebtInstallment>  $future
      * @return list<array{id: int, due_on: ?string, principal_before_cents: int, principal_cents: int, interest_cents: int, fee_cents: int, total_cents: int}>
      */
     private function legacyPricedTail(Debt $debt, $future, int $balance, int $annualBps): array
@@ -575,7 +655,7 @@ final class DebtBook
     /**
      * Минимальный платёж: 3 % тела и проценты за дни с прошлой даты, с ближайшего неоплаченного месяца.
      *
-     * @param  \Illuminate\Support\Collection<int, DebtInstallment>  $future
+     * @param  Collection<int, DebtInstallment>  $future
      * @return list<array{id: int, due_on: ?string, principal_before_cents: int, principal_cents: int, interest_cents: int, fee_cents: int, other_cents: int, total_cents: int}>
      */
     private function minimumPricedTail(Debt $debt, $future, int $balance, int $annualBps): array
@@ -933,7 +1013,7 @@ final class DebtBook
             ->where('type', $type)
             ->whereNull('parent_id')
             ->whereNull('archived_at')
-            ->orderByRaw("case when name = ? then 0 else 1 end", [$names[0]])
+            ->orderByRaw('case when name = ? then 0 else 1 end', [$names[0]])
             ->first();
 
         if ($category !== null) {
@@ -1349,7 +1429,7 @@ final class DebtBook
     }
 
     /**
-     * @param  \Illuminate\Support\Collection<int, DebtInstallment>  $later
+     * @param  Collection<int, DebtInstallment>  $later
      */
     private function rewriteMinimum(Debt $debt, int $afterSequence, int $balance, $later): void
     {
