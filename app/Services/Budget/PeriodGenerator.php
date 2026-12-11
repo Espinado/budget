@@ -371,6 +371,8 @@ final class PeriodGenerator
             throw new InvalidArgumentException(__('Категория не подходит к этой операции.'));
         }
 
+        $debts = app(DebtBook::class);
+        $debts->reopen($transaction);
         $transaction->account?->apply($transaction->type, -$transaction->amount_cents);
 
         $period = $this->periodFor($transaction->household, $date);
@@ -396,6 +398,16 @@ final class PeriodGenerator
         ]);
 
         $account?->apply($transaction->type, $cents);
+
+        $transaction->refresh();
+
+        if ($transaction->plan_line_id !== null) {
+            $planLine = PlanLine::query()->find($transaction->plan_line_id);
+
+            if ($planLine !== null) {
+                $debts->settle($planLine, $transaction);
+            }
+        }
 
         return $transaction->refresh();
     }

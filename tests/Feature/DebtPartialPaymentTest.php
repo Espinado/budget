@@ -151,6 +151,45 @@ class DebtPartialPaymentTest extends TestCase
         $this->assertSame(3_711_560, $debt->fresh()->remainingCents());
     }
 
+    public function test_editing_a_partial_payment_reconciles_the_marker_and_overpayment(): void
+    {
+        [$user, $debt, $line, $account] = $this->schedule();
+        $this->pay($user, $line, $account, 10_000, '2026-12-10');
+        $closing = $this->pay($user, $line, $account, 20_000, '2026-12-11');
+
+        app(PeriodGenerator::class)->revise(
+            $closing,
+            $line->category,
+            10_000,
+            CarbonImmutable::parse('2026-12-11'),
+            null,
+            $account,
+        );
+
+        $installment = $debt->installments()->where('sequence', 1)->firstOrFail();
+        $next = $debt->installments()->where('sequence', 2)->firstOrFail();
+        $this->assertNull($installment->paid_transaction_id);
+        $this->assertSame(20_000, $installment->paidCents());
+        $this->assertSame(8_463, $installment->outstandingCents());
+        $this->assertSame(3_691_560, (int) $next->principal_before_cents);
+        $this->assertSame(3_711_560, $debt->fresh()->remainingCents());
+
+        app(PeriodGenerator::class)->revise(
+            $closing,
+            $line->category,
+            20_000,
+            CarbonImmutable::parse('2026-12-11'),
+            null,
+            $account,
+        );
+
+        $installment->refresh();
+        $next->refresh();
+        $this->assertSame($closing->id, (int) $installment->paid_transaction_id);
+        $this->assertSame(3_690_023, (int) $next->principal_before_cents);
+        $this->assertSame(3_690_023, $debt->fresh()->remainingCents());
+    }
+
     public function test_payments_on_both_sides_of_a_month_boundary_share_the_due_period(): void
     {
         [$user, $debt, $line, $account] = $this->schedule(15);
