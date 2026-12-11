@@ -6,7 +6,10 @@
         <h3 class="px-1 text-base font-semibold text-stone-800">{{ $heading }}</h3>
     @endif
     @if ($rows->isEmpty())
-        <p class="rounded-2xl bg-stone-50 px-3 py-4 text-base text-stone-500">{{ __('Пока пусто') }}</p>
+        <div class="rounded-2xl bg-stone-50 px-3 py-4 text-base text-stone-600">
+            <p>{{ __('Пока пусто') }}</p>
+            <button type="button" wire:click="openNew" class="mt-3 inline-flex rounded-2xl bg-sky-800 px-4 py-2.5 text-base font-medium text-white">{{ __('Добавить первый долг') }}</button>
+        </div>
     @else
         <ul class="space-y-2">
             @foreach ($rows as $debt)

@@ -18,8 +18,8 @@ enum DebtDirection: string
     public function personalLabel(): string
     {
         return match ($this) {
-            self::Borrow => __('Кредиторские долги'),
-            self::Lend => __('Дебиторские долги'),
+            self::Borrow => __('Мы должны'),
+            self::Lend => __('Нам должны'),
         };
     }
 }

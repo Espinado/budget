@@ -20,12 +20,12 @@
         <h2 class="px-1 text-xl font-semibold tracking-tight text-stone-900">{{ __('Личные') }}</h2>
         <div data-multi-open class="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start">
             @include('livewire.budget.partials.debt-accordion', [
-                'title' => __('Дебиторские долги'),
+                'title' => __('Нам должны'),
                 'tone' => 'owe-us',
                 'rows' => $personalOwing,
             ])
             @include('livewire.budget.partials.debt-accordion', [
-                'title' => __('Кредиторские долги'),
+                'title' => __('Мы должны'),
                 'tone' => 'we-owe',
                 'rows' => $personalOwed,
             ])
@@ -36,12 +36,12 @@
         <h2 class="px-1 text-xl font-semibold tracking-tight text-stone-900">{{ __('Кредиты') }}</h2>
         <div data-multi-open class="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start">
             @include('livewire.budget.partials.debt-accordion', [
-                'title' => __('Дебиторские долги'),
+                'title' => __('Нам должны'),
                 'tone' => 'owe-us',
                 'rows' => $bankOwing,
             ])
             @include('livewire.budget.partials.debt-accordion', [
-                'title' => __('Кредиторские долги'),
+                'title' => __('Мы должны'),
                 'tone' => 'we-owe',
                 'rows' => $bankOwed,
             ])

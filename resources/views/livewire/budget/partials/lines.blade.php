@@ -48,7 +48,7 @@
                             >
                             <span class="text-xs text-stone-400">€</span>
                         </label>
-                        <button type="button" wire:click="openFact({{ $line->id }})" class="rounded-full bg-ink px-2.5 py-1 text-xs font-medium text-white">{{ __('Факт') }}</button>
+                        <button type="button" wire:click="toggleDetail({{ $line->id }})" class="rounded-full bg-ink px-2.5 py-1 text-xs font-medium text-white">{{ __('Записать') }}</button>
                         <p class="text-xs {{ $over ? 'text-rose-700' : 'text-stone-500' }}">
                             @if ($unplanned && $received === 0)
                                 впишите план

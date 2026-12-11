@@ -775,27 +775,28 @@ class Dashboard extends Component
         }
     }
 
-    public function toggleFact(): void
-    {
-        $this->showPlan = false;
-        $this->showEntry = ! $this->showEntry;
-
-        if ($this->showEntry) {
-            $this->reset('entryAmount', 'entryNote', 'entryPlanLineId', 'entryAccountId', 'entryCategoryId');
-        }
-    }
-
     public function openFact(int $lineId): void
     {
         $line = $this->ownedLine($lineId)->load('category');
+        $kind = $line->category->type->value;
+
+        if (! in_array($kind, ['income', 'expense'], true)) {
+            return;
+        }
+
+        $this->closeAccordions();
+        $this->closeTransfer();
         $this->showPlan = false;
-        $this->showEntry = true;
-        $this->entryType = $line->category->type->value;
-        $this->entryCategoryId = $line->category_id;
-        $this->entryPlanLineId = $line->id;
-        $this->entryAccountId = $line->account_id;
-        $this->entryAmount = '';
-        $this->entryNote = '';
+        $this->showEntry = false;
+        $this->detailCategoryId = null;
+        $this->detailLineId = null;
+        $this->quickKind = $kind;
+        $this->reset('quickAmount', 'quickNote', 'quickReceipt');
+        $this->quickDate = $this->today()->toDateString();
+        $this->quickCategoryId = $line->category_id;
+        $this->quickLineId = $line->id;
+        $this->quickAccountId = $line->account_id;
+        $this->resetErrorBag();
     }
 
     public function updatedPlanAmounts(mixed $value, string $key): void

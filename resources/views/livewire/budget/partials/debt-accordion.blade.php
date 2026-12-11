@@ -24,7 +24,7 @@
             <span class="block rounded-2xl px-3 py-2 text-base font-semibold ring-1 sm:text-lg {{ $titleClass }} {{ $toneBar }}">{{ $title }} <strong>({{ $count }})</strong></span>
             <span class="mt-2 block px-1 text-base text-stone-600">
                 @if ($count === 0)
-                    {{ __('Пока пусто') }}
+                    {{ __('Пока пусто — добавьте первый долг') }}
                 @else
                     {{ $count }} {{ $countLabel }} · {{ __('остаток') }} {{ money($total) }}
                 @endif

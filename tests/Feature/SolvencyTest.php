@@ -99,7 +99,7 @@ class SolvencyTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(Debts::class)
-            ->assertSee('Платежеспособность')
+            ->assertSee('Запас после кредитов')
             ->assertSee('нет')
             ->assertSee('Предварительно')
             ->assertDontSee('>Да<')
@@ -232,6 +232,7 @@ class SolvencyTest extends TestCase
     private function octoberHousehold(): array
     {
         $this->travelTo(CarbonImmutable::parse('2026-10-25 12:00:00', 'Europe/Riga'));
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();

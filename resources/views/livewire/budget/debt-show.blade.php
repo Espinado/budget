@@ -39,7 +39,7 @@
             </div>
             @if ($debt->reference)
                 <div class="flex items-start justify-between gap-3">
-                    <dt class="text-stone-600">{{ __('Референция') }}</dt>
+                    <dt class="text-stone-600">{{ __('Референс платежа') }}</dt>
                     <dd class="shrink-0">{{ $debt->reference }}</dd>
                 </div>
             @endif

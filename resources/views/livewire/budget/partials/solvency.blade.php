@@ -1,7 +1,7 @@
 <section class="flex shrink-0 items-center gap-1 rounded-2xl px-3 py-2 text-base font-medium leading-tight text-white {{ $solvency['passed'] ? 'bg-emerald-600' : 'bg-rose-600' }}" style="width: max-content; max-width: 100%;">
-    <p class="whitespace-nowrap leading-tight">{{ __('Платежеспособность') }}: <span class="font-semibold">{{ $solvency['passed'] ? __('да') : __('нет') }}</span></p>
+    <p class="whitespace-nowrap leading-tight">{{ __('Запас после кредитов') }}: <span class="font-semibold">{{ $solvency['passed'] ? __('да') : __('нет') }}</span></p>
     <details class="solvency-tip">
-        <summary aria-label="{{ __('Пояснение оценки платежеспособности') }}">i</summary>
+        <summary aria-label="{{ __('Пояснение: запас после кредитов') }}">i</summary>
         <p class="solvency-bubble" role="tooltip">
             @php
                 $ratioTenths = $solvency['ratio_tenths'] ?? null;

@@ -24,6 +24,7 @@ class ExpenseReceiptEditTest extends TestCase
     public function test_editing_an_expense_keeps_replaces_or_removes_its_single_receipt(): void
     {
         Storage::fake('public');
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();

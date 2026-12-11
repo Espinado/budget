@@ -148,7 +148,7 @@
             @endif
             <dl class="space-y-1.5 text-lg {{ $showWallet ? 'mt-3 border-t border-sky-200 pt-3' : '' }}">
                 <div class="flex items-start justify-between gap-3 font-semibold {{ $periodBalance < 0 ? 'text-rose-700' : 'text-emerald-700' }}">
-                    <dt class="min-w-0">{{ __('Сводка') }}</dt>
+                    <dt class="min-w-0">{{ __('План месяца') }}</dt>
                     <dd class="shrink-0 whitespace-nowrap tabular-nums">{{ $periodBalance > 0 ? '+' : '' }}{{ money($periodBalance) }}</dd>
                 </div>
                 <div class="flex items-start justify-between gap-3 pl-3 text-emerald-700">
@@ -163,11 +163,11 @@
             <a href="{{ route('debts') }}" class="mt-3 flex w-full flex-col gap-2 rounded-2xl bg-white px-3 py-3 text-left ring-1 ring-sky-200">
                 <span class="text-lg font-medium">{{ __('Долги') }}</span>
                 <span class="flex items-start justify-between gap-3 text-base font-semibold tabular-nums">
-                    <span class="min-w-0 text-emerald-700">{{ __('Дебиторские долги') }}</span>
+                    <span class="min-w-0 text-emerald-700">{{ __('Нам должны') }}</span>
                     <span class="shrink-0 whitespace-nowrap text-emerald-700">{{ money($receivableDebts) }}</span>
                 </span>
                 <span class="flex items-start justify-between gap-3 text-base font-semibold tabular-nums">
-                    <span class="min-w-0 text-rose-700">{{ __('Кредиторские долги') }}</span>
+                    <span class="min-w-0 text-rose-700">{{ __('Мы должны') }}</span>
                     <span class="shrink-0 whitespace-nowrap text-rose-700">{{ money($payableDebts) }}</span>
                 </span>
             </a>
@@ -175,35 +175,51 @@
         <article class="min-w-0 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-stone-900/5 sm:p-4 lg:col-span-2">
             @foreach ($priorPlans as $prior)
                 <div class="flex items-center justify-between gap-3 {{ $loop->first ? '' : 'mt-3 border-t border-stone-200 pt-3' }}">
-                    <p class="min-w-0 text-lg font-semibold">Баланс {{ $prior['label'] }}</p>
+                    <p class="min-w-0 text-base font-medium text-stone-600">{{ __('Остаток') }} {{ $prior['label'] }}</p>
                     <p class="shrink-0 rounded-full px-3 py-1 text-base font-semibold text-white tabular-nums {{ $prior['net'] < 0 ? 'bg-rose-600' : 'bg-emerald-600' }}">{{ money($prior['net']) }}</p>
                 </div>
             @endforeach
-            <div class="flex items-center justify-between gap-3 {{ $priorPlans->isNotEmpty() ? 'mt-3 border-t border-stone-200 pt-3' : '' }}">
-                <p class="min-w-0 text-lg font-semibold">Баланс {{ ru_month($period->starts_on) }}</p>
-                <p class="shrink-0 rounded-full px-3 py-1 text-base font-semibold text-white tabular-nums {{ $forecast < 0 ? 'bg-rose-600' : 'bg-emerald-600' }}">{{ money($forecast) }}</p>
+            <div class="{{ $priorPlans->isNotEmpty() ? 'mt-3 border-t border-stone-200 pt-3' : '' }}">
+                <p class="text-base font-medium text-stone-600">
+                    @if ($periodEnded)
+                        {{ __('Остаток') }} {{ ru_month($period->starts_on) }}
+                    @else
+                        {{ __('Останется к концу месяца') }}
+                    @endif
+                </p>
+                <p class="mt-2 text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl {{ $forecast < 0 ? 'text-rose-700' : 'text-emerald-700' }}">{{ money($forecast) }}</p>
             </div>
             @if ($periodEnded)
                 <p class="mt-2 text-base text-stone-700">{{ __('Столько денег было в кошельках в конце месяца.') }}</p>
-            @elseif ($priorPlans->isEmpty())
-                <p class="mt-2 text-base text-stone-700">{{ __('Деньги на счетах, плюс доход по плану, который ещё не пришёл, минус расход по плану, который ещё не сделан.') }}</p>
-            @endif
-            <p class="mt-4 text-base font-medium">{{ __('Структура бюджета') }}</p>
-            @if ($pieParts === [])
-                <p class="mt-3 text-base text-stone-400">{{ __('Пока нет запланированных расходов.') }}</p>
             @else
-                <div class="mt-3 flex flex-col items-start gap-4 min-[420px]:flex-row">
-                    <div class="h-24 w-24 shrink-0 rounded-full" style="background: conic-gradient({{ implode(', ', $pieParts) }})"></div>
-                    <ul class="grid min-w-0 flex-1 grid-cols-2 gap-x-3 gap-y-1 text-base">
-                        @foreach ($pieSlices as $slice)
-                            <li class="flex min-w-0 items-center gap-2">
-                                <span class="h-2.5 w-2.5 shrink-0 rounded-full" style="background: {{ $slice['color'] }}"></span>
-                                <span class="truncate">{{ $slice['name'] }}</span>
-                            </li>
-                        @endforeach
-                    </ul>
-                </div>
+                <details class="mt-2 text-base text-stone-600">
+                    <summary class="cursor-pointer font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Как считается') }}</summary>
+                    <p class="mt-2 text-stone-700">{{ __('Деньги на счетах, плюс доход по плану, который ещё не пришёл, минус расход по плану, который ещё не сделан.') }}</p>
+                </details>
             @endif
+            <details class="mt-4">
+                <summary class="cursor-pointer text-base font-medium text-stone-700">{{ __('Структура бюджета') }}</summary>
+                @if ($pieParts === [])
+                    <div class="mt-3 rounded-2xl bg-stone-50 px-3 py-4 text-base text-stone-600">
+                        <p>{{ __('Пока нет запланированных расходов.') }}</p>
+                        @if ($monthOpen)
+                            <button type="button" wire:click="togglePlan" class="mt-3 inline-flex rounded-2xl bg-sky-800 px-4 py-2.5 text-base font-medium text-white">{{ __('Добавить первую строку плана') }}</button>
+                        @endif
+                    </div>
+                @else
+                    <div class="mt-3 flex flex-col items-start gap-4 min-[420px]:flex-row">
+                        <div class="h-24 w-24 shrink-0 rounded-full" style="background: conic-gradient({{ implode(', ', $pieParts) }})"></div>
+                        <ul class="grid min-w-0 flex-1 grid-cols-2 gap-x-3 gap-y-1 text-base">
+                            @foreach ($pieSlices as $slice)
+                                <li class="flex min-w-0 items-center gap-2">
+                                    <span class="h-2.5 w-2.5 shrink-0 rounded-full" style="background: {{ $slice['color'] }}"></span>
+                                    <span class="truncate">{{ $slice['name'] }}</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+            </details>
             <a href="{{ route('shopping') }}" class="mt-4 flex w-full items-center justify-center rounded-2xl bg-orange-50 px-4 py-4 text-lg font-semibold text-orange-900 ring-1 ring-orange-100">{{ __('Список покупок') }}</a>
             <a href="{{ route('statistics') }}" class="mt-3 flex w-full items-center justify-center rounded-2xl bg-sky-800 px-4 py-4 text-lg font-semibold text-white" style="box-shadow: 0 4px 0 #0c4a6e">{{ __('Статистика') }}</a>
         </article>
@@ -220,14 +236,14 @@
             <div class="w-full sm:w-auto">
                 <span class="hidden text-base sm:block" style="visibility: hidden" aria-hidden="true">{{ __('Дата') }}</span>
                 <button type="button" wire:click="openTransfer" class="mt-1 inline-flex w-full items-center justify-center rounded-full bg-amber-50 px-3 py-2 text-base font-medium text-amber-800 ring-1 ring-stone-900/10 sm:w-auto {{ $showTransfer ? 'ring-2 ring-sky-800' : '' }}">
-                    {{ __('Перевод денег на другой счёт') }}
+                    {{ __('Перевод') }}
                 </button>
             </div>
         @endif
     </div>
     @if ($showTransfer)
         <form wire:submit="transferFunds" class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5">
-            <h2 class="text-lg font-semibold text-sky-900">{{ __('Перевод денег на другой счёт') }}</h2>
+            <h2 class="text-lg font-semibold text-sky-900">{{ __('Перевод между счетами') }}</h2>
             <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label class="block">
                     <span class="text-base text-stone-500">{{ __('Откуда') }}</span>
@@ -264,81 +280,6 @@
                 <button type="submit" class="rounded-xl bg-sky-800 px-4 py-2 text-base font-medium text-white">{{ __('Перевести') }}</button>
                 <button type="button" wire:click="closeTransfer" class="rounded-xl bg-rose-600 px-4 py-2 text-base font-medium text-white">{{ __('Отмена') }}</button>
             </div>
-        </form>
-    @endif
-
-
-    @if ($showEntry)
-        <form wire:submit="saveTransaction" class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5">
-            <h2 class="font-medium">{{ __('Факт: деньги уже пришли или ушли') }}</h2>
-            <div class="grid grid-cols-2 gap-2">
-                <button type="button" wire:click="$set('entryType', 'income')" class="rounded-2xl px-3 py-2.5 text-base font-medium {{ $entryType === 'income' ? 'bg-tide text-white' : 'bg-stone-100 text-stone-700' }}">{{ __('Поступление') }}</button>
-                <button type="button" wire:click="$set('entryType', 'expense')" class="rounded-2xl px-3 py-2.5 text-base font-medium {{ $entryType === 'expense' ? 'bg-ink text-white' : 'bg-stone-100 text-stone-700' }}">{{ __('Расход') }}</button>
-            </div>
-            <label class="mt-3 block">
-                <span class="text-base text-stone-600">{{ __('Сумма, €') }}</span>
-                <input wire:model="entryAmount" data-money inputmode="decimal" placeholder="{{ __('Сумма') }}" class="mt-1 w-full rounded-2xl border border-stone-200 px-3 py-2.5 text-3xl font-semibold outline-none focus:border-tide {{ $errors->has('entryAmount') ? 'field-invalid' : '' }}">
-            </label>
-            @error('entryAmount') <p class="mt-1 text-base text-rose-700">{{ $message }}</p> @enderror
-            <div class="mt-3 grid gap-3 sm:grid-cols-2">
-                <label class="block">
-                    <span class="text-base text-stone-600">{{ __('Категория') }}</span>
-                    @include('livewire.budget.partials.category-picker', [
-                        'property' => 'entryCategoryId',
-                        'value' => $entryCategoryId,
-                        'categories' => $entryCategories,
-                        'placeholder' => __('Выберите'),
-                    ])
-                </label>
-                <div class="mt-2 flex flex-wrap gap-2">
-                    <input wire:model="quickCategoryName" class="min-w-40 flex-1 rounded-2xl border border-dashed border-stone-300 px-3 py-2.5 outline-none focus:border-tide {{ $errors->has('quickCategoryName') ? 'field-invalid' : '' }}" placeholder="{{ __('Или новая категория') }}">
-                    <div class="min-w-40 flex-1">
-                        @include('livewire.budget.partials.category-picker', [
-                            'property' => 'quickParentId',
-                            'value' => $quickParentId,
-                            'categories' => $categories->filter(fn ($category) => $category->parent_id === null && $category->type->value === $entryType),
-                            'placeholder' => __('Без материнской'),
-                            'label' => __('Материнская категория'),
-                        ])
-                    </div>
-                    <button type="button" wire:click="addQuickCategory" class="shrink-0 rounded-2xl bg-emerald-600 px-3 py-2.5 text-base font-medium text-white">{{ __('Добавить') }}</button>
-                    @include('livewire.budget.partials.icon-picker', ['iconProperty' => 'quickCategoryIcon', 'iconValue' => $quickCategoryIcon])
-                </div>
-                @error('quickCategoryName') <p class="mt-1 text-base text-rose-700">{{ $message }}</p> @enderror
-                @error('quickCategoryIcon') <p class="mt-1 text-base text-rose-700">{{ $message }}</p> @enderror
-                <label class="block">
-                    <span class="text-base text-stone-600">{{ __('Дата') }}</span>
-                    <x-date-input wire:model="entryDate" class="mt-1 w-full rounded-2xl border border-stone-200 px-3 py-2.5 outline-none focus:border-tide {{ $errors->has('entryDate') ? 'field-invalid' : '' }}" />
-                </label>
-                <label class="block sm:col-span-2">
-                    <span class="text-base text-stone-600">{{ __('Счёт') }}</span>
-                    <select wire:model="entryAccountId" class="mt-1 w-full rounded-2xl border border-stone-200 px-3 py-2.5 outline-none focus:border-tide {{ $errors->has('entryAccountId') ? 'field-invalid' : '' }}">
-                        <option value="">{{ __('Выберите счёт') }}</option>
-                        @foreach ($accounts as $account)
-                            <option value="{{ $account->id }}">{{ $account->name }}</option>
-                        @endforeach
-                    </select>
-                </label>
-            </div>
-            @error('entryCategoryId') <p class="mt-1 text-base text-rose-700">{{ $message }}</p> @enderror
-            @error('entryAccountId') <p class="mt-1 text-base text-rose-700">{{ $message }}</p> @enderror
-            @error('entryDate') <p class="mt-1 text-base text-rose-700">{{ $message }}</p> @enderror
-            @if ($entryPlanLines->isNotEmpty())
-                <label class="mt-3 block">
-                    <span class="text-base text-stone-600">{{ __('К какой строке плана') }}</span>
-                    <select wire:model="entryPlanLineId" class="mt-1 w-full rounded-2xl border border-stone-200 px-3 py-2.5 outline-none focus:border-tide">
-                        <option value="">{{ __('Без привязки') }}</option>
-                        @foreach ($entryPlanLines as $line)
-                            <option value="{{ $line->id }}">{{ $line->title }} · {{ money($line->amount_cents) }}</option>
-                        @endforeach
-                    </select>
-                </label>
-            @endif
-            <label class="mt-3 block">
-                <span class="text-base text-stone-600">{{ __('Примечание') }}</span>
-                    <input wire:model="entryNote" list="note-suggestions-{{ $entryType }}" autocomplete="off" maxlength="200" class="mt-1 w-full rounded-2xl border border-stone-200 px-3 py-2.5 outline-none focus:border-tide {{ $errors->has('entryNote') ? 'field-invalid' : '' }}" placeholder="{{ __('Например, магазин') }}">
-            </label>
-            <button type="submit" class="mt-3 rounded-2xl bg-emerald-600 px-4 py-2.5 text-base font-medium text-white">{{ __('Записать факт') }}</button>
         </form>
     @endif
 
