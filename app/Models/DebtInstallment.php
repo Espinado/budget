@@ -24,6 +24,39 @@ class DebtInstallment extends Model
         return $this->belongsTo(Transaction::class, 'paid_transaction_id');
     }
 
+    public function paidCents(): int
+    {
+        if ($this->plan_line_id === null) {
+            return (int) ($this->paidTransaction?->amount_cents ?? 0);
+        }
+
+        $planLine = $this->relationLoaded('planLine')
+            ? $this->planLine
+            : $this->planLine()->with('transactions')->first();
+
+        if ($planLine === null) {
+            return 0;
+        }
+
+        $transactions = $planLine->relationLoaded('transactions')
+            ? $planLine->transactions
+            : $planLine->transactions()->get();
+
+        return (int) $transactions->sum('amount_cents');
+    }
+
+    public function isPaid(): bool
+    {
+        return (int) $this->total_cents <= 0
+            || $this->paid_transaction_id !== null
+            || $this->paidCents() >= (int) $this->total_cents;
+    }
+
+    public function outstandingCents(): int
+    {
+        return max(0, (int) $this->total_cents - $this->paidCents());
+    }
+
     protected function casts(): array
     {
         return [
