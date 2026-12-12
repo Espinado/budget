@@ -344,7 +344,6 @@
         </form>
     </section>
     @endif
-    <p class="text-base"><a href="{{ route('privacy') }}" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Политика конфиденциальности') }}</a></p>
     @if ($section === 'settings')
         <script>
             (function () {

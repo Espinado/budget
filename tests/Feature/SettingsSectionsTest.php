@@ -29,7 +29,7 @@ class SettingsSectionsTest extends TestCase
             ->assertSee('Профиль')
             ->assertSee('Семья')
             ->assertSee('Удалить аккаунт')
-            ->assertSee(route('privacy'), false)
+            ->assertDontSee(route('privacy'), false)
             ->assertSee(route('accounts'), false)
             ->assertSee(route('categories'), false)
             ->assertDontSee('id="settings-accounts"', false)
@@ -51,6 +51,7 @@ class SettingsSectionsTest extends TestCase
             ->assertSee('id="settings-categories"', false)
             ->assertSee('id="settings-repeating"', false)
             ->assertSee('Создать категорию')
+            ->assertDontSee(route('privacy'), false)
             ->assertDontSee('id="settings-profile"', false)
             ->assertDontSee('id="settings-accounts"', false)
             ->assertDontSee('Создать новый счёт');
@@ -70,6 +71,7 @@ class SettingsSectionsTest extends TestCase
             ->assertSee('Создать новый счёт')
             ->assertSee('fm-accordion-chevron', false)
             ->assertSee('id="fm-header-help"', false)
+            ->assertDontSee(route('privacy'), false)
             ->assertDontSee('id="settings-profile"', false)
             ->assertDontSee('id="settings-categories"', false)
             ->assertDontSee('Создать категорию');

@@ -48,7 +48,7 @@ class PrivacyTest extends TestCase
             ->assertSee(route('help'), false);
     }
 
-    public function test_settings_link_to_the_privacy_policy(): void
+    public function test_authenticated_sections_do_not_repeat_the_privacy_link(): void
     {
         $user = User::factory()->create();
         $household = Household::query()->create([
@@ -59,9 +59,11 @@ class PrivacyTest extends TestCase
         ]);
         $user->households()->attach($household->id, ['role' => 'owner']);
 
-        $this->actingAs($user)
-            ->get('/settings')
-            ->assertOk()
-            ->assertSee(route('privacy'), false);
+        foreach (['/settings', '/categories', '/accounts'] as $path) {
+            $this->actingAs($user)
+                ->get($path)
+                ->assertOk()
+                ->assertDontSee(route('privacy'), false);
+        }
     }
 }
