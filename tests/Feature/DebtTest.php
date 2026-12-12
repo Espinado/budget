@@ -90,6 +90,11 @@ class DebtTest extends TestCase
             ->assertSee('fm-debt-schedule-table', false)
             ->assertSee('fm-debt-schedule-cards space-y-2 md:hidden', false)
             ->assertSee('fm-debt-schedule-table mt-0 hidden md:block', false)
+            ->assertSee('fm-debt-schedule-card-rows', false)
+            ->assertSee('fm-debt-summary grid grid-cols-[minmax(0,1fr)_auto]', false)
+            ->assertSee('Основная сумма')
+            ->assertSee('Проценты')
+            ->assertDontSee('mt-1 text-base text-stone-600', false)
             ->assertSee('Изменить условия')
             ->assertDontSee('Текущая ставка')
             ->assertDontSee('Сохранить платы')
@@ -143,7 +148,9 @@ class DebtTest extends TestCase
             ->assertSee('563,87 €')
             ->assertDontSee('оплачен')
             ->assertDontSee('15.11.2026')
-            ->assertSee('15.12.2026 · 154,03 €');
+            ->assertSee('15.12.2026')
+            ->assertSee('154,03 €')
+            ->assertDontSee('15.12.2026 · 154,03 €');
 
         Livewire::actingAs($user)
             ->test(Dashboard::class)

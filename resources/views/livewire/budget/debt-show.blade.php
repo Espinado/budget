@@ -9,41 +9,34 @@
     </div>
 
     <section class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5">
-        <dl class="space-y-2 text-lg">
-            <div class="flex items-start justify-between gap-3">
-                <dt class="text-stone-600">{{ __('Остаток') }}</dt>
-                <dd class="shrink-0 font-semibold tabular-nums">{{ money($dailyPosition['total'] ?? $debt->remainingCents()) }}</dd>
-            </div>
+        <dl class="fm-debt-summary grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-2 text-lg">
+            <dt class="min-w-0 text-stone-600">{{ __('Остаток') }}</dt>
+            <dd class="text-right font-semibold tabular-nums whitespace-nowrap">{{ money($dailyPosition['total'] ?? $debt->remainingCents()) }}</dd>
             @if ($dailyPosition)
-                <div class="flex items-start justify-between gap-3">
-                    <dt class="text-stone-600">{{ __('Тело') }}</dt>
-                    <dd class="shrink-0 tabular-nums">{{ money($dailyPosition['principal']) }}</dd>
-                </div>
-                <div class="flex items-start justify-between gap-3">
-                    <dt class="text-stone-600">{{ __('Проценты') }}</dt>
-                    <dd class="shrink-0 tabular-nums">{{ money($dailyPosition['accrued']) }}</dd>
-                </div>
+                <dt class="min-w-0 text-stone-600">{{ __('Тело') }}</dt>
+                <dd class="text-right tabular-nums whitespace-nowrap">{{ money($dailyPosition['principal']) }}</dd>
+                <dt class="min-w-0 text-stone-600">{{ __('Проценты') }}</dt>
+                <dd class="text-right tabular-nums whitespace-nowrap">{{ money($dailyPosition['accrued']) }}</dd>
             @endif
-            <div class="flex items-start justify-between gap-3">
-                <dt class="text-stone-600">{{ __('Ближайший платёж') }}</dt>
-                <dd class="shrink-0 text-right tabular-nums">
-                    @if ($next)
-                        {{ $next->due_on ? ru_pay_date($next->due_on) : 'дата не указана' }} · {{ money($next->outstandingCents()) }}
-                        @if ($next->paidCents() > 0)
-                            <span class="block text-sm font-normal text-stone-500">{{ __('Оплачено') }} {{ money($next->paidCents()) }} {{ __('из') }} {{ money($next->total_cents) }}</span>
-                        @endif
-                    @else
-                        выплачен
+            <dt class="min-w-0 text-stone-600">{{ __('Ближайший платёж') }}</dt>
+            <dd class="text-right tabular-nums">
+                @if ($next)
+                    <span class="block whitespace-nowrap">{{ money($next->outstandingCents()) }}</span>
+                    <span class="mt-0.5 block text-sm font-normal text-stone-500">
+                        {{ $next->due_on ? ru_pay_date($next->due_on) : __('дата не указана') }}
+                    </span>
+                    @if ($next->paidCents() > 0)
+                        <span class="mt-0.5 block text-sm font-normal text-stone-500">{{ __('Оплачено') }} {{ money($next->paidCents()) }} {{ __('из') }} {{ money($next->total_cents) }}</span>
                     @endif
-                </dd>
-            </div>
+                @else
+                    {{ __('выплачен') }}
+                @endif
+            </dd>
             @if ($debt->reference)
-                <div class="flex items-start justify-between gap-3">
-                    <dt class="text-stone-600">{{ __('Референс платежа') }}</dt>
-                    <dd class="shrink-0">{{ $debt->reference }}</dd>
-                </div>
+                <dt class="min-w-0 text-stone-600">{{ __('Референс платежа') }}</dt>
+                <dd class="text-right whitespace-nowrap">{{ $debt->reference }}</dd>
             @endif
-            </dl>
+        </dl>
         @if ($dailyPosition)
             <div class="mt-4">
                 <button type="button" wire:click="toggleBalance" class="w-full rounded-2xl bg-sky-800 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Подправить остаток') }}</button>

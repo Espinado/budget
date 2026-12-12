@@ -40,24 +40,24 @@
     <ul class="fm-debt-schedule-cards space-y-2 md:hidden" style="max-height: 18rem; overflow: auto; overscroll-behavior: contain">
         @forelse ($scheduleRows as $row)
             <li class="rounded-2xl border border-stone-200 px-3 py-3 {{ $row['upcoming'] ? 'bg-sky-50 ring-1 ring-sky-100' : 'bg-white' }}">
-                <div class="flex items-start justify-between gap-3">
+                <div class="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3">
                     <span class="min-w-0 text-base font-medium text-ink">
                         {{ $row['due_on'] ? ru_pay_date($row['due_on']) : __('дата не указана') }}
                     </span>
-                    <span class="shrink-0 text-right text-base font-semibold tabular-nums text-ink">
+                    <span class="text-right text-base font-semibold tabular-nums whitespace-nowrap text-ink">
                         {{ money($row['payment_cents']) }}
                     </span>
                 </div>
-                <p class="mt-1 text-base text-stone-600">
-                    {{ __('Основная сумма') }}
-                    <span class="tabular-nums">{{ money($row['principal_cents']) }}</span>
-                    · {{ __('Проценты') }}
-                    <span class="tabular-nums">{{ money($row['interest_cents']) }}</span>
+                <dl class="fm-debt-schedule-card-rows mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 text-base text-stone-600">
+                    <dt class="min-w-0">{{ __('Основная сумма') }}</dt>
+                    <dd class="text-right tabular-nums whitespace-nowrap">{{ money($row['principal_cents']) }}</dd>
+                    <dt class="min-w-0">{{ __('Проценты') }}</dt>
+                    <dd class="text-right tabular-nums whitespace-nowrap">{{ money($row['interest_cents']) }}</dd>
                     @if ($row['fee_cents'] > 0)
-                        · {{ __('Плата') }}
-                        <span class="tabular-nums">{{ money($row['fee_cents']) }}</span>
+                        <dt class="min-w-0">{{ __('Плата') }}</dt>
+                        <dd class="text-right tabular-nums whitespace-nowrap">{{ money($row['fee_cents']) }}</dd>
                     @endif
-                </p>
+                </dl>
                 @if ($row['paid_cents'] > 0)
                     <p class="mt-1 text-sm text-stone-500">
                         {{ __('Оплачено') }} {{ money($row['paid_cents']) }} {{ __('из') }} {{ money($row['total_cents']) }}
