@@ -673,6 +673,14 @@ class Dashboard extends Component
         $this->entryDate = $this->today()->toDateString();
         $this->operationDate = $this->entryDate;
         $this->transferDate = $this->entryDate;
+
+        $quick = request()->query('quick');
+
+        if ($quick === 'transfer') {
+            $this->openTransfer();
+        } elseif (in_array($quick, ['income', 'expense'], true)) {
+            $this->openQuick($quick);
+        }
     }
 
     #[On('family-pulse')]

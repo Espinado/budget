@@ -242,45 +242,49 @@
         @endif
     </div>
     @if ($showTransfer)
-        <form wire:submit="transferFunds" class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5">
-            <h2 class="text-lg font-semibold text-sky-900">{{ __('Перевод между счетами') }}</h2>
-            <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label class="block">
-                    <span class="text-base text-stone-500">{{ __('Откуда') }}</span>
-                    <select wire:model="transferFromId" class="mt-1 w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-base {{ $errors->has('transferFromId') ? 'field-invalid' : '' }}">
-                        <option value="">{{ __('Счёт') }}</option>
-                        @foreach ($accounts as $account)
-                            <option value="{{ $account->id }}">{{ $account->name }}</option>
-                        @endforeach
-                    </select>
-                    @error('transferFromId') <p class="mt-1 text-base leading-snug text-rose-700">{{ $message }}</p> @enderror
-                </label>
-                <label class="block">
-                    <span class="text-base text-stone-500">{{ __('Куда') }}</span>
-                    <select wire:model="transferToId" class="mt-1 w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-base {{ $errors->has('transferToId') ? 'field-invalid' : '' }}">
-                        <option value="">{{ __('Счёт') }}</option>
-                        @foreach ($accounts as $account)
-                            <option value="{{ $account->id }}">{{ $account->name }}</option>
-                        @endforeach
-                    </select>
-                    @error('transferToId') <p class="mt-1 text-base leading-snug text-rose-700">{{ $message }}</p> @enderror
-                </label>
-                <label class="block">
-                    <span class="text-base text-stone-500">{{ __('Сумма, €') }}</span>
-                    <input wire:model="transferAmount" data-money inputmode="decimal" placeholder="10,00" class="mt-1 w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-base {{ $errors->has('transferAmount') ? 'field-invalid' : '' }}">
-                    @error('transferAmount') <p class="mt-1 text-base leading-snug text-rose-700">{{ $message }}</p> @enderror
-                </label>
-                <label class="block">
-                    <span class="text-base text-stone-500">{{ __('Дата') }}</span>
-                    <x-date-input wire:model="transferDate" class="mt-1 block w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-base {{ $errors->has('transferDate') ? 'field-invalid' : '' }}" />
-                    @error('transferDate') <p class="mt-1 text-base leading-snug text-rose-700">{{ $message }}</p> @enderror
-                </label>
-            </div>
-            <div class="mt-3 flex flex-wrap gap-2">
-                <button type="submit" class="rounded-xl bg-sky-800 px-4 py-2 text-base font-medium text-white">{{ __('Перевести') }}</button>
-                <button type="button" wire:click="closeTransfer" class="rounded-xl bg-rose-600 px-4 py-2 text-base font-medium text-white">{{ __('Отмена') }}</button>
-            </div>
-        </form>
+        <div class="fm-entry-backdrop" wire:click="closeTransfer" aria-hidden="true"></div>
+        <div class="fm-entry-sheet" role="dialog" aria-modal="true" aria-label="{{ __('Перевод между счетами') }}" data-focus-fields>
+            <div class="fm-sheet-handle" aria-hidden="true"></div>
+            <form wire:submit="transferFunds" class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:ring-0 sm:shadow-none">
+                <h2 class="text-lg font-semibold text-sky-900">{{ __('Перевод между счетами') }}</h2>
+                <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <label class="block">
+                        <span class="text-base text-stone-500">{{ __('Откуда') }}</span>
+                        <select wire:model="transferFromId" class="mt-1 w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-base {{ $errors->has('transferFromId') ? 'field-invalid' : '' }}">
+                            <option value="">{{ __('Счёт') }}</option>
+                            @foreach ($accounts as $account)
+                                <option value="{{ $account->id }}">{{ $account->name }}</option>
+                            @endforeach
+                        </select>
+                        @error('transferFromId') <p class="mt-1 text-base leading-snug text-rose-700">{{ $message }}</p> @enderror
+                    </label>
+                    <label class="block">
+                        <span class="text-base text-stone-500">{{ __('Куда') }}</span>
+                        <select wire:model="transferToId" class="mt-1 w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-base {{ $errors->has('transferToId') ? 'field-invalid' : '' }}">
+                            <option value="">{{ __('Счёт') }}</option>
+                            @foreach ($accounts as $account)
+                                <option value="{{ $account->id }}">{{ $account->name }}</option>
+                            @endforeach
+                        </select>
+                        @error('transferToId') <p class="mt-1 text-base leading-snug text-rose-700">{{ $message }}</p> @enderror
+                    </label>
+                    <label class="block">
+                        <span class="text-base text-stone-500">{{ __('Сумма, €') }}</span>
+                        <input wire:model="transferAmount" data-money inputmode="decimal" placeholder="10,00" class="mt-1 w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-base {{ $errors->has('transferAmount') ? 'field-invalid' : '' }}">
+                        @error('transferAmount') <p class="mt-1 text-base leading-snug text-rose-700">{{ $message }}</p> @enderror
+                    </label>
+                    <label class="block">
+                        <span class="text-base text-stone-500">{{ __('Дата') }}</span>
+                        <x-date-input wire:model="transferDate" class="mt-1 block w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-base {{ $errors->has('transferDate') ? 'field-invalid' : '' }}" />
+                        @error('transferDate') <p class="mt-1 text-base leading-snug text-rose-700">{{ $message }}</p> @enderror
+                    </label>
+                </div>
+                <div class="mt-3 flex flex-wrap gap-2">
+                    <button type="submit" class="rounded-xl bg-sky-800 px-4 py-2 text-base font-medium text-white">{{ __('Перевести') }}</button>
+                    <button type="button" wire:click="closeTransfer" class="rounded-xl bg-rose-600 px-4 py-2 text-base font-medium text-white">{{ __('Отмена') }}</button>
+                </div>
+            </form>
+        </div>
     @endif
 
     <div class="flex flex-col gap-2 sm:flex-row">
@@ -288,13 +292,17 @@
         <button type="button" wire:click="openQuick('expense')" class="rounded-2xl bg-tide px-4 py-3 text-lg font-semibold text-white {{ $quickKind === 'expense' ? 'ring-2 ring-tide ring-offset-2' : '' }}">{{ __('Добавить расход') }}</button>
     </div>
     @if ($quickKind)
-        @include('livewire.budget.partials.quick-entry')
+        <div class="fm-entry-backdrop" wire:click="closeQuick" aria-hidden="true"></div>
+        <div class="fm-entry-sheet" role="dialog" aria-modal="true" aria-label="{{ $quickKind === 'income' ? __('Новый приход') : __('Новый расход') }}" data-focus-fields>
+            <div class="fm-sheet-handle" aria-hidden="true"></div>
+            @include('livewire.budget.partials.quick-entry')
+        </div>
     @endif
     @if (session('status'))
         <p class="rounded-2xl bg-emerald-50 px-4 py-3 text-base text-emerald-800">{{ session('status') }}</p>
     @endif
 
-    <div class="budget-sheet">
+    <div id="budget-plan" class="budget-sheet" style="scroll-margin-top: 1rem">
         <table class="w-full border-collapse text-lg">
             <tbody>
                 @include('livewire.budget.partials.budget-rows', ['groups' => $incomeGroups, 'kind' => 'income'])
@@ -351,7 +359,7 @@
     <button
         type="button"
         onclick="window.scrollTo({ top: 0, behavior: 'smooth' })"
-        class="inline-grid place-items-center rounded-full bg-sky-800 text-white shadow-sm"
+        class="fm-scroll-top inline-grid place-items-center rounded-full bg-sky-800 text-white shadow-sm"
         style="position: fixed; right: 1rem; bottom: 1rem; z-index: 40; width: 3rem; height: 3rem; touch-action: manipulation"
         title="{{ __('Наверх') }}"
         aria-label="{{ __('Наверх') }}"
