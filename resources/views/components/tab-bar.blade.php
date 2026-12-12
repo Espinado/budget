@@ -1,15 +1,16 @@
 @php
     $periodQuery = array_filter(['period' => request('period')]);
-    $onBudget = request()->routeIs('dashboard');
-    $planTab = $onBudget && request('tab') === 'plan';
-    $homeTab = $onBudget && ! $planTab;
-    $debtsTab = request()->routeIs('debts', 'debts.show');
+    $planTab = request()->routeIs('dashboard');
     $moreTab = request()->routeIs(
+        'debts',
+        'debts.show',
         'shopping',
         'vault',
         'vault.documents.*',
         'objects.*',
         'settings',
+        'categories',
+        'accounts',
         'help',
         'statistics',
     );
@@ -18,44 +19,15 @@
 <nav id="fm-tab-bar" class="fm-tab-bar" aria-label="{{ __('Основная навигация') }}">
     <a
         href="{{ route('dashboard', $periodQuery) }}"
-        class="fm-tab {{ $homeTab ? 'is-active' : '' }}"
-        @if ($homeTab) aria-current="page" @endif
+        class="fm-tab {{ $planTab ? 'is-active' : '' }}"
+        @if ($planTab) aria-current="page" @endif
     >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 10.5 12 4l8 6.5"></path>
             <path d="M6 9.5V20h12V9.5"></path>
             <path d="M10 20v-6h4v6"></path>
         </svg>
-        <span>{{ __('Домой') }}</span>
-    </a>
-
-    <a
-        href="{{ route('dashboard', $periodQuery + ['tab' => 'plan']) }}#budget-plan"
-        class="fm-tab {{ $planTab ? 'is-active' : '' }}"
-        @if ($planTab) aria-current="page" @endif
-    >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M8 6h13"></path>
-            <path d="M8 12h13"></path>
-            <path d="M8 18h13"></path>
-            <path d="M3 6h.01"></path>
-            <path d="M3 12h.01"></path>
-            <path d="M3 18h.01"></path>
-        </svg>
         <span>{{ __('План') }}</span>
-    </a>
-
-    <a
-        href="{{ route('debts') }}"
-        class="fm-tab {{ $debtsTab ? 'is-active' : '' }}"
-        @if ($debtsTab) aria-current="page" @endif
-    >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="6" width="18" height="12" rx="2"></rect>
-            <path d="M3 10h18"></path>
-            <path d="M7 15h2"></path>
-        </svg>
-        <span>{{ __('Долги') }}</span>
     </a>
 
     <button
@@ -66,6 +38,7 @@
         aria-haspopup="dialog"
         aria-controls="fm-more-sheet"
         aria-expanded="false"
+        @if ($moreTab) aria-current="page" @endif
     >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="5" cy="12" r="1.5"></circle>

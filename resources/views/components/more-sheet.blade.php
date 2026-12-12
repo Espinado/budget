@@ -15,6 +15,16 @@
     <h2 id="fm-more-title" class="fm-sheet-title">{{ __('Ещё') }}</h2>
     <ul class="fm-more-list">
         <li>
+            <a href="{{ route('debts') }}" title="{{ __('Долги') }}" aria-label="{{ __('Долги') }}" class="fm-more-link {{ request()->routeIs('debts', 'debts.show') ? 'is-active' : '' }}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="6" width="18" height="12" rx="2"></rect>
+                    <path d="M3 10h18"></path>
+                    <path d="M7 15h2"></path>
+                </svg>
+                <span>{{ __('Долги') }}</span>
+            </a>
+        </li>
+        <li>
             <a href="{{ route('objects.index') }}" title="{{ __('Объекты') }}" aria-label="{{ __('Объекты') }}" class="fm-more-link {{ request()->routeIs('objects.*') ? 'is-active' : '' }}">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M4 10.5 12 4l8 6.5"></path>
@@ -51,6 +61,27 @@
                     <path d="M22 19V8"></path>
                 </svg>
                 <span>{{ __('Статистика') }}</span>
+            </a>
+        </li>
+        <li>
+            <a href="{{ route('categories', $periodQuery) }}" title="{{ __('Категории') }}" aria-label="{{ __('Категории') }}" class="fm-more-link {{ request()->routeIs('categories') ? 'is-active' : '' }}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 7h16"></path>
+                    <path d="M4 12h16"></path>
+                    <path d="M4 17h10"></path>
+                    <circle cx="18.5" cy="17" r="1.5"></circle>
+                </svg>
+                <span>{{ __('Категории') }}</span>
+            </a>
+        </li>
+        <li>
+            <a href="{{ route('accounts', $periodQuery) }}" title="{{ __('Счета') }}" aria-label="{{ __('Счета') }}" class="fm-more-link {{ request()->routeIs('accounts') ? 'is-active' : '' }}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+                    <path d="M3 10h18"></path>
+                    <path d="M7 15h4"></path>
+                </svg>
+                <span>{{ __('Счета') }}</span>
             </a>
         </li>
         <li>

@@ -1,15 +1,15 @@
 <?php
 
 use App\Http\Controllers\AppVersionController;
-use App\Http\Controllers\HomeController;
-use App\Http\Controllers\PrivacyController;
-use App\Http\Controllers\PropertyContractDocumentController;
-use App\Http\Controllers\FamilyPulseController;
-use App\Http\Controllers\SupportController;
-use App\Http\Controllers\VaultDocumentController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\FamilyPulseController;
+use App\Http\Controllers\HomeController;
+use App\Http\Controllers\PrivacyController;
+use App\Http\Controllers\PropertyContractDocumentController;
+use App\Http\Controllers\SupportController;
+use App\Http\Controllers\VaultDocumentController;
 use App\Http\Middleware\EnsureOpeningBalances;
 use App\Livewire\Budget\Dashboard;
 use App\Livewire\Budget\Debts;
@@ -50,6 +50,18 @@ Route::middleware(['auth', EnsureOpeningBalances::class])->group(function () {
     Route::get('/family/pulse', FamilyPulseController::class)->name('family.pulse');
     Route::get('/budget', Dashboard::class)->name('dashboard');
     Route::get('/settings', Settings::class)->name('settings');
+    Route::get('/categories', Settings::class)->name('categories');
+    Route::get('/accounts', Settings::class)->name('accounts');
+    Route::get('/settings/categories', function () {
+        $query = request()->getQueryString();
+
+        return redirect('/categories'.($query ? '?'.$query : ''));
+    });
+    Route::get('/settings/accounts', function () {
+        $query = request()->getQueryString();
+
+        return redirect('/accounts'.($query ? '?'.$query : ''));
+    });
     Route::get('/vault', Vault::class)->name('vault');
     Route::get('/vault/documents/{document}', [VaultDocumentController::class, 'show'])->whereNumber('document')->name('vault.documents.show');
     Route::get('/vault/documents/{document}/download', [VaultDocumentController::class, 'download'])->whereNumber('document')->name('vault.documents.download');
