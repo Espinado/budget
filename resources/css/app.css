@@ -1246,7 +1246,7 @@ span.budget-ratio {
     }
 }
 
-/* Stage 2+: bottom tab bar (all breakpoints) + top quick-add + sheets */
+/* Stage 2+: bottom tab bar (all breakpoints) + sheets */
 body.has-tab-bar {
     padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
 }
@@ -1318,22 +1318,6 @@ body.has-tab-bar .fm-scroll-top {
 .fm-tab.is-active {
     color: #0f6e6b;
     background: rgba(15, 110, 107, 0.1);
-}
-
-.fm-quick-add-btn[aria-expanded="true"] {
-    background: #0c4a6e;
-}
-
-.fm-quick-add-plus {
-    display: grid;
-    place-items: center;
-    width: 1.35rem;
-    height: 1.35rem;
-}
-
-.fm-quick-add-plus svg {
-    width: 1.35rem;
-    height: 1.35rem;
 }
 
 .sr-only {
@@ -1434,33 +1418,6 @@ body.has-tab-bar .fm-scroll-top {
 
 .fm-more-logout-btn svg {
     color: #be123c;
-}
-
-.fm-quick-kinds {
-    display: grid;
-    gap: 0.65rem;
-}
-
-.fm-quick-kind {
-    min-height: 3.25rem;
-    border: 0;
-    border-radius: 1rem;
-    font-size: 1.15rem;
-    font-weight: 650;
-    color: #fff;
-    touch-action: manipulation;
-}
-
-.fm-quick-kind-expense {
-    background: #0f6e6b;
-}
-
-.fm-quick-kind-income {
-    background: #059669;
-}
-
-.fm-quick-kind-transfer {
-    background: #075985;
 }
 
 @media (min-width: 768px) {

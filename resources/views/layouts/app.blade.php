@@ -186,13 +186,6 @@
         </header>
 
         <main class="mx-auto max-w-6xl overflow-x-clip px-3 py-4 sm:px-4 sm:py-8">
-            @auth
-                @if (nav_tab_bar_enabled() && ! request()->routeIs('home', 'dashboard'))
-                    <div class="fm-budget-actions mb-4 flex flex-col gap-2 md:flex-row md:flex-nowrap md:items-stretch md:gap-3">
-                        <x-quick-add-button />
-                    </div>
-                @endif
-            @endauth
             @isset($slot)
                 {{ $slot }}
             @endisset
@@ -201,7 +194,6 @@
         @if (nav_tab_bar_enabled())
             <x-tab-bar />
             <x-more-sheet />
-            <x-quick-picker />
         @endif
         @livewireScripts
         <script>
@@ -345,10 +337,6 @@
                 const moreBtn = () => document.getElementById('fm-more-tab');
                 const moreSheet = document.getElementById('fm-more-sheet');
                 const moreBackdrop = document.getElementById('fm-more-backdrop');
-                const fab = () => document.getElementById('fm-fab');
-                const quickSheet = document.getElementById('fm-quick-picker');
-                const quickBackdrop = document.getElementById('fm-quick-backdrop');
-                const dashboardUrl = @json(route('dashboard'));
 
                 const setOpen = (sheet, backdrop, trigger, open) => {
                     if (!sheet || !backdrop) {
@@ -365,80 +353,26 @@
                 };
 
                 const closeMore = () => setOpen(moreSheet, moreBackdrop, moreBtn(), false);
-                const closeQuick = () => setOpen(quickSheet, quickBackdrop, fab(), false);
 
                 document.addEventListener('click', (event) => {
                     const moreTrigger = event.target.closest('#fm-more-tab');
-                    const fabTrigger = event.target.closest('#fm-fab');
 
-                    if (moreTrigger) {
-                        const open = !moreSheet || moreSheet.hidden;
-                        closeQuick();
-                        setOpen(moreSheet, moreBackdrop, moreTrigger, open);
-
+                    if (!moreTrigger) {
                         return;
                     }
 
-                    if (fabTrigger) {
-                        const open = !quickSheet || quickSheet.hidden;
-                        closeMore();
-                        setOpen(quickSheet, quickBackdrop, fabTrigger, open);
-                    }
+                    const open = !moreSheet || moreSheet.hidden;
+                    setOpen(moreSheet, moreBackdrop, moreTrigger, open);
                 });
 
                 if (moreBackdrop) {
                     moreBackdrop.addEventListener('click', closeMore);
                 }
 
-                if (quickBackdrop) {
-                    quickBackdrop.addEventListener('click', closeQuick);
-                }
-
                 document.addEventListener('keydown', (event) => {
                     if (event.key === 'Escape') {
                         closeMore();
-                        closeQuick();
                     }
-                });
-
-                const dashboardWire = () => {
-                    if (!window.Livewire) {
-                        return null;
-                    }
-
-                    const match = Livewire.all().find((component) => component.name === 'budget.dashboard');
-
-                    return match ? match.$wire : null;
-                };
-
-                const openQuickKind = (kind) => {
-                    closeQuick();
-
-                    const wire = dashboardWire();
-
-                    if (wire) {
-                        if (kind === 'transfer') {
-                            wire.openTransfer();
-                        } else {
-                            wire.openQuick(kind);
-                        }
-
-                        return;
-                    }
-
-                    const url = new URL(dashboardUrl, window.location.origin);
-                    url.searchParams.set('quick', kind);
-                    window.location.assign(url.href);
-                };
-
-                document.addEventListener('click', (event) => {
-                    const button = event.target.closest('[data-fm-quick]');
-
-                    if (!button) {
-                        return;
-                    }
-
-                    openQuickKind(button.getAttribute('data-fm-quick'));
                 });
 
                 if (window.location.hash === '#budget-plan') {

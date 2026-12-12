@@ -14,7 +14,7 @@ class NavigationChromeTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_budget_layout_shows_tab_bar_fab_and_more_links(): void
+    public function test_budget_layout_shows_tab_bar_actions_and_more_links(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
@@ -27,16 +27,15 @@ class NavigationChromeTest extends TestCase
             ->assertDontSee('is-tabbed', false)
             ->assertDontSee('fm-tab-bar-host', false)
             ->assertSee('id="fm-tab-bar"', false)
-            ->assertSee('id="fm-fab"', false)
-            ->assertSee('fm-quick-add-btn', false)
+            ->assertDontSee('id="fm-fab"', false)
+            ->assertDontSee('fm-quick-add-btn', false)
+            ->assertDontSee('id="fm-quick-picker"', false)
+            ->assertDontSee('>Быстрый ввод<', false)
             ->assertSee('>Домой<', false)
             ->assertSee('>План<', false)
             ->assertSee('>Долги<', false)
             ->assertSee('>Ещё<', false)
-            ->assertSee('>Быстрый ввод<', false)
-            ->assertSee('aria-label="Быстрый ввод"', false)
             ->assertSee('id="fm-more-sheet"', false)
-            ->assertSee('id="fm-quick-picker"', false)
             ->assertSee('aria-label="Список покупок"', false)
             ->assertSee('aria-label="Хранение конфиденциальной информации"', false)
             ->assertSee('aria-label="Настройки"', false)
@@ -45,6 +44,11 @@ class NavigationChromeTest extends TestCase
             ->assertSee('>Помощь<', false)
             ->assertSee('has-tab-bar', false)
             ->assertSee('fm-budget-actions', false)
+            ->assertSee('wire:click="togglePlan"', false)
+            ->assertSee('Добавить запись в бюджет')
+            ->assertSee('Копировать бюджет')
+            ->assertSee('>Добавить приход<', false)
+            ->assertSee('>Добавить расход<', false)
             ->assertDontSee('class="fm-icon-row"', false)
             ->assertDontSee('fm-tab-fab', false);
     }
@@ -59,8 +63,7 @@ class NavigationChromeTest extends TestCase
             ->get('/debts')
             ->assertOk()
             ->assertSee('id="fm-tab-bar"', false)
-            ->assertSee('id="fm-fab"', false)
-            ->assertSee('fm-quick-add-btn', false)
+            ->assertDontSee('id="fm-fab"', false)
             ->assertSee('aria-current="page"', false)
             ->assertSee('>Долги<', false);
 
@@ -68,7 +71,6 @@ class NavigationChromeTest extends TestCase
             ->get('/settings')
             ->assertOk()
             ->assertSee('id="fm-tab-bar"', false)
-            ->assertSee('id="fm-fab"', false)
             ->assertSee('id="fm-more-sheet"', false)
             ->assertSee('aria-label="Настройки"', false);
     }
@@ -87,9 +89,9 @@ class NavigationChromeTest extends TestCase
                 ->assertOk()
                 ->assertDontSee('id="fm-tab-bar"', false)
                 ->assertDontSee('id="fm-fab"', false)
-                ->assertDontSee('fm-quick-add-btn', false)
                 ->assertSee('class="fm-icon-row"', false)
-                ->assertSee('aria-label="Список покупок"', false);
+                ->assertSee('aria-label="Список покупок"', false)
+                ->assertSee('Добавить запись в бюджет');
         } finally {
             config(['features.nav_tabbar' => true]);
         }

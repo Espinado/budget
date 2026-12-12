@@ -226,9 +226,6 @@
     </section>
 
     <div class="fm-budget-actions flex flex-col gap-2 md:flex-row md:flex-nowrap md:items-stretch md:gap-3">
-        @if (nav_tab_bar_enabled())
-            <x-quick-add-button />
-        @endif
         <button type="button" wire:click="copyToNextMonth" wire:confirm="Скопировать бюджет в следующий месяц? Строки, которые уже были скопированы, не повторятся." class="inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-full bg-sky-100 px-3 py-2 text-base font-medium text-sky-900 ring-1 ring-sky-100 md:w-auto">
             {{ __('Копировать бюджет') }}
         </button>
@@ -239,6 +236,9 @@
         @endif
         <button type="button" wire:click="openQuick('income')" class="inline-flex w-full items-center justify-center rounded-2xl bg-emerald-600 px-4 py-3 text-lg font-semibold text-white md:w-auto {{ $quickKind === 'income' ? 'ring-2 ring-emerald-900 ring-offset-2' : '' }}">{{ __('Добавить приход') }}</button>
         <button type="button" wire:click="openQuick('expense')" class="inline-flex w-full items-center justify-center rounded-2xl bg-tide px-4 py-3 text-lg font-semibold text-white md:w-auto {{ $quickKind === 'expense' ? 'ring-2 ring-tide ring-offset-2' : '' }}">{{ __('Добавить расход') }}</button>
+        @if ($monthOpen)
+            <button type="button" wire:click="togglePlan" class="inline-flex w-full items-center justify-center rounded-2xl bg-sky-800 px-4 py-3 text-lg font-semibold text-white shadow-sm md:w-auto {{ $showPlan ? 'ring-2 ring-sky-900 ring-offset-2' : '' }}">{{ __('Добавить запись в бюджет') }}</button>
+        @endif
     </div>
     @if ($showTransfer)
         <div class="fm-entry-backdrop" wire:click="closeTransfer" aria-hidden="true"></div>
@@ -304,10 +304,6 @@
             </tbody>
         </table>
     </div>
-
-    @if ($monthOpen)
-        <button type="button" wire:click="togglePlan" class="w-full rounded-2xl bg-sky-800 px-4 py-3 text-lg font-semibold text-white shadow-sm sm:w-auto">{{ __('Добавить запись в бюджет') }}</button>
-    @endif
 
     @if ($showPlan)
         <form id="plan-entry" wire:submit="addPlanLine" class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5" style="scroll-margin-top: 1rem">
