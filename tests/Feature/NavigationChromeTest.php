@@ -23,6 +23,9 @@ class NavigationChromeTest extends TestCase
         $this->actingAs($user)
             ->get('/budget')
             ->assertOk()
+            ->assertSee('fm-app-chrome', false)
+            ->assertSee('is-tabbed', false)
+            ->assertSee('fm-tab-bar-host', false)
             ->assertSee('id="fm-tab-bar"', false)
             ->assertSee('id="fm-fab"', false)
             ->assertSee('>Домой<', false)
@@ -39,6 +42,7 @@ class NavigationChromeTest extends TestCase
             ->assertSee('>Статистика<', false)
             ->assertSee('>Помощь<', false)
             ->assertSee('has-tab-bar', false)
+            ->assertSee('fm-budget-actions', false)
             ->assertDontSee('class="fm-icon-row"', false);
     }
 

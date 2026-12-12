@@ -225,21 +225,17 @@
         </article>
     </section>
 
-    <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start">
-        <div class="w-full sm:w-auto">
-            <span class="hidden text-base sm:block" style="visibility: hidden" aria-hidden="true">{{ __('Дата') }}</span>
-            <button type="button" wire:click="copyToNextMonth" wire:confirm="Скопировать бюджет в следующий месяц? Строки, которые уже были скопированы, не повторятся." class="mt-1 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-sky-100 px-3 py-2 text-base font-medium text-sky-900 ring-1 ring-sky-100 sm:w-auto">
-                {{ __('Копировать бюджет') }}
-            </button>
-        </div>
+    <div class="fm-budget-actions flex flex-col gap-2 md:flex-row md:flex-nowrap md:items-stretch md:gap-3">
+        <button type="button" wire:click="copyToNextMonth" wire:confirm="Скопировать бюджет в следующий месяц? Строки, которые уже были скопированы, не повторятся." class="inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-full bg-sky-100 px-3 py-2 text-base font-medium text-sky-900 ring-1 ring-sky-100 md:w-auto">
+            {{ __('Копировать бюджет') }}
+        </button>
         @if ($accounts->count() > 1)
-            <div class="w-full sm:w-auto">
-                <span class="hidden text-base sm:block" style="visibility: hidden" aria-hidden="true">{{ __('Дата') }}</span>
-                <button type="button" wire:click="openTransfer" class="mt-1 inline-flex w-full items-center justify-center rounded-full bg-amber-50 px-3 py-2 text-base font-medium text-amber-800 ring-1 ring-stone-900/10 sm:w-auto {{ $showTransfer ? 'ring-2 ring-sky-800' : '' }}">
-                    {{ __('Перевод') }}
-                </button>
-            </div>
+            <button type="button" wire:click="openTransfer" class="inline-flex w-full shrink-0 items-center justify-center rounded-full bg-amber-50 px-3 py-2 text-base font-medium text-amber-800 ring-1 ring-stone-900/10 md:w-auto {{ $showTransfer ? 'ring-2 ring-sky-800' : '' }}">
+                {{ __('Перевод') }}
+            </button>
         @endif
+        <button type="button" wire:click="openQuick('income')" class="inline-flex w-full items-center justify-center rounded-2xl bg-emerald-600 px-4 py-3 text-lg font-semibold text-white md:w-auto {{ $quickKind === 'income' ? 'ring-2 ring-emerald-900 ring-offset-2' : '' }}">{{ __('Добавить приход') }}</button>
+        <button type="button" wire:click="openQuick('expense')" class="inline-flex w-full items-center justify-center rounded-2xl bg-tide px-4 py-3 text-lg font-semibold text-white md:w-auto {{ $quickKind === 'expense' ? 'ring-2 ring-tide ring-offset-2' : '' }}">{{ __('Добавить расход') }}</button>
     </div>
     @if ($showTransfer)
         <div class="fm-entry-backdrop" wire:click="closeTransfer" aria-hidden="true"></div>
@@ -286,11 +282,6 @@
             </form>
         </div>
     @endif
-
-    <div class="flex flex-col gap-2 sm:flex-row">
-        <button type="button" wire:click="openQuick('income')" class="rounded-2xl bg-emerald-600 px-4 py-3 text-lg font-semibold text-white {{ $quickKind === 'income' ? 'ring-2 ring-emerald-900 ring-offset-2' : '' }}">{{ __('Добавить приход') }}</button>
-        <button type="button" wire:click="openQuick('expense')" class="rounded-2xl bg-tide px-4 py-3 text-lg font-semibold text-white {{ $quickKind === 'expense' ? 'ring-2 ring-tide ring-offset-2' : '' }}">{{ __('Добавить расход') }}</button>
-    </div>
     @if ($quickKind)
         <div class="fm-entry-backdrop" wire:click="closeQuick" aria-hidden="true"></div>
         <div class="fm-entry-sheet" role="dialog" aria-modal="true" aria-label="{{ $quickKind === 'income' ? __('Новый приход') : __('Новый расход') }}" data-focus-fields>
@@ -302,7 +293,7 @@
         <p class="rounded-2xl bg-emerald-50 px-4 py-3 text-base text-emerald-800">{{ session('status') }}</p>
     @endif
 
-    <div id="budget-plan" class="budget-sheet" style="scroll-margin-top: 1rem">
+    <div id="budget-plan" class="budget-sheet" style="scroll-margin-top: 6.5rem">
         <table class="w-full border-collapse text-lg">
             <tbody>
                 @include('livewire.budget.partials.budget-rows', ['groups' => $incomeGroups, 'kind' => 'income'])
