@@ -383,6 +383,14 @@ span.budget-ratio {
     background: #0f6e6b;
 }
 
+.fm-accordion-chevron {
+    transition: transform 0.15s ease;
+}
+
+.fm-accordion-chevron.is-open {
+    transform: rotate(180deg);
+}
+
 .budget-over-plan .budget-chevron {
     background: #e11d48;
 }

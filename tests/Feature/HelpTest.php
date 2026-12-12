@@ -71,10 +71,13 @@ class HelpTest extends TestCase
             ->assertSee('сумма может стать больше или меньше')
             ->assertSee('← К бюджету')
             ->assertSee('Внизу на любом экране, в том числе на широком, табы: План, Категории, Счета и Ещё')
-            ->assertSee('раздел «Категории»')
-            ->assertSee('раздел «Счета»')
+            ->assertSee('знак вопроса: открывает эту страницу помощи')
+            ->assertSee('В «Ещё» помощь тоже остаётся')
+            ->assertSee('вкладка «Категории»')
+            ->assertSee('вкладка «Счета»')
             ->assertDontSee('табы: Домой, План, Долги и Ещё')
             ->assertDontSee('табы: План и Ещё')
+            ->assertSee('id="fm-header-help"', false)
             ->assertSee('Добавить запись в бюджет» (новая строка плана)')
             ->assertSee('aria-label="Наверх"', false);
 

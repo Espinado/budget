@@ -47,6 +47,7 @@ class NavigationChromeTest extends TestCase
             ->assertSee('aria-label="Объекты"', false)
             ->assertSee('>Статистика<', false)
             ->assertSee('>Помощь<', false)
+            ->assertSee('id="fm-header-help"', false)
             ->assertSee('has-tab-bar', false)
             ->assertSee('fm-budget-actions', false)
             ->assertSee('wire:click="togglePlan"', false)

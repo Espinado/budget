@@ -68,9 +68,19 @@ class SettingsSectionsTest extends TestCase
             ->assertSee('Расчётный счёт')
             ->assertSee('Накопительный счёт')
             ->assertSee('Создать новый счёт')
+            ->assertSee('fm-accordion-chevron', false)
+            ->assertSee('id="fm-header-help"', false)
             ->assertDontSee('id="settings-profile"', false)
             ->assertDontSee('id="settings-categories"', false)
             ->assertDontSee('Создать категорию');
+    }
+
+    public function test_guest_pages_also_show_header_help(): void
+    {
+        $this->get('/login')
+            ->assertOk()
+            ->assertSee('id="fm-header-help"', false)
+            ->assertSee('href="'.route('help').'"', false);
     }
 
     public function test_legacy_settings_section_urls_redirect_to_new_pages(): void

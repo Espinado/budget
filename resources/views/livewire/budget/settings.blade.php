@@ -134,9 +134,11 @@
                 <div class="{{ $loop->first ? '' : 'border-t border-stone-200' }}">
                     <button type="button" wire:click="toggleAccountGroup('{{ $role->value }}')" class="flex w-full items-center justify-between gap-2 px-3 py-3 text-left text-lg font-medium" aria-expanded="{{ $groupOpen ? 'true' : 'false' }}">
                         <span>{{ $role->label() }}</span>
-                        <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true" class="shrink-0 text-stone-500" @if ($groupOpen) style="transform: rotate(180deg)" @endif>
-                            <path d="M5 7.5 10 12.5 15 7.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                        </svg>
+                        <span class="fm-accordion-chevron inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sky-800 text-white shadow-sm ring-1 ring-stone-900/5 {{ $groupOpen ? 'is-open' : '' }}" aria-hidden="true">
+                            <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
+                                <path d="M5 7.5 10 12.5 15 7.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </span>
                     </button>
                     @if ($groupOpen)
                         <ul class="space-y-2 px-3 pb-3 text-lg" style="max-height: 16rem; overflow-y: auto; overscroll-behavior: contain">

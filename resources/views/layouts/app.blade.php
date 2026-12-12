@@ -102,8 +102,17 @@
         @endunless
         <style>
             .fm-top { display: flex; flex-direction: column; align-items: stretch; }
-            .fm-top > a { align-self: flex-start; max-width: 100%; }
-            .fm-top > a span { white-space: nowrap; }
+            .fm-brand-row {
+                display: flex;
+                align-items: center;
+                gap: 0.35rem;
+                align-self: flex-start;
+                max-width: 100%;
+            }
+            .fm-brand-row > a:first-child span { white-space: nowrap; }
+            .fm-header-help {
+                flex: 0 0 auto;
+            }
             .fm-icon-rows {
                 display: flex;
                 margin-top: 0.85rem;
@@ -128,7 +137,24 @@
         <header class="fm-app-chrome border-b border-stone-900/5 bg-paper/90 backdrop-blur">
             <div class="mx-auto max-w-6xl px-3 py-3 sm:px-4 sm:py-4">
                 <div class="fm-top">
-                <x-brand />
+                <div class="fm-brand-row">
+                    <x-brand />
+                    <a
+                        href="{{ route('help') }}"
+                        id="fm-header-help"
+                        title="{{ __('Помощь') }}"
+                        aria-label="{{ __('Помощь') }}"
+                        class="fm-header-help inline-grid place-items-center rounded-full text-amber-800 {{ request()->routeIs('help') ? 'bg-white' : 'hover:bg-white/80' }}"
+                        style="width: 2.5rem; height: 2.5rem"
+                        @if (request()->routeIs('help')) aria-current="page" @endif
+                    >
+                        <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9"></circle>
+                            <path d="M9.5 9a2.5 2.5 0 1 1 4.2 1.8c-.7.5-1.2 1-1.2 1.9"></path>
+                            <path d="M12 17h.01"></path>
+                        </svg>
+                    </a>
+                </div>
                 @auth
                     @unless (request()->routeIs('home'))
                         @unless (nav_tab_bar_enabled())
@@ -157,13 +183,6 @@
                                 <svg class="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <circle cx="12" cy="12" r="3"></circle>
                                     <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-                                </svg>
-                            </a>
-                            <a href="{{ route('help') }}" title="{{ __('Помощь') }}" aria-label="{{ __('Помощь') }}" class="inline-grid place-items-center rounded-full text-amber-800 {{ request()->routeIs('help') ? 'bg-white' : 'hover:bg-white' }}" style="width: 2.75rem; height: 2.75rem">
-                                <svg class="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <circle cx="12" cy="12" r="9"></circle>
-                                    <path d="M9.5 9a2.5 2.5 0 1 1 4.2 1.8c-.7.5-1.2 1-1.2 1.9"></path>
-                                    <path d="M12 17h.01"></path>
                                 </svg>
                             </a>
                             <form method="POST" action="{{ route('logout') }}">
