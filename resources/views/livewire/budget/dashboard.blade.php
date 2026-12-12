@@ -226,6 +226,9 @@
     </section>
 
     <div class="fm-budget-actions flex flex-col gap-2 md:flex-row md:flex-nowrap md:items-stretch md:gap-3">
+        @if (nav_tab_bar_enabled())
+            <x-quick-add-button />
+        @endif
         <button type="button" wire:click="copyToNextMonth" wire:confirm="Скопировать бюджет в следующий месяц? Строки, которые уже были скопированы, не повторятся." class="inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-full bg-sky-100 px-3 py-2 text-base font-medium text-sky-900 ring-1 ring-sky-100 md:w-auto">
             {{ __('Копировать бюджет') }}
         </button>

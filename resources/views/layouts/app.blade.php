@@ -125,7 +125,7 @@
                 .fm-icon-row { justify-content: flex-end; gap: 0.25rem; width: auto; }
             }
         </style>
-        <header class="fm-app-chrome border-b border-stone-900/5 bg-paper/90 backdrop-blur{{ nav_tab_bar_enabled() ? ' is-tabbed' : '' }}">
+        <header class="fm-app-chrome border-b border-stone-900/5 bg-paper/90 backdrop-blur">
             <div class="mx-auto max-w-6xl px-3 py-3 sm:px-4 sm:py-4">
                 <div class="fm-top">
                 <x-brand />
@@ -183,20 +183,23 @@
                 @endauth
                 </div>
             </div>
-            @if (nav_tab_bar_enabled())
-                <div class="fm-tab-bar-host mx-auto w-full max-w-6xl">
-                    <x-tab-bar />
-                </div>
-            @endif
         </header>
 
         <main class="mx-auto max-w-6xl overflow-x-clip px-3 py-4 sm:px-4 sm:py-8">
+            @auth
+                @if (nav_tab_bar_enabled() && ! request()->routeIs('home', 'dashboard'))
+                    <div class="fm-budget-actions mb-4 flex flex-col gap-2 md:flex-row md:flex-nowrap md:items-stretch md:gap-3">
+                        <x-quick-add-button />
+                    </div>
+                @endif
+            @endauth
             @isset($slot)
                 {{ $slot }}
             @endisset
             @yield('content')
         </main>
         @if (nav_tab_bar_enabled())
+            <x-tab-bar />
             <x-more-sheet />
             <x-quick-picker />
         @endif
@@ -339,10 +342,10 @@
         @if (nav_tab_bar_enabled())
         <script>
             (function () {
-                const moreBtn = document.getElementById('fm-more-tab');
+                const moreBtn = () => document.getElementById('fm-more-tab');
                 const moreSheet = document.getElementById('fm-more-sheet');
                 const moreBackdrop = document.getElementById('fm-more-backdrop');
-                const fab = document.getElementById('fm-fab');
+                const fab = () => document.getElementById('fm-fab');
                 const quickSheet = document.getElementById('fm-quick-picker');
                 const quickBackdrop = document.getElementById('fm-quick-backdrop');
                 const dashboardUrl = @json(route('dashboard'));
@@ -361,24 +364,27 @@
                     }
                 };
 
-                const closeMore = () => setOpen(moreSheet, moreBackdrop, moreBtn, false);
-                const closeQuick = () => setOpen(quickSheet, quickBackdrop, fab, false);
+                const closeMore = () => setOpen(moreSheet, moreBackdrop, moreBtn(), false);
+                const closeQuick = () => setOpen(quickSheet, quickBackdrop, fab(), false);
 
-                if (moreBtn) {
-                    moreBtn.addEventListener('click', () => {
+                document.addEventListener('click', (event) => {
+                    const moreTrigger = event.target.closest('#fm-more-tab');
+                    const fabTrigger = event.target.closest('#fm-fab');
+
+                    if (moreTrigger) {
                         const open = !moreSheet || moreSheet.hidden;
                         closeQuick();
-                        setOpen(moreSheet, moreBackdrop, moreBtn, open);
-                    });
-                }
+                        setOpen(moreSheet, moreBackdrop, moreTrigger, open);
 
-                if (fab) {
-                    fab.addEventListener('click', () => {
+                        return;
+                    }
+
+                    if (fabTrigger) {
                         const open = !quickSheet || quickSheet.hidden;
                         closeMore();
-                        setOpen(quickSheet, quickBackdrop, fab, open);
-                    });
-                }
+                        setOpen(quickSheet, quickBackdrop, fabTrigger, open);
+                    }
+                });
 
                 if (moreBackdrop) {
                     moreBackdrop.addEventListener('click', closeMore);
@@ -425,8 +431,14 @@
                     window.location.assign(url.href);
                 };
 
-                document.querySelectorAll('[data-fm-quick]').forEach((button) => {
-                    button.addEventListener('click', () => openQuickKind(button.getAttribute('data-fm-quick')));
+                document.addEventListener('click', (event) => {
+                    const button = event.target.closest('[data-fm-quick]');
+
+                    if (!button) {
+                        return;
+                    }
+
+                    openQuickKind(button.getAttribute('data-fm-quick'));
                 });
 
                 if (window.location.hash === '#budget-plan') {

@@ -68,8 +68,8 @@ class HelpTest extends TestCase
             ->assertSee('Новая ставка действует с ближайшего неоплаченного платежа')
             ->assertSee('сумма может стать больше или меньше')
             ->assertSee('← К бюджету')
-            ->assertSee('На телефоне внизу табы')
-            ->assertSee('На компьютере те же табы')
+            ->assertSee('Внизу на любом экране табы')
+            ->assertSee('Быстрый ввод — кнопка сверху')
             ->assertSee('aria-label="Наверх"', false);
 
         $this->get('/register')

@@ -24,14 +24,16 @@ class NavigationChromeTest extends TestCase
             ->get('/budget')
             ->assertOk()
             ->assertSee('fm-app-chrome', false)
-            ->assertSee('is-tabbed', false)
-            ->assertSee('fm-tab-bar-host', false)
+            ->assertDontSee('is-tabbed', false)
+            ->assertDontSee('fm-tab-bar-host', false)
             ->assertSee('id="fm-tab-bar"', false)
             ->assertSee('id="fm-fab"', false)
+            ->assertSee('fm-quick-add-btn', false)
             ->assertSee('>Домой<', false)
             ->assertSee('>План<', false)
             ->assertSee('>Долги<', false)
             ->assertSee('>Ещё<', false)
+            ->assertSee('>Быстрый ввод<', false)
             ->assertSee('aria-label="Быстрый ввод"', false)
             ->assertSee('id="fm-more-sheet"', false)
             ->assertSee('id="fm-quick-picker"', false)
@@ -43,7 +45,8 @@ class NavigationChromeTest extends TestCase
             ->assertSee('>Помощь<', false)
             ->assertSee('has-tab-bar', false)
             ->assertSee('fm-budget-actions', false)
-            ->assertDontSee('class="fm-icon-row"', false);
+            ->assertDontSee('class="fm-icon-row"', false)
+            ->assertDontSee('fm-tab-fab', false);
     }
 
     public function test_debts_and_settings_also_get_the_tab_bar(): void
@@ -56,6 +59,8 @@ class NavigationChromeTest extends TestCase
             ->get('/debts')
             ->assertOk()
             ->assertSee('id="fm-tab-bar"', false)
+            ->assertSee('id="fm-fab"', false)
+            ->assertSee('fm-quick-add-btn', false)
             ->assertSee('aria-current="page"', false)
             ->assertSee('>Долги<', false);
 
@@ -63,6 +68,7 @@ class NavigationChromeTest extends TestCase
             ->get('/settings')
             ->assertOk()
             ->assertSee('id="fm-tab-bar"', false)
+            ->assertSee('id="fm-fab"', false)
             ->assertSee('id="fm-more-sheet"', false)
             ->assertSee('aria-label="Настройки"', false);
     }
@@ -81,6 +87,7 @@ class NavigationChromeTest extends TestCase
                 ->assertOk()
                 ->assertDontSee('id="fm-tab-bar"', false)
                 ->assertDontSee('id="fm-fab"', false)
+                ->assertDontSee('fm-quick-add-btn', false)
                 ->assertSee('class="fm-icon-row"', false)
                 ->assertSee('aria-label="Список покупок"', false);
         } finally {
