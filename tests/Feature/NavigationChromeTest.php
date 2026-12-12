@@ -37,7 +37,7 @@ class NavigationChromeTest extends TestCase
             ->assertSee('>Ещё<', false)
             ->assertSee('id="fm-more-sheet"', false)
             ->assertSee('aria-label="Список покупок"', false)
-            ->assertSee('fm-dashboard-shopping mt-4 hidden md:flex', false)
+            ->assertDontSee('fm-dashboard-shopping', false)
             ->assertSee('aria-label="Хранение конфиденциальной информации"', false)
             ->assertSee('aria-label="Настройки"', false)
             ->assertSee('aria-label="Объекты"', false)
@@ -93,7 +93,6 @@ class NavigationChromeTest extends TestCase
                 ->assertSee('class="fm-icon-row"', false)
                 ->assertSee('aria-label="Список покупок"', false)
                 ->assertSee('fm-dashboard-shopping mt-4 flex', false)
-                ->assertDontSee('fm-dashboard-shopping mt-4 hidden md:flex', false)
                 ->assertSee('Добавить запись в бюджет');
         } finally {
             config(['features.nav_tabbar' => true]);
