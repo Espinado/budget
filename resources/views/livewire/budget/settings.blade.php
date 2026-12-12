@@ -1,15 +1,23 @@
 <div class="space-y-6">
     <div>
         <x-back-link :href="route('dashboard', ['period' => $period->id])">{{ __('← К периоду') }}</x-back-link>
-        <h1 class="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{{ __('Категории') }}</h1>
-        <p class="mt-2 max-w-2xl text-stone-600">{{ __('Название можно поменять. Материнскую категорию можно назначить, сменить или убрать. Категорию вместе с её подкатегориями можно вложить в другую. Кнопки «Удалить» нет, если внутри есть подкатегории или по категории уже есть план, операции или повторяющаяся строка.') }}</p>
+        <h1 class="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{{ __('Настройки') }}</h1>
+        <p class="mt-2 max-w-2xl text-stone-600">{{ __('Профиль, семья, счета, категории и повторяющиеся строки плана.') }}</p>
+        <nav class="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-base">
+            <a href="#settings-profile" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Профиль') }}</a>
+            <a href="#settings-family" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Семья') }}</a>
+            <a href="#settings-accounts" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Счета') }}</a>
+            <a href="#settings-categories" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Категории') }}</a>
+            <a href="#settings-repeating" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Повторяется каждый период') }}</a>
+            <a href="#settings-delete" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Удалить аккаунт') }}</a>
+        </nav>
     </div>
 
     @if (session('status'))
         <p class="rounded-2xl bg-tide-soft px-4 py-3 text-base text-tide">{{ session('status') }}</p>
     @endif
 
-    <section class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5">
+    <section id="settings-profile" class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5">
         <h2 class="text-lg font-medium">{{ __('Профиль') }}</h2>
         <p class="mt-1 text-base text-stone-600">{{ __('Почта для входа: :email. Для смены нужен текущий пароль.', ['email' => auth()->user()->email]) }}</p>
         @if ($showEmailForm)
@@ -58,7 +66,7 @@
         @endif
     </section>
 
-    <section class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5">
+    <section id="settings-family" class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5">
         <h2 class="text-lg font-medium">{{ __('Семья') }}</h2>
         <p class="mt-1 text-base text-stone-600">{{ __('Один бюджет на всех. Каждый входит со своей почтой. Когда кто-то записывает приход, расход, перевод или строку плана, у остальных это появляется сразу, вместе с уведомлением.') }}</p>
         <ul class="mt-3 space-y-1 text-lg">
@@ -81,7 +89,7 @@
         </form>
     </section>
 
-    <section class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5">
+    <section id="settings-accounts" class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5">
         <h2 class="text-lg font-medium">{{ __('Счета') }}</h2>
         <p class="mt-1 text-base text-stone-600">{{ __('Счета собраны в два списка: расчётный и накопительный. У накопительного можно указать % годовых — проценты начисляются каждый день. Кнопки «Удалить» нет, если на счёте есть остаток или по нему уже был перевод.') }}</p>
         @error('accountDelete') <p class="mt-2 text-base text-rose-700">{{ $message }}</p> @enderror
@@ -176,7 +184,7 @@
         @endif
     </section>
 
-    <section class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5">
+    <section id="settings-categories" class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5">
         <h2 class="text-lg font-medium">{{ __('Категории') }}</h2>
         @error('categoryDelete') <p class="mt-2 text-base text-rose-700">{{ $message }}</p> @enderror
         <ul class="mt-3 text-lg rounded-2xl" style="max-height: 16rem; overflow-y: auto; overscroll-behavior: contain">
@@ -224,7 +232,7 @@
         @endif
     </section>
 
-    <section class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5">
+    <section id="settings-repeating" class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5">
         <h2 class="text-lg font-medium">{{ __('Повторяется каждый период') }}</h2>
         <p class="mt-1 text-base text-stone-600">{{ __('Отмеченные категории сами появляются в плане каждого месяца. Примечание, сумма и дата необязательны. Снятая галочка убирает строку начиная со следующего месяца. Поля открываются при новой отметке, а у уже отмеченных — по нажатию на название.') }}</p>
         @once
@@ -280,7 +288,7 @@
             <button type="submit" class="mt-3 w-full rounded-2xl bg-emerald-600 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Сохранить') }}</button>
         </form>
     </section>
-    <section class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-rose-200 sm:p-5">
+    <section id="settings-delete" class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-rose-200 sm:p-5">
         <h2 class="text-lg font-medium text-rose-800">{{ __('Удалить аккаунт') }}</h2>
         @if ($lastMember)
             <p class="mt-2 text-base text-stone-700">{{ __('Вы последний в семье. Вместе с входом удалится и бюджет: счета, операции, долги, списки покупок и чеки. Личные записи сейфа и загруженные документы тоже удалятся.') }}</p>

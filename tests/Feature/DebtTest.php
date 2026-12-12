@@ -63,14 +63,14 @@ class DebtTest extends TestCase
             ->assertSeeHtml('data-multi-open')
             ->assertSeeHtml('md:grid-cols-2')
             ->assertSee('Личные долги — с людьми. Кредиты — банк и лизинг. Нажмите контрагента, чтобы открыть обязательство.')
-            ->assertSeeInOrder(['Личные', 'Дебиторские долги', 'Кредиторские долги', 'Кредиты', 'Дебиторские долги', 'Кредиторские долги', 'Inbank'])
+            ->assertSeeInOrder(['Личные', 'Нам должны', 'Мы должны', 'Кредиты', 'Нам должны', 'Мы должны', 'Inbank'])
             ->assertSee('705,17 €')
             ->assertSee('15.11.2026 · 154,03 €')
             ->assertSee('Кредитный калькулятор')
             ->assertSeeHtml('bg-sky-100')
             ->assertDontSee('Два столбца: дебиторские и кредиторские')
-            ->assertDontSee('Нам должны')
-            ->assertDontSee('Мы должны')
+            ->assertDontSee('Дебиторские долги')
+            ->assertDontSee('Кредиторские долги')
             ->assertDontSee('Уже выплачено месяцев')
             ->assertDontSee('141,30 €')
             ->assertDontSee('L3722113191');
@@ -79,6 +79,8 @@ class DebtTest extends TestCase
             ->get(route('debts.show', $debt))
             ->assertOk()
             ->assertSee('L3722113191')
+            ->assertSee('Референс платежа')
+            ->assertDontSee('Референция')
             ->assertSee('12,90%')
             ->assertSee('141,30 €')
             ->assertSee('15.11.2026')
@@ -94,10 +96,10 @@ class DebtTest extends TestCase
             ->assertDontSee('Кредитный калькулятор')
             ->assertDontSee('153,04 €')
             ->assertSee('Долги')
-            ->assertSee('Дебиторские долги')
-            ->assertSee('Кредиторские долги')
+            ->assertSee('Нам должны')
+            ->assertSee('Мы должны')
             ->assertSee('705,17 €')
-            ->assertSee('text-rose-700">Кредиторские долги', false)
+            ->assertSee('text-rose-700">Мы должны', false)
             ->call('toggleCategory', $credit->id)
             ->assertSee('Inbank')
             ->assertSee('15.11.2026');
@@ -153,6 +155,7 @@ class DebtTest extends TestCase
 
     public function test_a_counterparty_rate_changes_from_the_nearest_unpaid_installment(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -235,6 +238,7 @@ class DebtTest extends TestCase
             ->assertSeeHtml('bg-sky-100')
             ->assertSeeHtml('ring-sky-200')
             ->assertSee('Пока пусто')
+            ->assertSee('Добавить первый долг')
             ->assertDontSeeHtml('text-stone-600 hover:text-ink')
             ->call('openNew')
             ->set('newKind', 'personal')
@@ -260,7 +264,8 @@ class DebtTest extends TestCase
             ->call('saveNew')
             ->assertHasNoErrors()
             ->assertSee('Личные')
-            ->assertSee('Дебиторские долги')
+            ->assertSee('Нам должны')
+            ->assertDontSee('Дебиторские долги')
             ->assertSee('Анна')
             ->assertSee('15.11.2026 · 100,00 €');
 

@@ -20,6 +20,7 @@ class CategoryDeleteTest extends TestCase
 
     public function test_a_parent_with_children_and_a_category_with_records_cannot_be_deleted(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -73,6 +74,7 @@ class CategoryDeleteTest extends TestCase
 
     public function test_a_subcategory_with_an_operation_cannot_be_deleted(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();

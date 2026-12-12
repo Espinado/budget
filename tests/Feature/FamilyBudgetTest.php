@@ -23,6 +23,7 @@ class FamilyBudgetTest extends TestCase
 
     public function test_a_spouse_sees_the_same_budget_and_the_others_action(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -75,6 +76,7 @@ class FamilyBudgetTest extends TestCase
     public function test_an_invite_joins_the_same_household(): void
     {
         Notification::fake();
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();

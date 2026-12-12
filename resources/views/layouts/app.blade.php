@@ -246,7 +246,7 @@
         </script>
         @auth
             @if ($familyHousehold ?? null)
-            <div id="family-toasts" aria-live="polite" style="position:fixed;right:1rem;bottom:1rem;z-index:60;display:flex;flex-direction:column;gap:0.5rem;max-width:22rem;width:calc(100% - 2rem)"></div>
+            <div id="family-toasts" aria-live="polite" style="position:fixed;right:1rem;bottom:4.5rem;z-index:60;display:flex;flex-direction:column;gap:0.5rem;max-width:22rem;width:calc(100% - 2rem)"></div>
             <script>
                 (function () {
                     const url = document.querySelector('meta[name="family-pulse-url"]').content;

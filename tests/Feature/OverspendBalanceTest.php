@@ -57,7 +57,7 @@ class OverspendBalanceTest extends TestCase
         $periods->addPlanLine($period, $credit, 'Ипотека', 20_000, $today);
         $consumer = $periods->addPlanLine($period, $credit, 'Потребительский', 10_000, $today);
 
-        $before = $this->actingAs($user)->get('/?period='.$period->id);
+        $before = $this->actingAs($user)->get('/budget?period='.$period->id);
         $before->assertOk()
             ->assertSee('0,00 €')
             ->assertSee('1 000,00 €')
@@ -70,7 +70,7 @@ class OverspendBalanceTest extends TestCase
         $this->assertSame(20_000, app(PeriodSummary::class)->unbookedNet($period->fresh()));
 
         $this->actingAs($user)
-            ->get('/?period='.$period->id)
+            ->get('/budget?period='.$period->id)
             ->assertOk()
             ->assertSee('590,00 €')
             ->assertSee('−90,00 €')
@@ -110,7 +110,7 @@ class OverspendBalanceTest extends TestCase
         $this->assertSame(18_000, $cash->fresh()->balance_cents);
 
         $this->actingAs($user)
-            ->get('/?period='.$period->id)
+            ->get('/budget?period='.$period->id)
             ->assertOk()
             ->assertSee('−50,00 €')
             ->assertSee('150,00 €')

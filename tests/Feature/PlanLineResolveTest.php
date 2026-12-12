@@ -21,6 +21,7 @@ class PlanLineResolveTest extends TestCase
 
     public function test_resolve_absorbs_parent_title_line_instead_of_zero_shell(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -59,6 +60,7 @@ class PlanLineResolveTest extends TestCase
 
     public function test_quick_fact_on_child_reuses_parent_named_plan(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();

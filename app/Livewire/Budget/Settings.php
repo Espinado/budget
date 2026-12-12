@@ -889,7 +889,7 @@ class Settings extends Component
             'resolvedOpening' => $summary->openingCents($period),
             'hasPrevious' => $this->hasPrevious($period),
             'lastMember' => $household->users()->where('users.id', '!=', auth()->id())->doesntExist(),
-        ])->title(__('Категории — Family Money'));
+        ])->title(__('Настройки — Family Money'));
     }
 
     private function fillFrom(Household $household, BudgetPeriod $period): void

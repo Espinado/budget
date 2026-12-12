@@ -28,8 +28,46 @@ class BudgetPeriodTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_stage_one_plain_language_kpi_and_no_legacy_entry(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
+        $this->seed(DemoBudgetSeeder::class);
+
+        $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
+
+        $this->actingAs($user)
+            ->get('/budget')
+            ->assertOk()
+            ->assertSee('Останется к концу месяца')
+            ->assertSee('Как считается')
+            ->assertSee('План месяца')
+            ->assertSee('Нам должны')
+            ->assertSee('Мы должны')
+            ->assertSee('Перевод')
+            ->assertDontSee('Сводка')
+            ->assertDontSee('Дебиторские долги')
+            ->assertDontSee('Кредиторские долги')
+            ->assertDontSee('Факт: деньги уже пришли или ушли')
+            ->assertDontSee('Перевод денег на другой счёт');
+
+        Livewire::actingAs($user)
+            ->test(Dashboard::class)
+            ->assertSet('showEntry', false)
+            ->call('openQuick', 'expense')
+            ->assertSet('quickKind', 'expense')
+            ->assertDontSee('Факт: деньги уже пришли или ушли');
+
+        Livewire::actingAs($user)
+            ->test(Settings::class)
+            ->assertSee('Настройки')
+            ->assertSee('settings-profile')
+            ->assertSee('settings-categories')
+            ->assertDontSeeHtml('>Категории</h1>');
+    }
+
     public function test_seeded_current_period_compares_plan_with_actual(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -49,20 +87,22 @@ class BudgetPeriodTest extends TestCase
         $this->assertSame(17_274, $figures->actualClosing());
 
         $this->actingAs($user)
-            ->get('/?period='.$period->id)
+            ->get('/budget?period='.$period->id)
             ->assertOk()
             ->assertSee('172,74')
             ->assertSee('360,25')
-            ->assertSee('Баланс Октябрь 2026')
+            ->assertSee('Останется к концу месяца')
+            ->assertSee('Как считается')
             ->assertSee('Всего денег на счетах')
-            ->assertSee('Сводка')
+            ->assertSee('План месяца')
             ->assertDontSee('Баланс отчётного периода')
-            ->assertDontSee('Останется')
+            ->assertDontSee('Баланс Октябрь 2026')
+            ->assertDontSee('Факт: деньги уже пришли или ушли')
             ->assertDontSee('Общий баланс')
             ->assertSee('Доход')
             ->assertSee('Расход')
             ->assertDontSee('ещё придёт')
-            ->assertDontSee('План месяца')
+            ->assertDontSee('Сводка')
             ->assertDontSee('Итог бюджета')
             ->assertDontSee('Прогноз остатка')
             ->assertSee('Доход')
@@ -79,12 +119,13 @@ class BudgetPeriodTest extends TestCase
         $next = app(PeriodGenerator::class)->periodAfter($period);
 
         $this->actingAs($user)
-            ->get('/?period='.$next->id)
+            ->get('/budget?period='.$next->id)
             ->assertOk()
             ->assertSee('Ноябрь 2026')
             ->assertSee('Кредит')
             ->assertSee('Ипотека')
-            ->assertSee('Баланс Ноябрь 2026')
+            ->assertSee('Останется к концу месяца')
+            ->assertSee('Остаток Октябрь 2026')
             ->assertSee('1 394,21')
             ->assertSee('+1 033,96')
             ->assertSee('1 500,00')
@@ -99,6 +140,7 @@ class BudgetPeriodTest extends TestCase
 
     public function test_savings_stay_out_of_the_spendable_total(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -183,7 +225,7 @@ class BudgetPeriodTest extends TestCase
         $this->actingAs($user)
             ->get('/budget?period='.$october->id)
             ->assertOk()
-            ->assertSee('Баланс Октябрь 2026')
+            ->assertSee('Остаток Октябрь 2026')
             ->assertSee('Столько денег было в кошельках в конце месяца.')
             ->assertSee(money($operating))
             ->assertDontSee(money($ledger))
@@ -194,14 +236,16 @@ class BudgetPeriodTest extends TestCase
         $this->actingAs($user)
             ->get('/budget?period='.$november->id)
             ->assertOk()
-            ->assertSee('Баланс Октябрь 2026')
+            ->assertSee('Остаток Октябрь 2026')
             ->assertSee(money($operating))
-            ->assertSee('Баланс Ноябрь 2026')
+            ->assertSee('Останется к концу месяца')
+            ->assertDontSee('Остаток Ноябрь 2026')
             ->assertDontSee('Столько денег было в кошельках в конце месяца.');
     }
 
     public function test_a_transfer_moves_money_between_accounts_without_changing_the_budget(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -243,7 +287,7 @@ class BudgetPeriodTest extends TestCase
         $this->actingAs($user)
             ->get('/budget')
             ->assertOk()
-            ->assertSee('Перевод денег на другой счёт')
+            ->assertSee('Перевод')
             ->assertDontSee('Luminor Debet → Наличные');
 
         $this->actingAs($user)
@@ -264,6 +308,7 @@ class BudgetPeriodTest extends TestCase
 
     public function test_the_summary_stays_on_the_plan_when_an_expense_is_recorded(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -287,7 +332,7 @@ class BudgetPeriodTest extends TestCase
         );
 
         $this->actingAs($user)
-            ->get('/?period='.$period->id)
+            ->get('/budget?period='.$period->id)
             ->assertOk()
             ->assertSee('+187,51')
             ->assertSee('200,00')
@@ -328,9 +373,9 @@ class BudgetPeriodTest extends TestCase
             ->assertOk()
             ->assertDontSee('Всего денег на счетах')
             ->assertDontSee('Накопления')
-            ->assertSee('Баланс Ноябрь 2026')
+            ->assertSee('Останется к концу месяца')
             ->assertSee('894,21')
-            ->assertSee('Баланс Октябрь 2026')
+            ->assertSee('Остаток Октябрь 2026')
             ->assertSee('−139,75')
             ->assertDontSee('−308,49')
             ->assertDontSee('−312,49')
@@ -341,10 +386,10 @@ class BudgetPeriodTest extends TestCase
         $this->actingAs($user)
             ->get('/budget?period='.$later->id)
             ->assertOk()
-            ->assertDontSee('Баланс '.ru_month($next->starts_on))
-            ->assertDontSee('Баланс '.ru_month($current->starts_on))
-            ->assertSee('Баланс '.ru_month($later->starts_on))
-            ->assertSee('Сводка')
+            ->assertDontSee('Остаток '.ru_month($next->starts_on))
+            ->assertDontSee('Остаток '.ru_month($current->starts_on))
+            ->assertSee('Останется к концу месяца')
+            ->assertSee('План месяца')
             ->assertDontSee('Сводка и баланс этого месяца не считаются.');
     }
 
@@ -369,8 +414,9 @@ class BudgetPeriodTest extends TestCase
             ->assertOk()
             ->assertSee('172,74')
             ->assertSee('1 206,70')
-            ->assertSee('Баланс Октябрь 2026')
-            ->assertSee('Баланс Ноябрь 2026')
+            ->assertSee('Остаток Октябрь 2026')
+            ->assertSee('Останется к концу месяца')
+            ->assertDontSee('Остаток Ноябрь 2026')
             ->assertDontSee('−312,49');
     }
 
@@ -414,14 +460,16 @@ class BudgetPeriodTest extends TestCase
         $this->actingAs($user)
             ->get('/budget?period='.$november->id)
             ->assertOk()
-            ->assertSee('Баланс Октябрь 2026')
+            ->assertSee('Остаток Октябрь 2026')
             ->assertSee(money($operating))
-            ->assertSee('Баланс Ноябрь 2026')
+            ->assertSee('Останется к концу месяца')
+            ->assertDontSee('Остаток Ноябрь 2026')
             ->assertDontSee('Столько денег было в кошельках в конце месяца.');
     }
 
     public function test_copying_a_budget_adds_lines_without_removing_the_next_month(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -469,13 +517,14 @@ class BudgetPeriodTest extends TestCase
             ->call('copyToNextMonth')
             ->assertSet('periodId', $next->id)
             ->assertSee('Бюджет уже скопирован')
-            ->assertSee('Сводка');
+            ->assertSee('План месяца');
 
         $this->assertSame($novemberLines + $octoberLines - 2, $next->planLines()->count());
     }
 
     public function test_copying_onto_zero_template_shells_does_not_duplicate_salary(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -505,7 +554,7 @@ class BudgetPeriodTest extends TestCase
             ->test(Dashboard::class)
             ->call('copyToNextMonth')
             ->assertSet('periodId', $december->id)
-            ->assertSee('Сводка')
+            ->assertSee('План месяца')
             ->assertSee('План добавлен');
 
         $decemberSalaries = $december->planLines()->where('title', 'Зарплата')->orderBy('id')->get();
@@ -529,6 +578,7 @@ class BudgetPeriodTest extends TestCase
 
     public function test_recopy_removes_leftover_zero_template_salary_duplicate(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -569,7 +619,7 @@ class BudgetPeriodTest extends TestCase
             ->test(Dashboard::class)
             ->call('copyToNextMonth')
             ->assertSet('periodId', $december->id)
-            ->assertSee('Сводка');
+            ->assertSee('План месяца');
 
         $remaining = $december->planLines()->where('title', 'Зарплата')->get();
         $this->assertCount(1, $remaining);
@@ -589,6 +639,7 @@ class BudgetPeriodTest extends TestCase
 
     public function test_a_far_future_month_always_shows_summary_even_without_income(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -598,10 +649,10 @@ class BudgetPeriodTest extends TestCase
         $later = $generator->periodAfter($generator->periodAfter($current));
 
         $this->actingAs($user)
-            ->get('/?period='.$later->id)
+            ->get('/budget?period='.$later->id)
             ->assertOk()
-            ->assertSee('Сводка')
-            ->assertSee('Баланс '.ru_month($later->starts_on))
+            ->assertSee('План месяца')
+            ->assertSee('Останется к концу месяца')
             ->assertSee('0,00')
             ->assertDontSee('Сводка и баланс этого месяца не считаются.');
     }
@@ -686,6 +737,7 @@ class BudgetPeriodTest extends TestCase
 
     public function test_a_recorded_expense_can_be_changed_and_removed(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -757,6 +809,7 @@ class BudgetPeriodTest extends TestCase
 
     public function test_a_future_dated_expense_leaves_todays_wallet_immediately(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -784,7 +837,7 @@ class BudgetPeriodTest extends TestCase
         $this->assertSame(-4_800, (int) $cash->fresh()->balance_cents);
 
         $this->actingAs($user)
-            ->get('/?period='.$period->id)
+            ->get('/budget?period='.$period->id)
             ->assertOk()
             ->assertSee('−48,00')
             ->assertSee('122,74')
@@ -800,6 +853,7 @@ class BudgetPeriodTest extends TestCase
 
     public function test_a_new_category_can_belong_to_a_parent(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -856,6 +910,7 @@ class BudgetPeriodTest extends TestCase
 
     public function test_a_budget_entry_stays_in_the_open_month(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -888,6 +943,7 @@ class BudgetPeriodTest extends TestCase
 
     public function test_one_category_can_hold_several_planned_payments_with_or_without_a_date(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -899,15 +955,17 @@ class BudgetPeriodTest extends TestCase
         Livewire::actingAs($user)
             ->withQueryParams(['period' => $period->id])
             ->test(Dashboard::class)
-            ->set('expenseCategoryId', $cigarettes->id)
-            ->call('addExpenseCategory')
-            ->assertHasNoErrors()
-            ->assertSee('Дата, можно пусто')
-            ->set('lineAmount', '12,00')
-            ->set('lineDate', '')
-            ->call('saveLine')
+            ->call('togglePlan')
+            ->assertSee('Добавить запись в бюджет')
+            ->set('newPlanType', 'expense')
+            ->set('newPlanCategoryId', $cigarettes->id)
+            ->set('newPlanAmount', '12,00')
+            ->set('newPlanDate', '')
+            ->set('newPlanTitle', 'витамины')
+            ->call('addPlanLine')
             ->assertHasNoErrors()
             ->call('editLine', $first->id)
+            ->assertSee('Дата, можно пусто')
             ->set('lineDate', $period->starts_on->toDateString())
             ->set('lineAmount', '50,00')
             ->call('saveLine')
@@ -924,6 +982,7 @@ class BudgetPeriodTest extends TestCase
 
     public function test_several_operations_can_be_recorded_against_one_monthly_plan(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -1183,6 +1242,7 @@ class BudgetPeriodTest extends TestCase
 
     public function test_repeating_categories_stay_checked_and_leave_on_the_next_month(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -1262,6 +1322,7 @@ class BudgetPeriodTest extends TestCase
 
     public function test_a_category_parent_can_be_reassigned(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -1290,6 +1351,7 @@ class BudgetPeriodTest extends TestCase
 
     public function test_a_parent_category_moves_under_another_and_keeps_its_children(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -1350,6 +1412,7 @@ class BudgetPeriodTest extends TestCase
 
     public function test_moving_a_category_keeps_its_lines_and_operations(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -1403,6 +1466,7 @@ class BudgetPeriodTest extends TestCase
 
     public function test_expense_rows_turn_red_only_after_the_plan_is_exceeded(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -1433,6 +1497,7 @@ class BudgetPeriodTest extends TestCase
 
     public function test_a_fulfilled_plan_line_shows_done(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -1465,6 +1530,7 @@ class BudgetPeriodTest extends TestCase
 
     public function test_a_renamed_category_keeps_its_name_and_opens_its_deals(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -1523,6 +1589,7 @@ class BudgetPeriodTest extends TestCase
 
     public function test_a_mistaken_fact_can_be_moved_into_another_months_plan(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -1580,6 +1647,7 @@ class BudgetPeriodTest extends TestCase
 
     public function test_a_closed_month_cannot_be_changed(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -1647,6 +1715,7 @@ class BudgetPeriodTest extends TestCase
 
     public function test_note_fields_offer_previous_explanations_of_the_same_kind(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -1689,6 +1758,7 @@ class BudgetPeriodTest extends TestCase
     public function test_income_and_expense_can_be_added_from_the_buttons_above_the_table(): void
     {
         Storage::fake('public');
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -1755,6 +1825,7 @@ class BudgetPeriodTest extends TestCase
 
     public function test_a_dot_in_an_amount_is_rewritten_to_a_comma(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
 
@@ -1769,6 +1840,7 @@ class BudgetPeriodTest extends TestCase
 
     public function test_saving_a_plan_amount_refreshes_income_expense_and_balance(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -1797,6 +1869,7 @@ class BudgetPeriodTest extends TestCase
 
     public function test_accordions_close_when_the_month_or_operation_changes(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -1835,6 +1908,7 @@ class BudgetPeriodTest extends TestCase
 
     public function test_empty_required_fields_block_plan_and_fact_saves(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
@@ -1865,6 +1939,7 @@ class BudgetPeriodTest extends TestCase
 
     public function test_fact_without_plan_line_is_visible_editable_and_tied_to_a_line(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
 
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();

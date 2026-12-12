@@ -80,8 +80,11 @@ class CategoryPickerOrderTest extends TestCase
         );
 
         $settings = Livewire::actingAs($user)->test(Settings::class)->html();
-        $catalogEnds = strpos($settings, 'Повторяется каждый период');
-        $catalog = substr($settings, (int) strpos($settings, '>Категории<'), $catalogEnds - (int) strpos($settings, '>Категории<'));
+        $catalogStarts = strpos($settings, 'id="settings-categories"');
+        $this->assertNotFalse($catalogStarts);
+        $catalogEnds = strpos($settings, 'id="settings-repeating"', $catalogStarts);
+        $this->assertNotFalse($catalogEnds);
+        $catalog = substr($settings, $catalogStarts, $catalogEnds - $catalogStarts);
         $this->assertMatchesRegularExpression('/Транспорт[\s\S]+Быт/', $catalog);
         $this->assertDoesNotMatchRegularExpression('/Быт[\s\S]+Транспорт/', $catalog);
         $this->assertSame(
