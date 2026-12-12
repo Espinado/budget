@@ -67,55 +67,7 @@
         @if ($dailyPosition)
             <p class="mt-2 text-base text-stone-600">{{ __('Прогноз. Точная доля процентов и тела зависит от дня оплаты.') }}</p>
         @endif
-        <div class="mt-3" style="overflow: auto; max-height: 18rem">
-            <table class="w-full border-collapse text-base" style="min-width: 36rem">
-                <thead>
-                    <tr class="border-b border-stone-200 text-left text-stone-600" style="position: sticky; top: 0; background: #fff; z-index: 1">
-                        <th class="px-2 py-2 font-medium">{{ __('Дата') }}</th>
-                        <th class="px-2 py-2 text-right font-medium">{{ __('Остаток') }}</th>
-                        <th class="px-2 py-2 text-right font-medium">{{ __('Основная сумма') }}</th>
-                        <th class="px-2 py-2 text-right font-medium">{{ __('Проценты') }}</th>
-                        <th class="px-2 py-2 text-right font-medium">{{ __('Плата') }}</th>
-                        <th class="px-2 py-2 text-right font-medium">{{ __('Платёж') }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @if ($dailyPosition)
-                        @foreach ($forecast as $row)
-                            @php $upcoming = $loop->first; @endphp
-                            <tr class="border-b border-stone-200 {{ $upcoming ? 'bg-sky-50' : '' }}">
-                                <td class="px-2 py-2 whitespace-nowrap">{{ $row['due_on'] ? ru_pay_date($row['due_on']) : __('дата не указана') }}</td>
-                                <td class="px-2 py-2 text-right tabular-nums whitespace-nowrap">{{ money($row['principal_before_cents']) }}</td>
-                                <td class="px-2 py-2 text-right tabular-nums whitespace-nowrap">{{ money($row['principal_cents']) }}</td>
-                                <td class="px-2 py-2 text-right tabular-nums whitespace-nowrap">{{ money($row['interest_cents']) }}</td>
-                                <td class="px-2 py-2 text-right tabular-nums whitespace-nowrap">{{ money($row['fee_cents'] + $row['other_cents']) }}</td>
-                                <td class="px-2 py-2 text-right font-medium tabular-nums whitespace-nowrap">{{ money($row['total_cents']) }}</td>
-                            </tr>
-                        @endforeach
-                    @else
-                        @foreach ($debt->installments as $installment)
-                            @if ($installment->isPaid() || (int) $installment->total_cents <= 0)
-                                @continue
-                            @endif
-                            @php $upcoming = $next && $installment->id === $next->id; @endphp
-                            <tr class="border-b border-stone-200 {{ $upcoming ? 'bg-sky-50' : '' }}">
-                                <td class="px-2 py-2 whitespace-nowrap">{{ $installment->due_on ? ru_pay_date($installment->due_on) : __('дата не указана') }}</td>
-                                <td class="px-2 py-2 text-right tabular-nums whitespace-nowrap">{{ money($installment->principal_before_cents) }}</td>
-                                <td class="px-2 py-2 text-right tabular-nums whitespace-nowrap">{{ money($installment->principal_cents) }}</td>
-                                <td class="px-2 py-2 text-right tabular-nums whitespace-nowrap">{{ money($installment->interest_cents) }}</td>
-                                <td class="px-2 py-2 text-right tabular-nums whitespace-nowrap">{{ money($installment->fee_cents + $installment->other_cents) }}</td>
-                                <td class="px-2 py-2 text-right font-medium tabular-nums whitespace-nowrap">
-                                    {{ money($installment->outstandingCents()) }}
-                                    @if ($installment->paidCents() > 0)
-                                        <span class="block text-sm font-normal text-stone-500">{{ __('Оплачено') }} {{ money($installment->paidCents()) }} {{ __('из') }} {{ money($installment->total_cents) }}</span>
-                                    @endif
-                                </td>
-                            </tr>
-                        @endforeach
-                    @endif
-                </tbody>
-            </table>
-        </div>
+        @include('livewire.budget.partials.debt-schedule')
         @if ($canEditFees || $canChangeRate)
             <div class="mt-4">
                 <button type="button" wire:click="toggleConditions" data-focus-open aria-expanded="{{ $editingConditions ? 'true' : 'false' }}" class="w-full rounded-2xl bg-sky-800 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Изменить условия') }}</button>
