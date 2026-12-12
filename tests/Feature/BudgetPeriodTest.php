@@ -39,7 +39,10 @@ class BudgetPeriodTest extends TestCase
             ->get('/budget')
             ->assertOk()
             ->assertSee('Останется к концу месяца')
-            ->assertSee('Как считается')
+            ->assertSee('Как считается остаток')
+            ->assertDontSee('>Как считается<', false)
+            ->assertSee('Структура бюджета')
+            ->assertSee('% от расходов')
             ->assertSee('План месяца')
             ->assertSee('Нам должны')
             ->assertSee('Мы должны')
@@ -63,6 +66,54 @@ class BudgetPeriodTest extends TestCase
             ->assertSee('settings-profile')
             ->assertSee('settings-categories')
             ->assertDontSeeHtml('>Категории</h1>');
+    }
+
+    public function test_forecast_tooltip_lists_concrete_formula_amounts(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
+        $this->seed(DemoBudgetSeeder::class);
+
+        $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
+        $household = $user->currentHousehold();
+        $period = app(PeriodGenerator::class)->periodFor(
+            $household,
+            CarbonImmutable::now($household->timezone),
+        );
+        $summary = app(PeriodSummary::class);
+        $groups = $summary->groups($period);
+        $stillIncome = (int) $groups->filter(fn ($group) => $group->category->type === CashflowType::Income)->sum(fn ($group) => $group->outstanding());
+        $stillExpense = (int) $groups->filter(fn ($group) => $group->category->type === CashflowType::Expense)->sum(fn ($group) => $group->outstanding());
+        $cashNow = (int) $household->accounts()
+            ->where('role', '!=', AccountRole::Savings)
+            ->sum('balance_cents');
+        $forecast = $cashNow + $stillIncome - $stillExpense;
+
+        $this->assertSame(17_274, $cashNow);
+        $this->assertSame(20_000, $stillIncome);
+        $this->assertSame(1_249, $stillExpense);
+        $this->assertSame(36_025, $forecast);
+
+        $html = $this->actingAs($user)
+            ->get('/budget?period='.$period->id)
+            ->assertOk()
+            ->assertSee('aria-label="Как считается остаток"', false)
+            ->assertSee('Ожидаемые доходы')
+            ->assertSee('Ожидаемые расходы')
+            ->assertSee('data-forecast-total', false)
+            ->assertSee(money($cashNow))
+            ->assertSee('+'.money($stillIncome))
+            ->assertSee('−'.money($stillExpense))
+            ->assertSee(money($forecast))
+            ->assertSee('% от расходов')
+            ->assertDontSeeHtml('<details class="mt-4">')
+            ->getContent();
+
+        $this->assertMatchesRegularExpression(
+            '/data-forecast-total[^>]*>\s*'.preg_quote(money($forecast), '/').'/',
+            $html,
+        );
+        $this->assertStringContainsString('forecast-tip', $html);
+        $this->assertDoesNotMatchRegularExpression('/<summary[^>]*>\s*Как считается\s*<\/summary>/u', $html);
     }
 
     public function test_seeded_current_period_compares_plan_with_actual(): void
@@ -92,7 +143,13 @@ class BudgetPeriodTest extends TestCase
             ->assertSee('172,74')
             ->assertSee('360,25')
             ->assertSee('Останется к концу месяца')
-            ->assertSee('Как считается')
+            ->assertSee('Как считается остаток')
+            ->assertDontSee('>Как считается<', false)
+            ->assertSee('Ожидаемые доходы')
+            ->assertSee('Ожидаемые расходы')
+            ->assertSee('data-forecast-total', false)
+            ->assertSee('Структура бюджета')
+            ->assertSee('% от расходов')
             ->assertSee('Всего денег на счетах')
             ->assertSee('План месяца')
             ->assertDontSee('Баланс отчётного периода')
@@ -132,8 +189,10 @@ class BudgetPeriodTest extends TestCase
             ->assertSee('466,04')
             ->assertSee('Октябрь 2026')
             ->assertSee('360,25')
+            ->assertSee('Остаток плана прошлых месяцев')
+            ->assertSee('+187,51')
+            ->assertSee('data-forecast-total', false)
             ->assertDontSee('Сводка и баланс этого месяца не считаются.')
-            ->assertDontSee('+187,51')
             ->assertDontSee('Tet')
             ->assertDontSee('Аванс');
     }
@@ -377,7 +436,9 @@ class BudgetPeriodTest extends TestCase
             ->assertSee('894,21')
             ->assertSee('Остаток Октябрь 2026')
             ->assertSee('−139,75')
-            ->assertDontSee('−308,49')
+            ->assertSee('Остаток плана прошлых месяцев')
+            ->assertSee('−308,49')
+            ->assertSee('data-forecast-total', false)
             ->assertDontSee('−312,49')
             ->assertDontSee('1 402,70');
 

@@ -106,6 +106,7 @@
             $color = $pieColors[$index % count($pieColors)];
             $pieParts[] = $color.' '.$pieCursor.'% '.($pieCursor + $share).'%';
             $pieSlices[$index]['color'] = $color;
+            $pieSlices[$index]['percent'] = (int) round($share);
             $pieCursor += $share;
         }
     @endphp
@@ -187,18 +188,46 @@
                         {{ __('Останется к концу месяца') }}
                     @endif
                 </p>
-                <p class="mt-2 text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl {{ $forecast < 0 ? 'text-rose-700' : 'text-emerald-700' }}">{{ money($forecast) }}</p>
+                <div class="mt-2 flex items-center gap-2">
+                    <p class="text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl {{ $forecast < 0 ? 'text-rose-700' : 'text-emerald-700' }}">{{ money($forecast) }}</p>
+                    @unless ($periodEnded)
+                        <details class="forecast-tip">
+                            <summary aria-label="{{ __('Как считается остаток') }}">i</summary>
+                            <div class="forecast-bubble" role="tooltip">
+                                <dl class="space-y-1.5">
+                                    <div class="flex items-start justify-between gap-3">
+                                        <dt>{{ __('Деньги на счетах') }}</dt>
+                                        <dd class="shrink-0 whitespace-nowrap tabular-nums">{{ money($cashNow) }}</dd>
+                                    </div>
+                                    @if ($priorPlanNet !== 0)
+                                        <div class="flex items-start justify-between gap-3">
+                                            <dt>{{ __('Остаток плана прошлых месяцев') }}</dt>
+                                            <dd class="shrink-0 whitespace-nowrap tabular-nums">{{ $priorPlanNet > 0 ? '+' : '' }}{{ money($priorPlanNet) }}</dd>
+                                        </div>
+                                    @endif
+                                    <div class="flex items-start justify-between gap-3">
+                                        <dt>{{ __('Ожидаемые доходы') }}</dt>
+                                        <dd class="shrink-0 whitespace-nowrap tabular-nums">+{{ money($stillIncome) }}</dd>
+                                    </div>
+                                    <div class="flex items-start justify-between gap-3">
+                                        <dt>{{ __('Ожидаемые расходы') }}</dt>
+                                        <dd class="shrink-0 whitespace-nowrap tabular-nums">−{{ money($stillExpense) }}</dd>
+                                    </div>
+                                    <div class="flex items-start justify-between gap-3 border-t border-stone-200 pt-1.5 font-semibold {{ $forecast < 0 ? 'text-rose-700' : 'text-emerald-700' }}">
+                                        <dt>{{ __('Итого') }}</dt>
+                                        <dd class="shrink-0 whitespace-nowrap tabular-nums" data-forecast-total>{{ money($forecast) }}</dd>
+                                    </div>
+                                </dl>
+                            </div>
+                        </details>
+                    @endunless
+                </div>
             </div>
             @if ($periodEnded)
                 <p class="mt-2 text-base text-stone-700">{{ __('Столько денег было в кошельках в конце месяца.') }}</p>
-            @else
-                <details class="mt-2 text-base text-stone-600">
-                    <summary class="cursor-pointer font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Как считается') }}</summary>
-                    <p class="mt-2 text-stone-700">{{ __('Деньги на счетах, плюс доход по плану, который ещё не пришёл, минус расход по плану, который ещё не сделан.') }}</p>
-                </details>
             @endif
-            <details class="mt-4">
-                <summary class="cursor-pointer text-base font-medium text-stone-700">{{ __('Структура бюджета') }}</summary>
+            <div class="mt-4">
+                <p class="text-base font-medium text-stone-700">{{ __('Структура бюджета') }}</p>
                 @if ($pieParts === [])
                     <div class="mt-3 rounded-2xl bg-stone-50 px-3 py-4 text-base text-stone-600">
                         <p>{{ __('Пока нет запланированных расходов.') }}</p>
@@ -207,19 +236,21 @@
                         @endif
                     </div>
                 @else
+                    <p class="mt-1 text-sm text-stone-500">{{ __('% от расходов') }}</p>
                     <div class="mt-3 flex flex-col items-start gap-4 min-[420px]:flex-row">
                         <div class="h-24 w-24 shrink-0 rounded-full" style="background: conic-gradient({{ implode(', ', $pieParts) }})"></div>
-                        <ul class="grid min-w-0 flex-1 grid-cols-2 gap-x-3 gap-y-1 text-base">
+                        <ul class="grid min-w-0 flex-1 grid-cols-1 gap-x-3 gap-y-1 text-base min-[360px]:grid-cols-2">
                             @foreach ($pieSlices as $slice)
                                 <li class="flex min-w-0 items-center gap-2">
                                     <span class="h-2.5 w-2.5 shrink-0 rounded-full" style="background: {{ $slice['color'] }}"></span>
-                                    <span class="truncate">{{ $slice['name'] }}</span>
+                                    <span class="min-w-0 flex-1 truncate">{{ $slice['name'] }}</span>
+                                    <span class="shrink-0 tabular-nums text-stone-500">{{ $slice['percent'] }} %</span>
                                 </li>
                             @endforeach
                         </ul>
                     </div>
                 @endif
-            </details>
+            </div>
             <a href="{{ route('shopping') }}" class="mt-4 flex w-full items-center justify-center rounded-2xl bg-orange-50 px-4 py-4 text-lg font-semibold text-orange-900 ring-1 ring-orange-100">{{ __('Список покупок') }}</a>
             <a href="{{ route('statistics') }}" class="mt-3 flex w-full items-center justify-center rounded-2xl bg-sky-800 px-4 py-4 text-lg font-semibold text-white" style="box-shadow: 0 4px 0 #0c4a6e">{{ __('Статистика') }}</a>
         </article>

@@ -1440,3 +1440,81 @@ body.has-tab-bar .fm-scroll-top {
         white-space: nowrap;
     }
 }
+
+.forecast-tip {
+    position: relative;
+    flex: none;
+}
+
+.forecast-tip summary {
+    display: inline-grid;
+    width: 1.5rem;
+    height: 1.5rem;
+    place-items: center;
+    border: 1px solid #57534e;
+    border-radius: 999px;
+    color: #44403c;
+    font-size: 0.85rem;
+    font-weight: 600;
+    line-height: 1;
+    list-style: none;
+    cursor: pointer;
+    background: #fff;
+}
+
+.forecast-tip summary::-webkit-details-marker {
+    display: none;
+}
+
+.forecast-tip summary:focus-visible {
+    outline: 2px solid #075985;
+    outline-offset: 2px;
+}
+
+.forecast-bubble {
+    display: none;
+    position: absolute;
+    left: 0;
+    top: 100%;
+    z-index: 30;
+    width: 18rem;
+    max-width: calc(100vw - 1.5rem);
+    padding-top: 0.4rem;
+    text-align: left;
+    box-sizing: border-box;
+}
+
+.forecast-bubble dl {
+    margin: 0;
+    max-width: 100%;
+    padding: 0.75rem;
+    border-radius: 1rem;
+    background: #fff;
+    color: #44403c;
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1.35;
+    white-space: normal;
+    overflow-wrap: break-word;
+    box-sizing: border-box;
+    box-shadow: 0 8px 24px rgba(28, 25, 23, 0.16);
+}
+
+.forecast-tip[open] .forecast-bubble,
+.forecast-tip:hover .forecast-bubble,
+.forecast-tip:focus-within .forecast-bubble {
+    display: block;
+}
+
+@media (max-width: 40rem) {
+    .forecast-tip {
+        position: static;
+    }
+
+    .forecast-bubble {
+        left: 0;
+        right: 0;
+        width: auto;
+        max-width: 100%;
+    }
+}
