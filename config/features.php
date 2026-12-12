@@ -8,7 +8,7 @@ return [
     |--------------------------------------------------------------------------
     |
     | When enabled, authenticated budget screens show a thumb-first bottom tab
-    | bar (Plan / More) and move secondary header icons into the More sheet.
+    | bar (Plan / Categories / Accounts / More) and move secondary header icons into the More sheet.
     | Set NAV_TABBAR=false for an instant soft rollback.
     |
     */
