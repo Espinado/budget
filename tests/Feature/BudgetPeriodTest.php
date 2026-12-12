@@ -43,6 +43,8 @@ class BudgetPeriodTest extends TestCase
             ->assertDontSee('>Как считается<', false)
             ->assertSee('Структура бюджета')
             ->assertSee('% от расходов')
+            ->assertSee('structure-bars', false)
+            ->assertDontSee('conic-gradient(#38bdf8')
             ->assertSee('План месяца')
             ->assertSee('Нам должны')
             ->assertSee('Мы должны')

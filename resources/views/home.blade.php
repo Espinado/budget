@@ -50,7 +50,7 @@
                 </div>
             </article>
             <article class="flex flex-wrap items-center gap-4 rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5">
-                <img src="{{ asset('images/help/balance.jpg') }}" alt="{{ __('Баланс месяца и круг, из чего состоят расходы.') }}" class="rounded-2xl ring-1 ring-stone-900/10" style="width: 12.5rem; max-height: 11rem; object-fit: cover; object-position: top">
+                <img src="{{ asset('images/help/balance.jpg') }}" alt="{{ __('Сколько останется и структура расходов полосками.') }}" class="rounded-2xl ring-1 ring-stone-900/10" style="width: 12.5rem; max-height: 11rem; object-fit: cover; object-position: top">
                 <div class="min-w-0 flex-1" style="flex: 1 1 16rem">
                     <h2 class="text-lg font-medium">{{ __('Куда ушли деньги') }}</h2>
                     <p class="mt-2 text-lg text-stone-700">{{ __('В конце месяца видно, сколько останется. Круг показывает, какие траты заняли большую часть.') }}</p>
