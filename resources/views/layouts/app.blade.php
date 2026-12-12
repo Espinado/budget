@@ -35,7 +35,7 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
         @livewireStyles
     </head>
-    <body class="min-h-screen bg-paper text-ink antialiased" @if (request()->routeIs('home')) data-page="home" @endif>
+    <body class="min-h-screen bg-paper text-ink antialiased{{ nav_tab_bar_enabled() ? ' has-tab-bar' : '' }}" @if (request()->routeIs('home')) data-page="home" @endif>
         <div id="update-banner" hidden class="border-b border-sky-200 bg-sky-800 text-white">
             <div class="mx-auto flex max-w-6xl flex-col gap-3 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
                 <p class="text-base font-medium">{{ __('Вышло обновление Family Money. Установите его, чтобы видеть последнюю версию.') }}</p>
@@ -131,52 +131,54 @@
                 <x-brand />
                 @auth
                     @unless (request()->routeIs('home'))
-                    <div class="fm-icon-rows">
-                    <div class="fm-icon-row">
-                        <a href="{{ route('objects.index') }}" title="{{ __('Объекты') }}" aria-label="{{ __('Объекты') }}" class="inline-grid place-items-center rounded-full text-tide {{ request()->routeIs('objects.*') ? 'bg-white' : 'hover:bg-white' }}" style="width: 2.75rem; height: 2.75rem">
-                            <svg class="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <path d="M4 10.5 12 4l8 6.5"></path>
-                                <path d="M6 9.5V20h12V9.5"></path>
-                                <path d="M10 20v-6h4v6"></path>
-                            </svg>
-                        </a>
-                        <a href="{{ route('shopping') }}" title="{{ __('Список покупок') }}" aria-label="{{ __('Список покупок') }}" class="inline-grid place-items-center rounded-full text-orange-700 {{ request()->routeIs('shopping') ? 'bg-white' : 'hover:bg-white' }}" style="width: 2.75rem; height: 2.75rem">
-                            <svg class="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <circle cx="9" cy="20" r="1"></circle>
-                                <circle cx="17" cy="20" r="1"></circle>
-                                <path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.6L21 8H7"></path>
-                            </svg>
-                        </a>
-                        <a href="{{ route('vault') }}" title="{{ __('Хранение конфиденциальной информации') }}" aria-label="{{ __('Хранение конфиденциальной информации') }}" class="inline-grid place-items-center rounded-full text-emerald-700 {{ request()->routeIs('vault') ? 'bg-white' : 'hover:bg-white' }}" style="width: 2.75rem; height: 2.75rem">
-                            <svg class="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.78 7.78 5.5 5.5 0 0 1 7.78-7.78zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path>
-                            </svg>
-                        </a>
-                        <a href="{{ route('settings', array_filter(['period' => request('period')])) }}" title="{{ __('Настройки') }}" aria-label="{{ __('Настройки') }}" class="inline-grid place-items-center rounded-full text-sky-800 {{ request()->routeIs('settings') ? 'bg-white' : 'hover:bg-white' }}" style="width: 2.75rem; height: 2.75rem">
-                            <svg class="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <circle cx="12" cy="12" r="3"></circle>
-                                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-                            </svg>
-                        </a>
-                        <a href="{{ route('help') }}" title="{{ __('Помощь') }}" aria-label="{{ __('Помощь') }}" class="inline-grid place-items-center rounded-full text-amber-800 {{ request()->routeIs('help') ? 'bg-white' : 'hover:bg-white' }}" style="width: 2.75rem; height: 2.75rem">
-                            <svg class="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <circle cx="12" cy="12" r="9"></circle>
-                                <path d="M9.5 9a2.5 2.5 0 1 1 4.2 1.8c-.7.5-1.2 1-1.2 1.9"></path>
-                                <path d="M12 17h.01"></path>
-                            </svg>
-                        </a>
-                        <form method="POST" action="{{ route('logout') }}">
-                            @csrf
-                            <button type="submit" title="{{ __('Выйти') }}" aria-label="{{ __('Выйти') }}" class="inline-grid place-items-center rounded-full text-rose-700 hover:bg-white" style="width: 2.75rem; height: 2.75rem">
+                        @unless (nav_tab_bar_enabled())
+                        <div class="fm-icon-rows">
+                        <div class="fm-icon-row">
+                            <a href="{{ route('objects.index') }}" title="{{ __('Объекты') }}" aria-label="{{ __('Объекты') }}" class="inline-grid place-items-center rounded-full text-tide {{ request()->routeIs('objects.*') ? 'bg-white' : 'hover:bg-white' }}" style="width: 2.75rem; height: 2.75rem">
                                 <svg class="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <path d="M9 6H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"></path>
-                                    <path d="M13 16l4-4-4-4"></path>
-                                    <path d="M17 12H9"></path>
+                                    <path d="M4 10.5 12 4l8 6.5"></path>
+                                    <path d="M6 9.5V20h12V9.5"></path>
+                                    <path d="M10 20v-6h4v6"></path>
                                 </svg>
-                            </button>
-                        </form>
-                    </div>
-                    </div>
+                            </a>
+                            <a href="{{ route('shopping') }}" title="{{ __('Список покупок') }}" aria-label="{{ __('Список покупок') }}" class="inline-grid place-items-center rounded-full text-orange-700 {{ request()->routeIs('shopping') ? 'bg-white' : 'hover:bg-white' }}" style="width: 2.75rem; height: 2.75rem">
+                                <svg class="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="9" cy="20" r="1"></circle>
+                                    <circle cx="17" cy="20" r="1"></circle>
+                                    <path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.6L21 8H7"></path>
+                                </svg>
+                            </a>
+                            <a href="{{ route('vault') }}" title="{{ __('Хранение конфиденциальной информации') }}" aria-label="{{ __('Хранение конфиденциальной информации') }}" class="inline-grid place-items-center rounded-full text-emerald-700 {{ request()->routeIs('vault') ? 'bg-white' : 'hover:bg-white' }}" style="width: 2.75rem; height: 2.75rem">
+                                <svg class="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.78 7.78 5.5 5.5 0 0 1 7.78-7.78zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path>
+                                </svg>
+                            </a>
+                            <a href="{{ route('settings', array_filter(['period' => request('period')])) }}" title="{{ __('Настройки') }}" aria-label="{{ __('Настройки') }}" class="inline-grid place-items-center rounded-full text-sky-800 {{ request()->routeIs('settings') ? 'bg-white' : 'hover:bg-white' }}" style="width: 2.75rem; height: 2.75rem">
+                                <svg class="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="3"></circle>
+                                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                                </svg>
+                            </a>
+                            <a href="{{ route('help') }}" title="{{ __('Помощь') }}" aria-label="{{ __('Помощь') }}" class="inline-grid place-items-center rounded-full text-amber-800 {{ request()->routeIs('help') ? 'bg-white' : 'hover:bg-white' }}" style="width: 2.75rem; height: 2.75rem">
+                                <svg class="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="9"></circle>
+                                    <path d="M9.5 9a2.5 2.5 0 1 1 4.2 1.8c-.7.5-1.2 1-1.2 1.9"></path>
+                                    <path d="M12 17h.01"></path>
+                                </svg>
+                            </a>
+                            <form method="POST" action="{{ route('logout') }}">
+                                @csrf
+                                <button type="submit" title="{{ __('Выйти') }}" aria-label="{{ __('Выйти') }}" class="inline-grid place-items-center rounded-full text-rose-700 hover:bg-white" style="width: 2.75rem; height: 2.75rem">
+                                    <svg class="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M9 6H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"></path>
+                                        <path d="M13 16l4-4-4-4"></path>
+                                        <path d="M17 12H9"></path>
+                                    </svg>
+                                </button>
+                            </form>
+                        </div>
+                        </div>
+                        @endunless
                     @endunless
                 @endauth
                 </div>
@@ -189,6 +191,11 @@
             @endisset
             @yield('content')
         </main>
+        @if (nav_tab_bar_enabled())
+            <x-tab-bar />
+            <x-more-sheet />
+            <x-quick-picker />
+        @endif
         @livewireScripts
         <script>
             (function () {
@@ -246,7 +253,7 @@
         </script>
         @auth
             @if ($familyHousehold ?? null)
-            <div id="family-toasts" aria-live="polite" style="position:fixed;right:1rem;bottom:4.5rem;z-index:60;display:flex;flex-direction:column;gap:0.5rem;max-width:22rem;width:calc(100% - 2rem)"></div>
+            <div id="family-toasts" aria-live="polite" style="position:fixed;right:1rem;bottom:{{ nav_tab_bar_enabled() ? 'calc(5.75rem + env(safe-area-inset-bottom, 0px))' : '4.5rem' }};z-index:60;display:flex;flex-direction:column;gap:0.5rem;max-width:22rem;width:calc(100% - 2rem)"></div>
             <script>
                 (function () {
                     const url = document.querySelector('meta[name="family-pulse-url"]').content;
@@ -298,7 +305,7 @@
 
                             events.forEach((event) => toast(event.message));
 
-                            if (Date.now() < busyUntil || document.querySelector('dialog[open], .swal2-container')) {
+                            if (Date.now() < busyUntil || document.querySelector('dialog[open], .swal2-container, .fm-sheet:not([hidden]), .fm-entry-sheet')) {
                                 pending = true;
 
                                 return;
@@ -309,7 +316,7 @@
                         } catch (error) {}
                     };
                     window.setInterval(() => {
-                        if (pending && Date.now() >= busyUntil && !document.querySelector('dialog[open], .swal2-container')) {
+                        if (pending && Date.now() >= busyUntil && !document.querySelector('dialog[open], .swal2-container, .fm-sheet:not([hidden]), .fm-entry-sheet')) {
                             pending = false;
                             refresh();
                         }
@@ -325,6 +332,111 @@
             </script>
             @endif
         @endauth
+        @if (nav_tab_bar_enabled())
+        <script>
+            (function () {
+                const moreBtn = document.getElementById('fm-more-tab');
+                const moreSheet = document.getElementById('fm-more-sheet');
+                const moreBackdrop = document.getElementById('fm-more-backdrop');
+                const fab = document.getElementById('fm-fab');
+                const quickSheet = document.getElementById('fm-quick-picker');
+                const quickBackdrop = document.getElementById('fm-quick-backdrop');
+                const dashboardUrl = @json(route('dashboard'));
+
+                const setOpen = (sheet, backdrop, trigger, open) => {
+                    if (!sheet || !backdrop) {
+                        return;
+                    }
+
+                    sheet.hidden = !open;
+                    backdrop.hidden = !open;
+                    document.body.classList.toggle('fm-sheet-open', open);
+
+                    if (trigger) {
+                        trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+                    }
+                };
+
+                const closeMore = () => setOpen(moreSheet, moreBackdrop, moreBtn, false);
+                const closeQuick = () => setOpen(quickSheet, quickBackdrop, fab, false);
+
+                if (moreBtn) {
+                    moreBtn.addEventListener('click', () => {
+                        const open = !moreSheet || moreSheet.hidden;
+                        closeQuick();
+                        setOpen(moreSheet, moreBackdrop, moreBtn, open);
+                    });
+                }
+
+                if (fab) {
+                    fab.addEventListener('click', () => {
+                        const open = !quickSheet || quickSheet.hidden;
+                        closeMore();
+                        setOpen(quickSheet, quickBackdrop, fab, open);
+                    });
+                }
+
+                if (moreBackdrop) {
+                    moreBackdrop.addEventListener('click', closeMore);
+                }
+
+                if (quickBackdrop) {
+                    quickBackdrop.addEventListener('click', closeQuick);
+                }
+
+                document.addEventListener('keydown', (event) => {
+                    if (event.key === 'Escape') {
+                        closeMore();
+                        closeQuick();
+                    }
+                });
+
+                const dashboardWire = () => {
+                    if (!window.Livewire) {
+                        return null;
+                    }
+
+                    const match = Livewire.all().find((component) => component.name === 'budget.dashboard');
+
+                    return match ? match.$wire : null;
+                };
+
+                const openQuickKind = (kind) => {
+                    closeQuick();
+
+                    const wire = dashboardWire();
+
+                    if (wire) {
+                        if (kind === 'transfer') {
+                            wire.openTransfer();
+                        } else {
+                            wire.openQuick(kind);
+                        }
+
+                        return;
+                    }
+
+                    const url = new URL(dashboardUrl, window.location.origin);
+                    url.searchParams.set('quick', kind);
+                    window.location.assign(url.href);
+                };
+
+                document.querySelectorAll('[data-fm-quick]').forEach((button) => {
+                    button.addEventListener('click', () => openQuickKind(button.getAttribute('data-fm-quick')));
+                });
+
+                if (window.location.hash === '#budget-plan') {
+                    const plan = document.getElementById('budget-plan');
+
+                    if (plan) {
+                        window.requestAnimationFrame(() => {
+                            plan.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        });
+                    }
+                }
+            })();
+        </script>
+        @endif
         <script src="/pwa.js" defer></script>
     </body>
 </html>

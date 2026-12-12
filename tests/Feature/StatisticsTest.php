@@ -37,9 +37,10 @@ class StatisticsTest extends TestCase
 
         $home = $this->actingAs($user)->get('/budget');
         $home->assertOk()->assertSee('Статистика');
+        // In «Ещё», Статистика is listed above Настройки (PHPUnit: actual < expected).
         $this->assertLessThan(
-            mb_strpos($home->getContent(), 'Статистика'),
             mb_strpos($home->getContent(), 'Настройки'),
+            mb_strpos($home->getContent(), '>Статистика</span>'),
         );
 
         $this->actingAs($user)

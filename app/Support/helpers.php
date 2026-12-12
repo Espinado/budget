@@ -7,6 +7,13 @@ function money(int $cents): string
     return Money::format($cents);
 }
 
+function nav_tab_bar_enabled(): bool
+{
+    return auth()->check()
+        && (bool) config('features.nav_tabbar')
+        && ! request()->routeIs('home', 'opening', 'login', 'register', 'password.request', 'password.reset');
+}
+
 function variance_label(int $delta, string $kind): string
 {
     if ($delta === 0) {
