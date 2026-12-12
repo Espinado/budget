@@ -33,6 +33,8 @@ class NavigationChromeTest extends TestCase
             ->assertDontSee('>Быстрый ввод<', false)
             ->assertDontSee('>Домой<', false)
             ->assertSee('>План<', false)
+            ->assertSee('>Категории<', false)
+            ->assertSee('>Счета<', false)
             ->assertSee('>Ещё<', false)
             ->assertSee('id="fm-more-sheet"', false)
             ->assertSee('aria-label="Долги"', false)
@@ -78,11 +80,19 @@ class NavigationChromeTest extends TestCase
 
         $categories = $this->actingAs($user)->get('/categories');
         $categories->assertOk()->assertSee('id="fm-tab-bar"', false);
-        $this->assertMoreTabIsActive($categories->getContent());
+        $this->assertCategoriesTabIsActive($categories->getContent());
+
+        $categoriesWithPeriod = $this->actingAs($user)->get('/categories?period=1');
+        $categoriesWithPeriod->assertOk();
+        $this->assertCategoriesTabIsActive($categoriesWithPeriod->getContent());
 
         $accounts = $this->actingAs($user)->get('/accounts');
         $accounts->assertOk()->assertSee('id="fm-tab-bar"', false);
-        $this->assertMoreTabIsActive($accounts->getContent());
+        $this->assertAccountsTabIsActive($accounts->getContent());
+
+        $accountsWithPeriod = $this->actingAs($user)->get('/accounts?period=1');
+        $accountsWithPeriod->assertOk();
+        $this->assertAccountsTabIsActive($accountsWithPeriod->getContent());
     }
 
     public function test_tab_bar_can_be_disabled_with_feature_flag(): void
@@ -135,6 +145,7 @@ class NavigationChromeTest extends TestCase
             ->assertDontSee('>Домой<', false)
             ->assertDontSee('tab=plan', false);
         $this->assertPlanTabIsActive($home->getContent());
+        $this->assertMoreSheetOmitsCategoriesAndAccounts($home->getContent());
 
         $legacyPlan = $this->actingAs($user)->get('/budget?tab=plan');
         $legacyPlan->assertOk()->assertSee('id="budget-plan"', false);
@@ -146,9 +157,30 @@ class NavigationChromeTest extends TestCase
         $tabBar = $this->tabBarHtml($html);
 
         $this->assertStringContainsString('>План</span>', $tabBar);
+        $this->assertStringContainsString('>Категории</span>', $tabBar);
+        $this->assertStringContainsString('>Счета</span>', $tabBar);
         $this->assertStringNotContainsString('>Домой</span>', $tabBar);
         $this->assertStringNotContainsString('>Долги</span>', $tabBar);
         $this->assertMatchesRegularExpression('/class="fm-tab is-active"[^>]*>[\s\S]*?>План</', $tabBar);
+        $this->assertSame(1, substr_count($tabBar, 'is-active'));
+        $this->assertDoesNotMatchRegularExpression('/id="fm-more-tab"[^>]*class="fm-tab is-active"/', $tabBar);
+    }
+
+    private function assertCategoriesTabIsActive(string $html): void
+    {
+        $tabBar = $this->tabBarHtml($html);
+
+        $this->assertMatchesRegularExpression('/class="fm-tab is-active"[^>]*aria-label="Категории"/', $tabBar);
+        $this->assertSame(1, substr_count($tabBar, 'is-active'));
+        $this->assertDoesNotMatchRegularExpression('/id="fm-more-tab"[^>]*class="fm-tab is-active"/', $tabBar);
+    }
+
+    private function assertAccountsTabIsActive(string $html): void
+    {
+        $tabBar = $this->tabBarHtml($html);
+
+        $this->assertMatchesRegularExpression('/class="fm-tab is-active"[^>]*aria-label="Счета"/', $tabBar);
+        $this->assertSame(1, substr_count($tabBar, 'is-active'));
         $this->assertDoesNotMatchRegularExpression('/id="fm-more-tab"[^>]*class="fm-tab is-active"/', $tabBar);
     }
 
@@ -157,7 +189,20 @@ class NavigationChromeTest extends TestCase
         $tabBar = $this->tabBarHtml($html);
 
         $this->assertMatchesRegularExpression('/id="fm-more-tab"[^>]*class="fm-tab is-active"/', $tabBar);
+        $this->assertSame(1, substr_count($tabBar, 'is-active'));
         $this->assertDoesNotMatchRegularExpression('/class="fm-tab is-active"[^>]*>[\s\S]*?>План</', $tabBar);
+    }
+
+    private function assertMoreSheetOmitsCategoriesAndAccounts(string $html): void
+    {
+        $start = strpos($html, 'id="fm-more-sheet"');
+        $this->assertNotFalse($start);
+        $sheet = substr($html, $start);
+
+        $this->assertStringNotContainsString('aria-label="Категории"', $sheet);
+        $this->assertStringNotContainsString('aria-label="Счета"', $sheet);
+        $this->assertStringContainsString('aria-label="Долги"', $sheet);
+        $this->assertStringContainsString('aria-label="Настройки"', $sheet);
     }
 
     private function tabBarHtml(string $html): string
