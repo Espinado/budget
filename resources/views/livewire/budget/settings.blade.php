@@ -1,15 +1,44 @@
+@php
+    $showSettings = in_array($section, ['all', 'settings'], true);
+    $showAccounts = in_array($section, ['all', 'accounts'], true);
+    $showCategories = in_array($section, ['all', 'categories'], true);
+    $periodQuery = ['period' => $period->id];
+    $pageTitle = match ($section) {
+        'categories' => __('Категории'),
+        'accounts' => __('Счета'),
+        default => __('Настройки'),
+    };
+    $pageLead = match ($section) {
+        'categories' => __('Категории и то, что повторяется каждый период.'),
+        'accounts' => __('Расчётные и накопительные счета.'),
+        'settings' => __('Профиль, семья и удаление аккаунта.'),
+        default => __('Профиль, семья, счета, категории и повторяющиеся строки плана.'),
+    };
+@endphp
+
 <div class="space-y-6">
     <div>
         <x-back-link :href="route('dashboard', ['period' => $period->id])">{{ __('← К периоду') }}</x-back-link>
-        <h1 class="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{{ __('Настройки') }}</h1>
-        <p class="mt-2 max-w-2xl text-stone-600">{{ __('Профиль, семья, счета, категории и повторяющиеся строки плана.') }}</p>
+        <h1 class="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{{ $pageTitle }}</h1>
+        <p class="mt-2 max-w-2xl text-stone-600">{{ $pageLead }}</p>
         <nav class="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-base">
-            <a href="#settings-profile" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Профиль') }}</a>
-            <a href="#settings-family" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Семья') }}</a>
-            <a href="#settings-accounts" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Счета') }}</a>
-            <a href="#settings-categories" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Категории') }}</a>
-            <a href="#settings-repeating" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Повторяется каждый период') }}</a>
-            <a href="#settings-delete" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Удалить аккаунт') }}</a>
+            @if ($showSettings)
+                <a href="#settings-profile" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Профиль') }}</a>
+                <a href="#settings-family" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Семья') }}</a>
+            @endif
+            @if ($section === 'settings')
+                <a href="{{ route('accounts', $periodQuery) }}" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Счета') }}</a>
+                <a href="{{ route('categories', $periodQuery) }}" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Категории') }}</a>
+            @elseif ($showAccounts)
+                <a href="#settings-accounts" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Счета') }}</a>
+            @endif
+            @if ($showCategories)
+                <a href="#settings-categories" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Категории') }}</a>
+                <a href="#settings-repeating" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Повторяется каждый период') }}</a>
+            @endif
+            @if ($showSettings)
+                <a href="#settings-delete" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Удалить аккаунт') }}</a>
+            @endif
         </nav>
     </div>
 
@@ -17,6 +46,7 @@
         <p class="rounded-2xl bg-tide-soft px-4 py-3 text-base text-tide">{{ session('status') }}</p>
     @endif
 
+    @if ($showSettings)
     <section id="settings-profile" class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5">
         <h2 class="text-lg font-medium">{{ __('Профиль') }}</h2>
         <p class="mt-1 text-base text-stone-600">{{ __('Почта для входа: :email. Для смены нужен текущий пароль.', ['email' => auth()->user()->email]) }}</p>
@@ -88,7 +118,9 @@
             <button type="submit" class="w-full rounded-2xl bg-sky-800 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Пригласить') }}</button>
         </form>
     </section>
+    @endif
 
+    @if ($showAccounts)
     <section id="settings-accounts" class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5">
         <h2 class="text-lg font-medium">{{ __('Счета') }}</h2>
         <p class="mt-1 text-base text-stone-600">{{ __('Счета собраны в два списка: расчётный и накопительный. У накопительного можно указать % годовых — проценты начисляются каждый день. Кнопки «Удалить» нет, если на счёте есть остаток или по нему уже был перевод.') }}</p>
@@ -183,7 +215,9 @@
             <button type="button" wire:click="openNewAccount" class="mt-4 w-full rounded-2xl bg-emerald-600 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Создать новый счёт') }}</button>
         @endif
     </section>
+    @endif
 
+    @if ($showCategories)
     <section id="settings-categories" class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5">
         <h2 class="text-lg font-medium">{{ __('Категории') }}</h2>
         @error('categoryDelete') <p class="mt-2 text-base text-rose-700">{{ $message }}</p> @enderror
@@ -288,6 +322,9 @@
             <button type="submit" class="mt-3 w-full rounded-2xl bg-emerald-600 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Сохранить') }}</button>
         </form>
     </section>
+    @endif
+
+    @if ($showSettings)
     <section id="settings-delete" class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-rose-200 sm:p-5">
         <h2 class="text-lg font-medium text-rose-800">{{ __('Удалить аккаунт') }}</h2>
         @if ($lastMember)
@@ -304,5 +341,25 @@
             <button type="submit" wire:confirm="{{ $lastMember ? __('Удалить аккаунт и весь бюджет семьи? Это нельзя отменить.') : __('Удалить аккаунт? Общий бюджет останется у других участников. Это нельзя отменить.') }}" class="rounded-2xl bg-rose-700 px-4 py-3 text-base font-medium text-white">{{ __('Удалить аккаунт') }}</button>
         </form>
     </section>
+    @endif
     <p class="text-base"><a href="{{ route('privacy') }}" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Политика конфиденциальности') }}</a></p>
+    @if ($section === 'settings')
+        <script>
+            (function () {
+                const hash = window.location.hash;
+                const query = window.location.search || '';
+                const accounts = @json(route('accounts'));
+                const categories = @json(route('categories'));
+
+                if (hash === '#settings-accounts') {
+                    window.location.replace(accounts + query);
+                    return;
+                }
+
+                if (hash === '#settings-categories' || hash === '#settings-repeating') {
+                    window.location.replace(categories + query + hash);
+                }
+            })();
+        </script>
+    @endif
 </div>

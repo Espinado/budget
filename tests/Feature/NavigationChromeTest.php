@@ -31,14 +31,16 @@ class NavigationChromeTest extends TestCase
             ->assertDontSee('fm-quick-add-btn', false)
             ->assertDontSee('id="fm-quick-picker"', false)
             ->assertDontSee('>Быстрый ввод<', false)
-            ->assertSee('>Домой<', false)
+            ->assertDontSee('>Домой<', false)
             ->assertSee('>План<', false)
-            ->assertSee('>Долги<', false)
             ->assertSee('>Ещё<', false)
             ->assertSee('id="fm-more-sheet"', false)
+            ->assertSee('aria-label="Долги"', false)
             ->assertSee('aria-label="Список покупок"', false)
             ->assertDontSee('fm-dashboard-shopping', false)
             ->assertSee('aria-label="Хранение конфиденциальной информации"', false)
+            ->assertSee('aria-label="Категории"', false)
+            ->assertSee('aria-label="Счета"', false)
             ->assertSee('aria-label="Настройки"', false)
             ->assertSee('aria-label="Объекты"', false)
             ->assertSee('>Статистика<', false)
@@ -60,20 +62,27 @@ class NavigationChromeTest extends TestCase
         $this->seed(DemoBudgetSeeder::class);
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
 
-        $this->actingAs($user)
-            ->get('/debts')
-            ->assertOk()
+        $debts = $this->actingAs($user)->get('/debts');
+        $debts->assertOk()
             ->assertSee('id="fm-tab-bar"', false)
             ->assertDontSee('id="fm-fab"', false)
-            ->assertSee('aria-current="page"', false)
-            ->assertSee('>Долги<', false);
+            ->assertSee('aria-label="Долги"', false);
+        $this->assertMoreTabIsActive($debts->getContent());
 
-        $this->actingAs($user)
-            ->get('/settings')
-            ->assertOk()
+        $settings = $this->actingAs($user)->get('/settings');
+        $settings->assertOk()
             ->assertSee('id="fm-tab-bar"', false)
             ->assertSee('id="fm-more-sheet"', false)
             ->assertSee('aria-label="Настройки"', false);
+        $this->assertMoreTabIsActive($settings->getContent());
+
+        $categories = $this->actingAs($user)->get('/categories');
+        $categories->assertOk()->assertSee('id="fm-tab-bar"', false);
+        $this->assertMoreTabIsActive($categories->getContent());
+
+        $accounts = $this->actingAs($user)->get('/accounts');
+        $accounts->assertOk()->assertSee('id="fm-tab-bar"', false);
+        $this->assertMoreTabIsActive($accounts->getContent());
     }
 
     public function test_tab_bar_can_be_disabled_with_feature_flag(): void
@@ -113,17 +122,51 @@ class NavigationChromeTest extends TestCase
             ->assertSee('fm-entry-sheet', false);
     }
 
-    public function test_plan_tab_link_targets_budget_plan_anchor(): void
+    public function test_plan_tab_is_active_on_the_budget_page(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
 
-        $this->actingAs($user)
-            ->get('/budget?tab=plan')
-            ->assertOk()
+        $home = $this->actingAs($user)->get('/budget');
+        $home->assertOk()
             ->assertSee('id="budget-plan"', false)
-            ->assertSee('tab=plan', false)
-            ->assertSee('aria-current="page"', false);
+            ->assertSee('>План<', false)
+            ->assertDontSee('>Домой<', false)
+            ->assertDontSee('tab=plan', false);
+        $this->assertPlanTabIsActive($home->getContent());
+
+        $legacyPlan = $this->actingAs($user)->get('/budget?tab=plan');
+        $legacyPlan->assertOk()->assertSee('id="budget-plan"', false);
+        $this->assertPlanTabIsActive($legacyPlan->getContent());
+    }
+
+    private function assertPlanTabIsActive(string $html): void
+    {
+        $tabBar = $this->tabBarHtml($html);
+
+        $this->assertStringContainsString('>План</span>', $tabBar);
+        $this->assertStringNotContainsString('>Домой</span>', $tabBar);
+        $this->assertStringNotContainsString('>Долги</span>', $tabBar);
+        $this->assertMatchesRegularExpression('/class="fm-tab is-active"[^>]*>[\s\S]*?>План</', $tabBar);
+        $this->assertDoesNotMatchRegularExpression('/id="fm-more-tab"[^>]*class="fm-tab is-active"/', $tabBar);
+    }
+
+    private function assertMoreTabIsActive(string $html): void
+    {
+        $tabBar = $this->tabBarHtml($html);
+
+        $this->assertMatchesRegularExpression('/id="fm-more-tab"[^>]*class="fm-tab is-active"/', $tabBar);
+        $this->assertDoesNotMatchRegularExpression('/class="fm-tab is-active"[^>]*>[\s\S]*?>План</', $tabBar);
+    }
+
+    private function tabBarHtml(string $html): string
+    {
+        $start = strpos($html, 'id="fm-tab-bar"');
+        $this->assertNotFalse($start);
+        $end = strpos($html, '</nav>', $start);
+        $this->assertNotFalse($end);
+
+        return substr($html, $start, $end - $start);
     }
 }

@@ -3,35 +3,36 @@
 namespace App\Livewire\Budget;
 
 use App\Enums\AccountRole;
+use App\Livewire\Concerns\NormalizesMoneyInput;
+use App\Livewire\Concerns\PresentsDayFirstDates;
 use App\Models\Account;
 use App\Models\BudgetPeriod;
 use App\Models\Category;
 use App\Models\Debt;
 use App\Models\Household;
-use App\Models\Transfer;
 use App\Models\PlanLine;
 use App\Models\PlanTemplate;
+use App\Models\Transfer;
 use App\Models\User;
 use App\Notifications\FamilyInviteNotification;
+use App\Rules\AppDay;
 use App\Services\Budget\PeriodCalendar;
 use App\Services\Budget\PeriodGenerator;
 use App\Services\Budget\PeriodSummary;
-use App\Livewire\Concerns\NormalizesMoneyInput;
-use App\Livewire\Concerns\PresentsDayFirstDates;
-use App\Rules\AppDay;
 use App\Support\AppDate;
 use App\Support\CategoryIcons;
 use App\Support\CategoryTree;
 use App\Support\DeleteOwnAccount;
 use App\Support\Money;
 use App\Support\PersonalVault;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
@@ -42,6 +43,9 @@ class Settings extends Component
 
     #[Url(as: 'period')]
     public ?int $periodId = null;
+
+    #[Locked]
+    public string $section = 'all';
 
     public int $anchorDay = 1;
 
@@ -129,6 +133,13 @@ class Settings extends Component
 
     public function mount(PeriodGenerator $periods): void
     {
+        $this->section = match (true) {
+            request()->routeIs('categories') => 'categories',
+            request()->routeIs('accounts') => 'accounts',
+            request()->routeIs('settings') => 'settings',
+            default => 'all',
+        };
+
         $household = $this->household();
         $remembered = session('budget.period_id');
         $period = $this->ownedPeriod($this->periodId)
@@ -889,7 +900,11 @@ class Settings extends Component
             'resolvedOpening' => $summary->openingCents($period),
             'hasPrevious' => $this->hasPrevious($period),
             'lastMember' => $household->users()->where('users.id', '!=', auth()->id())->doesntExist(),
-        ])->title(__('Настройки — Family Money'));
+        ])->title(match ($this->section) {
+            'categories' => __('Категории — Family Money'),
+            'accounts' => __('Счета — Family Money'),
+            default => __('Настройки — Family Money'),
+        });
     }
 
     private function fillFrom(Household $household, BudgetPeriod $period): void

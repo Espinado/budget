@@ -1282,7 +1282,7 @@ body.has-tab-bar .fm-scroll-top {
     bottom: 0;
     z-index: 50;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: stretch;
     gap: 0.15rem;
     padding: 0.35rem 0.35rem calc(0.35rem + env(safe-area-inset-bottom, 0px));
