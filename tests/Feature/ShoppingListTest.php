@@ -39,7 +39,7 @@ class ShoppingListTest extends TestCase
             ->assertOk()
             ->assertSee('aria-label="Список покупок"', false)
             ->assertSee('id="fm-more-sheet"', false)
-            ->assertSee('fm-dashboard-shopping mt-4 hidden md:flex', false)
+            ->assertDontSee('fm-dashboard-shopping', false)
             ->assertSee('Список покупок');
 
         $this->actingAs($owner)

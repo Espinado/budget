@@ -251,8 +251,10 @@
                     </div>
                 @endif
             </div>
-            <a href="{{ route('shopping') }}" class="fm-dashboard-shopping mt-4 {{ nav_tab_bar_enabled() ? 'hidden md:flex' : 'flex' }} w-full items-center justify-center rounded-2xl bg-orange-50 px-4 py-4 text-lg font-semibold text-orange-900 ring-1 ring-orange-100">{{ __('Список покупок') }}</a>
-            <a href="{{ route('statistics') }}" class="mt-3 flex w-full items-center justify-center rounded-2xl bg-sky-800 px-4 py-4 text-lg font-semibold text-white" style="box-shadow: 0 4px 0 #0c4a6e">{{ __('Статистика') }}</a>
+            @unless (nav_tab_bar_enabled())
+                <a href="{{ route('shopping') }}" class="fm-dashboard-shopping mt-4 flex w-full items-center justify-center rounded-2xl bg-orange-50 px-4 py-4 text-lg font-semibold text-orange-900 ring-1 ring-orange-100">{{ __('Список покупок') }}</a>
+            @endunless
+            <a href="{{ route('statistics') }}" class="{{ nav_tab_bar_enabled() ? 'mt-4' : 'mt-3' }} flex w-full items-center justify-center rounded-2xl bg-sky-800 px-4 py-4 text-lg font-semibold text-white" style="box-shadow: 0 4px 0 #0c4a6e">{{ __('Статистика') }}</a>
         </article>
     </section>
 
