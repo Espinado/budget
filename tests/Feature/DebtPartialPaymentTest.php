@@ -38,7 +38,9 @@ class DebtPartialPaymentTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
-            ->assertSee('10.12.2026 · 184,63 €')
+            ->assertSee('10.12.2026')
+            ->assertSee('184,63 €')
+            ->assertDontSee('10.12.2026 · 184,63 €')
             ->assertSee('Оплачено 100,00 € из 284,63 €');
 
         $closing = $this->pay($user, $line, $account, 18_463, '2026-12-11');
@@ -49,7 +51,9 @@ class DebtPartialPaymentTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
-            ->assertSee('10.01.2027 · 284,63 €')
+            ->assertSee('10.01.2027')
+            ->assertSee('284,63 €')
+            ->assertDontSee('10.01.2027 · 284,63 €')
             ->assertDontSee('Оплачено 100,00 € из 284,63 €');
     }
 
@@ -90,7 +94,9 @@ class DebtPartialPaymentTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
-            ->assertSee('10.01.2027 · 284,63 €');
+            ->assertSee('10.01.2027')
+            ->assertSee('284,63 €')
+            ->assertDontSee('10.01.2027 · 284,63 €');
 
         $this->assertSame(
             $payments->last()->id,
@@ -114,7 +120,9 @@ class DebtPartialPaymentTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
-            ->assertSee('10.12.2026 · 0,01 €')
+            ->assertSee('10.12.2026')
+            ->assertSee('0,01 €')
+            ->assertDontSee('10.12.2026 · 0,01 €')
             ->assertSee('Оплачено 284,62 € из 284,63 €');
     }
 
