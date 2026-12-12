@@ -163,29 +163,24 @@ function pie(data) {
       planned: totals(data.categories, data.planLines, data.transactions, category.id, state.month).planned,
     }))
     .filter((slice) => slice.planned > 0)
+    .sort((left, right) => right.planned - left.planned)
   const total = slices.reduce((sum, slice) => sum + slice.planned, 0)
   if (total === 0) {
     return '<p class="hint">Пока нет запланированных расходов.</p>'
   }
 
-  let cursor = 0
-  const parts = slices.map((slice, index) => {
+  const rows = slices.map((slice, index) => {
     const share = slice.planned / total * 100
     const color = colors[index % colors.length]
-    const part = `${color} ${cursor}% ${cursor + share}%`
-    cursor += share
-    slice.color = color
+    const percent = Math.round(share)
 
-    return part
-  })
-  const legend = slices.map((slice) => `<li><i style="background:${slice.color}"></i><span>${escapeHtml(slice.name)}</span></li>`).join('')
+    return `<li>
+      <div class="structure-row"><span>${escapeHtml(slice.name)}</span><b>${percent} %</b></div>
+      <div class="structure-bar"><i style="width:${share}%;background:${color}"></i></div>
+    </li>`
+  }).join('')
 
-  return `
-    <div class="pie-row">
-      <div class="pie" style="background: conic-gradient(${parts.join(', ')})"></div>
-      <ul class="legend">${legend}</ul>
-    </div>
-  `
+  return `<ul class="structure-bars">${rows}</ul>`
 }
 
 function activeCategory(data, category) {

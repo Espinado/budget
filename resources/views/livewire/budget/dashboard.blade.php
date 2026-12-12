@@ -80,7 +80,7 @@
         // Closed months: operating wallets as of period end (savings excluded).
         // cashNow is already reconstructed through ends_on in Dashboard::postedBalances.
         $forecast = $periodEnded ? $cashNow : $previousBalance + $stillIncome - $stillExpense;
-        $pieSlices = [];
+        $structureSlices = [];
         foreach ($expenseGroups as $group) {
             if ($group->category->parent_id !== null) {
                 continue;
@@ -95,23 +95,20 @@
             if ($planned <= 0) {
                 continue;
             }
-            $pieSlices[] = ['name' => $group->category->name, 'planned' => $planned];
+            $structureSlices[] = ['name' => $group->category->name, 'planned' => $planned];
         }
-        $pieParts = [];
-        $pieCursor = 0;
-        $pieColors = ['#38bdf8', '#34d399', '#fde68a', '#fb923c', '#fb7185', '#a78bfa', '#94a3b8', '#f472b6', '#2dd4bf'];
-        $pieTotal = max(1, (int) array_sum(array_column($pieSlices, 'planned')));
-        foreach ($pieSlices as $index => $slice) {
-            $share = $slice['planned'] / $pieTotal * 100;
-            $color = $pieColors[$index % count($pieColors)];
-            $pieParts[] = $color.' '.$pieCursor.'% '.($pieCursor + $share).'%';
-            $pieSlices[$index]['color'] = $color;
-            $pieSlices[$index]['percent'] = (int) round($share);
-            $pieCursor += $share;
+        usort($structureSlices, fn (array $left, array $right): int => $right['planned'] <=> $left['planned']);
+        $structureColors = ['#38bdf8', '#34d399', '#fde68a', '#fb923c', '#fb7185', '#a78bfa', '#94a3b8', '#f472b6', '#2dd4bf'];
+        $structureTotal = max(1, (int) array_sum(array_column($structureSlices, 'planned')));
+        foreach ($structureSlices as $index => $slice) {
+            $share = $slice['planned'] / $structureTotal * 100;
+            $structureSlices[$index]['color'] = $structureColors[$index % count($structureColors)];
+            $structureSlices[$index]['percent'] = (int) round($share);
+            $structureSlices[$index]['share'] = $share;
         }
     @endphp
 
-    <section class="grid gap-3 lg:grid-cols-5" wire:key="budget-summary-{{ $previousBalance }}-{{ $periodBalance }}-{{ $forecast }}-{{ $pieTotal }}">
+    <section class="grid gap-3 lg:grid-cols-5" wire:key="budget-summary-{{ $previousBalance }}-{{ $periodBalance }}-{{ $forecast }}-{{ $structureTotal }}">
         <article class="min-w-0 rounded-2xl bg-sky-50 p-3 ring-1 ring-sky-100 sm:p-4 lg:col-span-3">
             @if ($showWallet)
                 <dl class="space-y-1.5 text-lg">
@@ -228,7 +225,7 @@
             @endif
             <div class="mt-4">
                 <p class="text-base font-medium text-stone-700">{{ __('Структура бюджета') }}</p>
-                @if ($pieParts === [])
+                @if ($structureSlices === [])
                     <div class="mt-3 rounded-2xl bg-stone-50 px-3 py-4 text-base text-stone-600">
                         <p>{{ __('Пока нет запланированных расходов.') }}</p>
                         @if ($monthOpen)
@@ -237,18 +234,19 @@
                     </div>
                 @else
                     <p class="mt-1 text-sm text-stone-500">{{ __('% от расходов') }}</p>
-                    <div class="mt-3 flex flex-col items-start gap-4 min-[420px]:flex-row">
-                        <div class="h-24 w-24 shrink-0 rounded-full" style="background: conic-gradient({{ implode(', ', $pieParts) }})"></div>
-                        <ul class="grid min-w-0 flex-1 grid-cols-1 gap-x-3 gap-y-1 text-base min-[360px]:grid-cols-2">
-                            @foreach ($pieSlices as $slice)
-                                <li class="flex min-w-0 items-center gap-2">
-                                    <span class="h-2.5 w-2.5 shrink-0 rounded-full" style="background: {{ $slice['color'] }}"></span>
-                                    <span class="min-w-0 flex-1 truncate">{{ $slice['name'] }}</span>
+                    <ul class="structure-bars mt-3 space-y-2.5">
+                        @foreach ($structureSlices as $slice)
+                            <li>
+                                <div class="flex items-baseline justify-between gap-3 text-base">
+                                    <span class="min-w-0 flex-1 break-words">{{ $slice['name'] }}</span>
                                     <span class="shrink-0 tabular-nums text-stone-500">{{ $slice['percent'] }} %</span>
-                                </li>
-                            @endforeach
-                        </ul>
-                    </div>
+                                </div>
+                                <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-stone-100" aria-hidden="true">
+                                    <div class="h-full rounded-full" style="width: {{ $slice['share'] }}%; background: {{ $slice['color'] }}"></div>
+                                </div>
+                            </li>
+                        @endforeach
+                    </ul>
                 @endif
             </div>
             @unless (nav_tab_bar_enabled())
