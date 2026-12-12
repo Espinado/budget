@@ -154,7 +154,7 @@
             <h2 class="text-lg font-medium">{{ __('Сколько останется') }}</h2>
             <div class="help-wrap mt-3 md:flow-root">
                 <figure class="help-shot mb-3 w-full max-w-sm md:float-left md:mr-5 md:mb-4">
-                    <img src="{{ asset('images/help/balance.jpg') }}?v=5" alt="{{ __('Крупное число «Останется к концу месяца» и структура бюджета полосками с процентами.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img src="{{ asset('images/help/balance.jpg') }}?v=6" alt="{{ __('Крупное число «Останется к концу месяца» и структура бюджета полосками с процентами.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Сколько останется и доли плана.') }}</figcaption>
                 </figure>
                 <div class="space-y-3 text-lg text-stone-700">

@@ -234,14 +234,14 @@
                     </div>
                 @else
                     <p class="mt-1 text-sm text-stone-500">{{ __('% от расходов') }}</p>
-                    <ul class="structure-bars mt-3 space-y-2.5">
+                    <ul class="structure-bars mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
                         @foreach ($structureSlices as $slice)
-                            <li>
-                                <div class="flex items-baseline justify-between gap-3 text-base">
-                                    <span class="min-w-0 flex-1 break-words">{{ $slice['name'] }}</span>
+                            <li class="min-w-0">
+                                <div class="flex items-baseline justify-between gap-1.5">
+                                    <span class="min-w-0 flex-1 break-words leading-snug">{{ $slice['name'] }}</span>
                                     <span class="shrink-0 tabular-nums text-stone-500">{{ $slice['percent'] }} %</span>
                                 </div>
-                                <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-stone-100" aria-hidden="true">
+                                <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-stone-100" aria-hidden="true">
                                     <div class="h-full rounded-full" style="width: {{ $slice['share'] }}%; background: {{ $slice['color'] }}"></div>
                                 </div>
                             </li>
