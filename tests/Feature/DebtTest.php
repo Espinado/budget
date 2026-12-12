@@ -5,17 +5,18 @@ namespace Tests\Feature;
 use App\Enums\AccountRole;
 use App\Enums\CashflowType;
 use App\Enums\DebtDirection;
+use App\Enums\DebtKind;
 use App\Enums\InterestMode;
+use App\Livewire\Budget\Dashboard;
 use App\Livewire\Budget\Debts;
 use App\Livewire\Budget\DebtShow;
-use App\Livewire\Budget\Dashboard;
-use App\Enums\DebtKind;
 use App\Models\Debt;
 use App\Models\PlanLine;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\Budget\DebtBook;
 use App\Services\Budget\PeriodGenerator;
+use App\Services\Budget\PeriodSummary;
 use App\Support\CreditCalculator;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DemoBudgetSeeder;
@@ -84,6 +85,11 @@ class DebtTest extends TestCase
             ->assertSee('12,90%')
             ->assertSee('141,30 €')
             ->assertSee('15.11.2026')
+            ->assertSee('fm-debt-schedule', false)
+            ->assertSee('fm-debt-schedule-cards', false)
+            ->assertSee('fm-debt-schedule-table', false)
+            ->assertSee('fm-debt-schedule-cards space-y-2 md:hidden', false)
+            ->assertSee('fm-debt-schedule-table mt-0 hidden md:block', false)
             ->assertSee('Изменить условия')
             ->assertDontSee('Текущая ставка')
             ->assertDontSee('Сохранить платы')
@@ -404,7 +410,7 @@ class DebtTest extends TestCase
         $before = (int) $debit->balance_cents;
         $incomeBefore = (int) Transaction::query()->where('household_id', $household->id)->where('type', CashflowType::Income)->sum('amount_cents');
         $period = app(PeriodGenerator::class)->periodFor($household, CarbonImmutable::parse('2026-10-25'));
-        $incomeFiguresBefore = app(\App\Services\Budget\PeriodSummary::class)->figures($period)->actualIncome;
+        $incomeFiguresBefore = app(PeriodSummary::class)->figures($period)->actualIncome;
 
         Livewire::actingAs($user)
             ->test(Debts::class)
@@ -433,7 +439,7 @@ class DebtTest extends TestCase
 
         $this->assertSame($before + 4_000, (int) $debit->fresh()->balance_cents);
         $this->assertSame($incomeBefore, (int) Transaction::query()->where('household_id', $household->id)->where('type', CashflowType::Income)->sum('amount_cents'));
-        $this->assertSame($incomeFiguresBefore, app(\App\Services\Budget\PeriodSummary::class)->figures($period->fresh())->actualIncome);
+        $this->assertSame($incomeFiguresBefore, app(PeriodSummary::class)->figures($period->fresh())->actualIncome);
 
         $debt = Debt::query()->where('counterparty', 'Сосед')->firstOrFail();
         $this->assertSame(DebtKind::Personal, $debt->kind);
@@ -989,7 +995,7 @@ class DebtTest extends TestCase
         $january = $debt->installments->firstWhere('sequence', 10);
         $last = $debt->installments->sortByDesc(fn ($row) => $row->due_on->toDateString())->first();
 
-        $calculator = new CreditCalculator();
+        $calculator = new CreditCalculator;
         $february = $debt->installments->firstWhere('sequence', 11);
         $raised = $calculator->annuity(56_387, 4, 20_000) + 490;
         $this->assertSame($payment->id, (int) $november->paid_transaction_id);
