@@ -51,7 +51,16 @@ class LocaleTest extends TestCase
             ->get('/help')
             ->assertOk()
             ->assertSee('Palīdzība', false)
-            ->assertSee('Saturs', false);
+            ->assertSee('Saturs', false)
+            ->assertSee('Navigācija', false)
+            ->assertSee('Cik paliks', false)
+            ->assertSee('Mēneša plāns', false)
+            ->assertSee('Maksājuma reference', false)
+            ->assertSee('Kategorijas', false)
+            ->assertSee('Konti', false)
+            ->assertSee('Nauda kontos', false)
+            ->assertDontSee('Сколько останется', false)
+            ->assertDontSee('Референс платежа', false);
 
         $this->withHeader('Accept-Language', 'lv')
             ->get('/register')
