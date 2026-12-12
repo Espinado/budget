@@ -1246,7 +1246,7 @@ span.budget-ratio {
     }
 }
 
-/* Stage 2: bottom tab bar + sheets */
+/* Stage 2: tab bar + sheets (bottom on mobile, sticky top on desktop) */
 body.has-tab-bar {
     padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
 }
@@ -1257,6 +1257,26 @@ body.has-tab-bar.fm-sheet-open {
 
 body.has-tab-bar .fm-scroll-top {
     bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+.fm-family-toasts {
+    position: fixed;
+    right: 1rem;
+    bottom: 4.5rem;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    max-width: 22rem;
+    width: calc(100% - 2rem);
+}
+
+.fm-family-toasts.has-tab-bar {
+    bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
+}
+
+.fm-tab-bar-host {
+    min-height: 0;
 }
 
 .fm-tab-bar {
@@ -1458,14 +1478,75 @@ body.has-tab-bar .fm-scroll-top {
 }
 
 @media (min-width: 768px) {
+    body.has-tab-bar {
+        padding-bottom: 0;
+    }
+
+    body.has-tab-bar .fm-scroll-top {
+        bottom: 1.5rem !important;
+    }
+
+    .fm-family-toasts,
+    .fm-family-toasts.has-tab-bar {
+        bottom: 1.5rem;
+    }
+
+    .fm-app-chrome.is-tabbed {
+        position: sticky;
+        top: 0;
+        z-index: 50;
+    }
+
+    .fm-app-chrome.is-tabbed .fm-top {
+        padding-bottom: 0.15rem;
+    }
+
+    .fm-tab-bar-host {
+        padding: 0 0.75rem 0.55rem;
+    }
+
     .fm-tab-bar {
-        left: 50%;
+        position: static;
+        left: auto;
         right: auto;
-        width: min(42rem, calc(100% - 2rem));
-        transform: translateX(-50%);
-        border-radius: 1.35rem 1.35rem 0 0;
-        border-left: 1px solid rgba(28, 25, 23, 0.08);
-        border-right: 1px solid rgba(28, 25, 23, 0.08);
+        bottom: auto;
+        z-index: auto;
+        width: 100%;
+        transform: none;
+        border-radius: 1.15rem;
+        border: 1px solid rgba(28, 25, 23, 0.1);
+        border-top: 1px solid rgba(28, 25, 23, 0.1);
+        padding: 0.3rem 0.35rem;
+        background: rgba(255, 253, 248, 0.92);
+        box-shadow: 0 1px 0 rgba(28, 25, 23, 0.04);
+    }
+
+    .fm-tab {
+        min-height: 2.85rem;
+        flex-direction: row;
+        gap: 0.4rem;
+        font-size: 0.9rem;
+        padding: 0.35rem 0.45rem;
+    }
+
+    .fm-tab svg {
+        width: 1.25rem;
+        height: 1.25rem;
+    }
+
+    .fm-tab-fab {
+        top: 0;
+    }
+
+    .fm-fab-plus {
+        width: 2.65rem;
+        height: 2.65rem;
+        box-shadow: 0 4px 12px rgba(15, 110, 107, 0.22);
+    }
+
+    .fm-fab-plus svg {
+        width: 1.4rem;
+        height: 1.4rem;
     }
 
     .fm-sheet,
@@ -1475,7 +1556,15 @@ body.has-tab-bar .fm-scroll-top {
         width: min(36rem, calc(100% - 2rem));
         transform: translateX(-50%);
         border-radius: 1.5rem;
-        bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+        bottom: 1.25rem;
         max-height: min(80vh, 40rem);
+    }
+
+    .fm-budget-actions {
+        align-items: stretch;
+    }
+
+    .fm-budget-actions > * {
+        white-space: nowrap;
     }
 }

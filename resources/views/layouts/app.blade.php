@@ -125,7 +125,7 @@
                 .fm-icon-row { justify-content: flex-end; gap: 0.25rem; width: auto; }
             }
         </style>
-        <header class="border-b border-stone-900/5 bg-paper/90 backdrop-blur">
+        <header class="fm-app-chrome border-b border-stone-900/5 bg-paper/90 backdrop-blur{{ nav_tab_bar_enabled() ? ' is-tabbed' : '' }}">
             <div class="mx-auto max-w-6xl px-3 py-3 sm:px-4 sm:py-4">
                 <div class="fm-top">
                 <x-brand />
@@ -183,6 +183,11 @@
                 @endauth
                 </div>
             </div>
+            @if (nav_tab_bar_enabled())
+                <div class="fm-tab-bar-host mx-auto w-full max-w-6xl">
+                    <x-tab-bar />
+                </div>
+            @endif
         </header>
 
         <main class="mx-auto max-w-6xl overflow-x-clip px-3 py-4 sm:px-4 sm:py-8">
@@ -192,7 +197,6 @@
             @yield('content')
         </main>
         @if (nav_tab_bar_enabled())
-            <x-tab-bar />
             <x-more-sheet />
             <x-quick-picker />
         @endif
@@ -253,7 +257,7 @@
         </script>
         @auth
             @if ($familyHousehold ?? null)
-            <div id="family-toasts" aria-live="polite" style="position:fixed;right:1rem;bottom:{{ nav_tab_bar_enabled() ? 'calc(5.75rem + env(safe-area-inset-bottom, 0px))' : '4.5rem' }};z-index:60;display:flex;flex-direction:column;gap:0.5rem;max-width:22rem;width:calc(100% - 2rem)"></div>
+            <div id="family-toasts" class="fm-family-toasts{{ nav_tab_bar_enabled() ? ' has-tab-bar' : '' }}" aria-live="polite"></div>
             <script>
                 (function () {
                     const url = document.querySelector('meta[name="family-pulse-url"]').content;
