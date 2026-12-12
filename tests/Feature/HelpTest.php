@@ -69,7 +69,7 @@ class HelpTest extends TestCase
             ->assertSee('сумма может стать больше или меньше')
             ->assertSee('← К бюджету')
             ->assertSee('Внизу на любом экране табы')
-            ->assertSee('Быстрый ввод — кнопка сверху')
+            ->assertSee('Добавить запись в бюджет» (новая строка плана)')
             ->assertSee('aria-label="Наверх"', false);
 
         $this->get('/register')
