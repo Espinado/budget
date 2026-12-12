@@ -45,24 +45,6 @@
         <span>{{ __('План') }}</span>
     </a>
 
-    <button
-        type="button"
-        id="fm-fab"
-        class="fm-tab fm-tab-fab"
-        aria-label="{{ __('Быстрый ввод') }}"
-        aria-haspopup="dialog"
-        aria-controls="fm-quick-picker"
-        aria-expanded="false"
-    >
-        <span class="fm-fab-plus" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 5v14"></path>
-                <path d="M5 12h14"></path>
-            </svg>
-        </span>
-        <span class="sr-only">{{ __('Быстрый ввод') }}</span>
-    </button>
-
     <a
         href="{{ route('debts') }}"
         class="fm-tab {{ $debtsTab ? 'is-active' : '' }}"

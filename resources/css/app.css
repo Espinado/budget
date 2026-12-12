@@ -1246,7 +1246,7 @@ span.budget-ratio {
     }
 }
 
-/* Stage 2: tab bar + sheets (bottom on mobile, sticky top on desktop) */
+/* Stage 2+: bottom tab bar (all breakpoints) + top quick-add + sheets */
 body.has-tab-bar {
     padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
 }
@@ -1275,10 +1275,6 @@ body.has-tab-bar .fm-scroll-top {
     bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
 }
 
-.fm-tab-bar-host {
-    min-height: 0;
-}
-
 .fm-tab-bar {
     position: fixed;
     left: 0;
@@ -1286,8 +1282,8 @@ body.has-tab-bar .fm-scroll-top {
     bottom: 0;
     z-index: 50;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    align-items: end;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: stretch;
     gap: 0.15rem;
     padding: 0.35rem 0.35rem calc(0.35rem + env(safe-area-inset-bottom, 0px));
     background: rgba(243, 239, 230, 0.96);
@@ -1324,30 +1320,20 @@ body.has-tab-bar .fm-scroll-top {
     background: rgba(15, 110, 107, 0.1);
 }
 
-.fm-tab-fab {
-    position: relative;
-    top: -0.85rem;
+.fm-quick-add-btn[aria-expanded="true"] {
+    background: #0c4a6e;
 }
 
-.fm-fab-plus {
+.fm-quick-add-plus {
     display: grid;
     place-items: center;
-    width: 3.35rem;
-    height: 3.35rem;
-    border-radius: 9999px;
-    background: #0f6e6b;
-    color: #fff;
-    box-shadow: 0 8px 20px rgba(15, 110, 107, 0.28);
+    width: 1.35rem;
+    height: 1.35rem;
 }
 
-.fm-fab-plus svg {
-    width: 1.7rem;
-    height: 1.7rem;
-}
-
-.fm-tab-fab.is-active .fm-fab-plus,
-.fm-tab-fab[aria-expanded="true"] .fm-fab-plus {
-    background: #0c4a6e;
+.fm-quick-add-plus svg {
+    width: 1.35rem;
+    height: 1.35rem;
 }
 
 .sr-only {
@@ -1478,77 +1464,6 @@ body.has-tab-bar .fm-scroll-top {
 }
 
 @media (min-width: 768px) {
-    body.has-tab-bar {
-        padding-bottom: 0;
-    }
-
-    body.has-tab-bar .fm-scroll-top {
-        bottom: 1.5rem !important;
-    }
-
-    .fm-family-toasts,
-    .fm-family-toasts.has-tab-bar {
-        bottom: 1.5rem;
-    }
-
-    .fm-app-chrome.is-tabbed {
-        position: sticky;
-        top: 0;
-        z-index: 50;
-    }
-
-    .fm-app-chrome.is-tabbed .fm-top {
-        padding-bottom: 0.15rem;
-    }
-
-    .fm-tab-bar-host {
-        padding: 0 0.75rem 0.55rem;
-    }
-
-    .fm-tab-bar {
-        position: static;
-        left: auto;
-        right: auto;
-        bottom: auto;
-        z-index: auto;
-        width: 100%;
-        transform: none;
-        border-radius: 1.15rem;
-        border: 1px solid rgba(28, 25, 23, 0.1);
-        border-top: 1px solid rgba(28, 25, 23, 0.1);
-        padding: 0.3rem 0.35rem;
-        background: rgba(255, 253, 248, 0.92);
-        box-shadow: 0 1px 0 rgba(28, 25, 23, 0.04);
-    }
-
-    .fm-tab {
-        min-height: 2.85rem;
-        flex-direction: row;
-        gap: 0.4rem;
-        font-size: 0.9rem;
-        padding: 0.35rem 0.45rem;
-    }
-
-    .fm-tab svg {
-        width: 1.25rem;
-        height: 1.25rem;
-    }
-
-    .fm-tab-fab {
-        top: 0;
-    }
-
-    .fm-fab-plus {
-        width: 2.65rem;
-        height: 2.65rem;
-        box-shadow: 0 4px 12px rgba(15, 110, 107, 0.22);
-    }
-
-    .fm-fab-plus svg {
-        width: 1.4rem;
-        height: 1.4rem;
-    }
-
     .fm-sheet,
     .fm-entry-sheet {
         left: 50%;
