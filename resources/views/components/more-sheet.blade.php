@@ -3,15 +3,7 @@
 @endphp
 
 <div id="fm-more-backdrop" class="fm-sheet-backdrop" hidden></div>
-<div
-    id="fm-more-sheet"
-    class="fm-sheet fm-more-sheet"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="fm-more-title"
-    hidden
->
-    <div class="fm-sheet-handle" aria-hidden="true"></div>
+<x-sheet id="fm-more-sheet" class="fm-more-sheet" labelledby="fm-more-title" hidden>
     <h2 id="fm-more-title" class="fm-sheet-title">{{ __('Ещё') }}</h2>
     <ul class="fm-more-list">
         <li>
@@ -96,4 +88,4 @@
             </form>
         </li>
     </ul>
-</div>
+</x-sheet>

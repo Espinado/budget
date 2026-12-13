@@ -57,6 +57,8 @@ class LocaleTest extends TestCase
             ->assertSee('Mēneša plāns', false)
             ->assertSee('Maksājuma reference', false)
             ->assertSee('Banka / līzings', false)
+            ->assertSee('«Tēma»: «Sistēmas», «Gaišā» vai «Tumšā»', false)
+            ->assertSee('Izvēle tiek glabāta šajā ierīcē un nemaina ģimenes datus.', false)
             ->assertSee('Personīgais parāds» vai «Banka / līzings', false)
             ->assertSee('Kategorijas', false)
             ->assertSee('Konti', false)

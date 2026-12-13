@@ -109,8 +109,8 @@
         max-width: 100%;
         padding: 0.75rem;
         border-radius: 1rem;
-        background: #fff;
-        color: #44403c;
+        background: var(--card);
+        color: var(--muted);
         font-size: 1rem;
         font-weight: 400;
         line-height: 1.35;

@@ -31,7 +31,7 @@
             </button>
             <div class="min-w-0">
                 <div class="flex items-center gap-2">
-                    <span class="inline-grid h-8 w-8 shrink-0 place-items-center rounded-full" style="background: conic-gradient(#1c1917 {{ $periodPct }}%, #e7e5e4 0)" title="День {{ $progress['elapsed'] }} из {{ $progress['length'] }}">
+                    <span class="inline-grid h-8 w-8 shrink-0 place-items-center rounded-full" style="background: conic-gradient(var(--ink) {{ $periodPct }}%, var(--line) 0)" title="День {{ $progress['elapsed'] }} из {{ $progress['length'] }}">
                         <span class="h-6 w-6 rounded-full bg-paper"></span>
                     </span>
                     <div class="min-w-0">
