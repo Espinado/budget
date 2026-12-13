@@ -448,7 +448,8 @@ class DebtShow extends Component
             'forecast' => $daily?->forecast($debt) ?? [],
             'payLine' => $line,
             'payReady' => $line !== null,
-            'payAhead' => $line !== null && ! $this->lineIsCurrent($line),
+            'payAhead' => $line !== null && $this->lineIsFuture($line),
+            'payPast' => $line !== null && $this->lineIsPast($line),
             'payOpen' => $line !== null && ! $line->transactions()->exists(),
             'accounts' => $this->household()->accounts()->orderBy('sort')->orderBy('id')->get(),
             'operationTransactions' => $line?->transactions ?? collect(),
@@ -700,6 +701,19 @@ class DebtShow extends Component
         $current = app(PeriodGenerator::class)->periodFor($this->household(), $today);
 
         return (int) $line->period_id === (int) $current->id;
+    }
+
+    private function lineIsPast(PlanLine $line): bool
+    {
+        $line->loadMissing('period');
+        $current = app(PeriodGenerator::class)->periodFor($this->household(), $this->today());
+
+        return $line->period->ends_on->toDateString() < $current->starts_on->toDateString();
+    }
+
+    private function lineIsFuture(PlanLine $line): bool
+    {
+        return ! $this->lineIsCurrent($line) && ! $this->lineIsPast($line);
     }
 
     private function paymentDate(PlanLine $line, PeriodGenerator $periods): CarbonImmutable
