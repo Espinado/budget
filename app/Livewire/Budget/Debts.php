@@ -132,6 +132,19 @@ class Debts extends Component
         }
 
         $due = $this->parseDate($this->calcDate);
+
+        if (trim($this->calcDate) !== '' && $due === null) {
+            $blank['note'] = __('Дата выглядит неверно.');
+
+            return $blank;
+        }
+
+        if ($due !== null && $due->lt($this->currentStart())) {
+            $blank['note'] = __('Дата в прошлом месяце недоступна.');
+
+            return $blank;
+        }
+
         $running = $this->calcOrigin === 'running';
         $months = $running ? $this->paymentCount($due, $this->parseDate($this->calcEnd)) : (int) $this->calcMonths;
 

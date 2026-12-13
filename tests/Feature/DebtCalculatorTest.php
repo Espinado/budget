@@ -207,6 +207,54 @@ class DebtCalculatorTest extends TestCase
         $this->assertSame($before, Debt::query()->count());
     }
 
+    public function test_a_malformed_calculator_date_is_not_quoted_or_offered_for_creation(): void
+    {
+        $this->seed(DemoBudgetSeeder::class);
+        $this->travelTo(CarbonImmutable::parse('2026-10-25 12:00:00', 'Europe/Riga'));
+        $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
+
+        Livewire::actingAs($user)
+            ->test(Debts::class)
+            ->set('calcAmount', '10 000,00')
+            ->set('calcMonths', '12')
+            ->set('calcDate', '31.02.2026')
+            ->assertSee('Дата выглядит неверно.')
+            ->assertDontSee('Создать долг с этими условиями')
+            ->call('createDebtFromCalculator')
+            ->assertSet('showNew', false);
+    }
+
+    public function test_a_calculator_date_before_the_current_period_is_not_quoted(): void
+    {
+        $this->seed(DemoBudgetSeeder::class);
+        $this->travelTo(CarbonImmutable::parse('2026-10-25 12:00:00', 'Europe/Riga'));
+        $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
+
+        Livewire::actingAs($user)
+            ->test(Debts::class)
+            ->set('calcAmount', '10 000,00')
+            ->set('calcMonths', '12')
+            ->set('calcDate', '15.09.2026')
+            ->assertSee('Дата в прошлом месяце недоступна.')
+            ->assertDontSee('Создать долг с этими условиями')
+            ->call('createDebtFromCalculator')
+            ->assertSet('showNew', false);
+    }
+
+    public function test_an_empty_calculator_date_still_quotes_the_payment(): void
+    {
+        $this->seed(DemoBudgetSeeder::class);
+        $this->travelTo(CarbonImmutable::parse('2026-10-25 12:00:00', 'Europe/Riga'));
+        $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
+
+        Livewire::actingAs($user)
+            ->test(Debts::class)
+            ->set('calcAmount', '10 000,00')
+            ->set('calcMonths', '12')
+            ->assertSee('Создать долг с этими условиями')
+            ->assertSee('дата не указана');
+    }
+
     public function test_a_buyout_that_is_not_smaller_than_the_amount_is_not_quoted(): void
     {
         $this->seed(DemoBudgetSeeder::class);

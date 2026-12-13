@@ -377,7 +377,7 @@ trait RecordsDebt
         return $this->parseDate($this->newDate);
     }
 
-    private function currentStart(): CarbonImmutable
+    protected function currentStart(): CarbonImmutable
     {
         return app(PeriodGenerator::class)
             ->periodFor($this->household(), CarbonImmutable::now('Europe/Riga'))
