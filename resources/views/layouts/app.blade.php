@@ -125,15 +125,30 @@
         @endunless
         <style>
             .fm-top { display: flex; flex-direction: column; align-items: stretch; }
+            .fm-brand-bar {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 0.5rem;
+                width: 100%;
+                min-width: 0;
+            }
             .fm-brand-row {
                 display: flex;
                 align-items: center;
                 gap: 0.35rem;
-                align-self: flex-start;
-                max-width: 100%;
+                min-width: 0;
+                flex: 1 1 auto;
             }
             .fm-brand-row > a:first-child { min-width: 0; }
             .fm-brand-row > a:first-child span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+            .fm-header-tools {
+                display: flex;
+                align-items: center;
+                gap: 0.35rem;
+                flex: 0 0 auto;
+                margin-left: auto;
+            }
             .fm-header-help {
                 flex: 0 0 auto;
             }
@@ -153,16 +168,20 @@
             .fm-icon-row form { display: inline-flex; margin: 0; flex: 0 0 auto; }
             .fm-icon-row > a { flex: 0 0 auto; }
             @media (min-width: 768px) {
-                .fm-top { flex-direction: row; align-items: center; justify-content: space-between; gap: 1.5rem; }
-                .fm-icon-rows { margin-top: 0; padding-top: 0; border-top: 0; }
+                .fm-top { flex-direction: row; align-items: center; justify-content: space-between; gap: 1rem; }
+                .fm-brand-bar { flex: 1 1 auto; }
+                .fm-icon-rows { margin-top: 0; padding-top: 0; border-top: 0; flex: 0 0 auto; }
                 .fm-icon-row { justify-content: flex-end; gap: 0.25rem; width: auto; }
             }
         </style>
         <header class="fm-app-chrome border-b border-stone-900/5 bg-paper/90 backdrop-blur">
             <div class="mx-auto max-w-6xl px-3 py-3 sm:px-4 sm:py-4">
                 <div class="fm-top">
+                <div class="fm-brand-bar">
                 <div class="fm-brand-row">
                     <x-brand />
+                </div>
+                <div class="fm-header-tools">
                     <a
                         href="{{ route('help') }}"
                         id="fm-header-help"
@@ -179,6 +198,7 @@
                         </svg>
                     </a>
                     <x-theme-menu />
+                </div>
                 </div>
                 @auth
                     @unless (request()->routeIs('home'))

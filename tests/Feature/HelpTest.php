@@ -120,7 +120,7 @@ class HelpTest extends TestCase
             ->assertSee('← К бюджету')
             ->assertSee('На телефоне график карточками, на компьютере — таблица')
             ->assertSee('Внизу на любом экране, в том числе на широком, табы: План, Категории, Счета и Ещё')
-            ->assertSee('знак вопроса: открывает эту страницу помощи')
+            ->assertSee('Справа — знак вопроса: открывает эту страницу помощи')
             ->assertSee('В «Ещё» помощь тоже остаётся')
             ->assertSee('вкладка «Категории»')
             ->assertSee('вкладка «Счета»')
@@ -167,6 +167,8 @@ class HelpTest extends TestCase
             ->assertSee('Zemāk ir pamatsumma maksājumos, procenti atlikušajos maksājumos un maksa, ja tā ir.', false)
             ->assertSee('Zīme «i» pie atlikuma rāda, kā šīs summas saskaitās, ar skaitļiem.', false)
             ->assertSee('Zīme «i» pie atlikuma rāda šīs summas kopā, ar skaitļiem.', false)
-            ->assertSee('Zīme «i» pie procentiem rāda šo aprēķinu.', false);
+            ->assertSee('Zīme «i» pie procentiem rāda šo aprēķinu.', false)
+            ->assertSee('Galvenes labajā pusē ir jautājuma zīme.', false)
+            ->assertSee('Galvenes kreisajā pusē ir Family Money logotips un nosaukums.', false);
     }
 }
