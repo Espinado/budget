@@ -51,12 +51,13 @@
             </dt>
             <dd class="text-right font-semibold tabular-nums whitespace-nowrap">{{ money($debt->shownBalanceCents()) }}</dd>
             @if ($parts)
-                <dt class="min-w-0 text-stone-600">{{ __('Основная сумма') }}</dt>
-                <dd class="text-right tabular-nums whitespace-nowrap">{{ money($todayPrincipal) }}</dd>
-                @if (! $parts['accrued_today'] && $paymentPrincipal !== $todayPrincipal)
+                @if ($parts['accrued_today'])
+                    <dt class="min-w-0 text-stone-600">{{ __('Основная сумма') }}</dt>
+                    <dd class="text-right tabular-nums whitespace-nowrap">{{ money($todayPrincipal) }}</dd>
+                @else
                     <dt class="min-w-0 text-stone-600" title="{{ __('Столько основной суммы уходит в оставшиеся платежи. Сейчас основная сумма может быть чуть больше, если последний платёж не закрывает долг целиком.') }}">
                         <span class="inline-flex items-center gap-1">
-                            {{ __('Основная сумма в оставшихся платежах') }}
+                            {{ __('Основная сумма в платежах') }}
                             <details class="forecast-tip">
                                 <summary aria-label="{{ __('Пояснение: основная сумма в оставшихся платежах') }}">i</summary>
                                 <div class="forecast-bubble" role="tooltip">
@@ -96,7 +97,9 @@
         @if ($sumLine)
             <p class="mt-2 text-sm text-stone-600">{{ $sumLine }}</p>
         @endif
-        <p class="mt-2 text-sm text-stone-500">{{ $debt->balanceCaption() }}</p>
+        @if ($debt->balanceCaption() !== __('сумма оставшихся платежей'))
+            <p class="mt-2 text-sm text-stone-500">{{ $debt->balanceCaption() }}</p>
+        @endif
         <dl class="fm-debt-summary mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-2 text-lg">
             <dt class="min-w-0 text-stone-600">{{ __('Ближайший платёж') }}</dt>
             <dd class="text-right tabular-nums">
