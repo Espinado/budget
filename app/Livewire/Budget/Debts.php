@@ -45,6 +45,8 @@ class Debts extends Component
 
     public string $calcIssuanceFee = '';
 
+    public bool $calcFeeInLoan = false;
+
     #[On('family-pulse')]
     public function refreshFromFamily(): void {}
 
@@ -73,7 +75,7 @@ class Debts extends Component
         $this->newReset = '';
         $this->newResidual = $this->newProduct === 'leasing' ? $this->calcResidual : '';
         $this->newMonthlyFee = $this->calcMonthlyFee;
-        $this->newIssuanceFee = $this->calcIssuanceFee;
+        $this->newIssuanceFee = $this->calcFeeInLoan ? '' : $this->calcIssuanceFee;
         $this->newCounterparty = '';
         $this->newContract = '';
         $this->newReference = '';
@@ -132,7 +134,6 @@ class Debts extends Component
             return $blank;
         }
 
-        $principal = $price - $down;
         $fixed = $this->calcInterest === 'none' ? 0 : Debt::milliFromInput($this->calcFixed);
         $euribor = $this->calcInterest === 'mixed' ? Debt::milliFromInput($this->calcEuribor) : 0;
 
@@ -168,6 +169,10 @@ class Debts extends Component
             return $blank;
         }
 
+        $received = $price - $down;
+        $principal = $this->calcFeeInLoan ? $received + $issuanceFee : $received;
+        $scheduleIssuanceFee = $this->calcFeeInLoan ? 0 : $issuanceFee;
+
         if ($residual >= $principal) {
             $blank['note'] = __('Выкуп должен быть меньше финансируемой суммы.');
 
@@ -185,8 +190,9 @@ class Debts extends Component
             $annual,
             $from,
             $monthlyFee,
-            $issuanceFee,
+            $scheduleIssuanceFee,
             $residual,
+            $received,
         );
 
         if ($quote === null) {
