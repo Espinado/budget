@@ -215,7 +215,7 @@ class DebtTest extends TestCase
             ->assertSee('Дата смены условий')
             ->assertSee('data-focus-fields', false)
             ->assertSee('Дата окончания договора и число платежей не меняются')
-            ->assertSee('С первого платежа в эту дату или позже ставка и плата новые')
+            ->assertSee('Новая ставка начинается в указанную дату, а не в день платежа')
             ->assertSet('rateFixed', '12,90')
             ->assertSet('rateEuribor', '0,00')
             ->call('saveConditions')
@@ -228,7 +228,7 @@ class DebtTest extends TestCase
         $component
             ->call('toggleConditions')
             ->set('rateFixed', '6')
-            ->assertSee('С ближайшего платежа, 15.11.2026')
+            ->assertSee('Платёж 15.11.2026 станет')
             ->assertSee('Дата окончания остаётся')
             ->call('saveConditions')
             ->assertSet('rateFixed', '6,00')
@@ -241,8 +241,9 @@ class DebtTest extends TestCase
         $tailPrincipal = (int) $debt->installments()->where('sequence', '>=', 8)->sum('principal_cents');
 
         $this->assertSame(14_806, (int) $november->total_cents);
-        $this->assertSame(13_963, (int) $november->principal_cents);
-        $this->assertSame(56_554, (int) $december->principal_before_cents);
+        $this->assertSame(392, (int) $november->interest_cents);
+        $this->assertSame(13_924, (int) $november->principal_cents);
+        $this->assertSame(56_593, (int) $december->principal_before_cents);
         $this->assertSame(490, (int) $december->fee_cents);
         $this->assertSame(14_806, (int) $december->total_cents);
         $this->assertSame((int) $december->total_cents, (int) $december->planLine()->value('amount_cents'));
@@ -840,7 +841,7 @@ class DebtTest extends TestCase
             ->assertSee('10.11.2042')
             ->call('toggleConditions')
             ->set('rateEuribor', '4,500')
-            ->assertSee('С ближайшего платежа, 10.11.2026')
+            ->assertSee('Платёж 10.11.2026 станет')
             ->call('saveConditions')
             ->assertHasNoErrors()
             ->assertSee('319,53')
@@ -855,8 +856,8 @@ class DebtTest extends TestCase
         $this->assertSame($dates, $debt->installments->sortBy('sequence')->map(fn ($row) => $row->due_on->toDateString())->values()->all());
         $this->assertSame('2042-11-10', $last->due_on->toDateString());
         $this->assertSame(31_953, (int) $first->total_cents);
-        $this->assertSame(21_353, (int) $first->interest_cents);
-        $this->assertSame(10_600, (int) $first->principal_cents);
+        $this->assertSame(15_786, (int) $first->interest_cents);
+        $this->assertSame(16_167, (int) $first->principal_cents);
         $this->assertSame(31_953, (int) $second->total_cents);
         $this->assertSame((int) $second->total_cents, (int) $debt->installments->firstWhere('sequence', 3)->total_cents);
         $this->assertGreaterThan(0, (int) $last->total_cents);
@@ -876,6 +877,7 @@ class DebtTest extends TestCase
         $this->assertSame(193, $debt->installments->count());
         $this->assertSame('2042-11-10', $last->due_on->toDateString());
         $this->assertSame(25_042, (int) $first->total_cents);
+        $this->assertSame(21_703, (int) $first->interest_cents);
         $this->assertLessThan($secondBefore, (int) $second->total_cents);
         $this->assertSame(3_724_329, (int) $debt->installments->sum('principal_cents'));
     }
@@ -913,7 +915,7 @@ class DebtTest extends TestCase
             ->test(DebtShow::class, ['debt' => $debt])
             ->call('toggleConditions')
             ->set('rateEuribor', '2,794')
-            ->assertSee('С ближайшего платежа, 10.12.2026')
+            ->assertSee('Платёж 10.12.2026 станет')
             ->assertSee('284,63')
             ->call('saveConditions')
             ->assertHasNoErrors();
@@ -932,17 +934,17 @@ class DebtTest extends TestCase
         $this->assertSame('2042-11-10', $last->due_on->toDateString());
         $this->assertSame('2026-12-10', $december->due_on->toDateString());
         $this->assertSame(3_711_560, (int) $december->principal_before_cents);
-        $this->assertSame(12_460, (int) $december->principal_cents);
-        $this->assertSame(16_003, (int) $december->interest_cents);
+        $this->assertSame(13_408, (int) $december->principal_cents);
+        $this->assertSame(15_055, (int) $december->interest_cents);
         $this->assertSame(28_463, (int) $december->total_cents);
         $this->assertSame('2027-01-10', $january->due_on->toDateString());
-        $this->assertSame(3_699_100, (int) $january->principal_before_cents);
-        $this->assertSame(12_514, (int) $january->principal_cents);
-        $this->assertSame(15_949, (int) $january->interest_cents);
+        $this->assertSame(3_698_152, (int) $january->principal_before_cents);
+        $this->assertSame(12_518, (int) $january->principal_cents);
+        $this->assertSame(15_945, (int) $january->interest_cents);
         $this->assertSame(28_463, (int) $january->total_cents);
-        $this->assertSame(3_686_586, (int) $february->principal_before_cents);
-        $this->assertSame(12_568, (int) $february->principal_cents);
-        $this->assertSame(15_895, (int) $february->interest_cents);
+        $this->assertSame(3_685_634, (int) $february->principal_before_cents);
+        $this->assertSame(12_572, (int) $february->principal_cents);
+        $this->assertSame(15_891, (int) $february->interest_cents);
         $this->assertSame(28_463, (int) $february->total_cents);
     }
 
@@ -1197,8 +1199,8 @@ class DebtTest extends TestCase
         $last = $debt->installments->sortByDesc(fn ($row) => $row->due_on->toDateString())->first();
         $this->assertSame(6_000, (int) $debt->annual_rate_bps);
         $this->assertSame(200, (int) $debt->monthly_fee_cents);
-        $this->assertSame(13_963, (int) $november->principal_cents);
-        $this->assertSame(353, (int) $november->interest_cents);
+        $this->assertSame(13_830, (int) $november->principal_cents);
+        $this->assertSame(486, (int) $november->interest_cents);
         $this->assertSame(200, (int) $november->fee_cents);
         $this->assertSame(14_516, (int) $november->total_cents);
         $this->assertSame(200, (int) $december->fee_cents);

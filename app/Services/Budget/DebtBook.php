@@ -430,11 +430,12 @@ final class DebtBook
     }
 
     /**
-     * Новая ставка входит с первого неоплаченного платежа в дату смены или позже.
-     * Без даты — с ближайшего неоплаченного платежа. Проценты графика месячные:
-     * дата внутри периода не делит месяц на дни, новая ставка берётся со следующего платежа.
+     * Новая ставка начинается в дату смены, а не в день платежа.
+     * Платёж раньше этой даты остаётся. Платёж, чей период содержит дату,
+     * складывает проценты по дням: до даты старая ставка, с даты новая.
+     * Дальше оставшиеся платежи считаются аннуитетом по новой ставке.
+     * Без даты — с ближайшего неоплаченного платежа, месяц целиком по новой ставке.
      * Оплаченные строки не трогаем. Дата окончания и число платежей не меняются.
-     * Месячная сумма считается заново и может вырасти или уменьшиться.
      *
      * @return 'updated'|'rebuilt'|'last'|'paid'|'same'|'daily'|'held'
      */
@@ -623,15 +624,81 @@ final class DebtBook
         $anchor = $unpaid->first();
         $balance = (int) $anchor->principal_before_cents;
 
+        $split = $this->splitInterest($debt, $anchor, $annualBps, $effectiveOn);
+
         if ($debt->schedule === 'minimum') {
-            return $this->minimumPricedTail($debt, $unpaid, $balance, $annualBps);
+            return $this->minimumPricedTail($debt, $unpaid, $balance, $annualBps, $split);
         }
 
         if ($debt->schedule !== 'fixed') {
-            return $this->legacyPricedTail($debt, $unpaid, $balance, $annualBps);
+            return $this->legacyPricedTail($debt, $unpaid, $balance, $annualBps, $split);
         }
 
-        return $this->fixedPricedTail($debt, $unpaid, $balance, $annualBps);
+        return $this->fixedPricedTail($debt, $unpaid, $balance, $annualBps, $split);
+    }
+
+    /**
+     * Период платежа — дни после прошлого платежа по день этого платежа.
+     * Дата смены — первый день новой ставки. Нет даты, та же ставка или дата
+     * не внутри периода: null, проценты остаются месячными.
+     */
+    private function splitInterest(Debt $debt, DebtInstallment $row, int $annualBps, ?CarbonImmutable $effectiveOn): ?int
+    {
+        if ($effectiveOn === null || $row->due_on === null || $annualBps === (int) $debt->annual_rate_bps) {
+            return null;
+        }
+
+        $start = $this->interestWindowStart($debt, $row);
+        $due = CarbonImmutable::parse($row->due_on)->startOfDay();
+        $change = $effectiveOn->startOfDay();
+
+        if ($start === null || $change->lessThanOrEqualTo($start) || $change->greaterThan($due)) {
+            return null;
+        }
+
+        $periodDays = (int) $start->diff($due)->days;
+        $newDays = (int) $change->diff($due)->days + 1;
+        $oldDays = $periodDays - $newDays;
+
+        if ($oldDays < 1 || $newDays < 1) {
+            return null;
+        }
+
+        $basis = $debt->schedule === 'minimum' ? 36_500_000 : 36_000_000;
+        $balance = (int) $row->principal_before_cents;
+
+        return $this->dayInterest($balance, (int) $debt->annual_rate_bps, $oldDays, $basis)
+            + $this->dayInterest($balance, $annualBps, $newDays, $basis);
+    }
+
+    private function interestWindowStart(Debt $debt, DebtInstallment $row): ?CarbonImmutable
+    {
+        $prior = $debt->installments->first(
+            fn (DebtInstallment $item): bool => (int) $item->sequence === (int) $row->sequence - 1,
+        );
+
+        if ($prior?->due_on !== null) {
+            return CarbonImmutable::parse($prior->due_on)->startOfDay();
+        }
+
+        if ($debt->opened_on !== null) {
+            return CarbonImmutable::parse($debt->opened_on)->startOfDay();
+        }
+
+        if ($row->due_on === null) {
+            return null;
+        }
+
+        return CarbonImmutable::parse($row->due_on)->startOfDay()->subMonthNoOverflow();
+    }
+
+    private function dayInterest(int $balance, int $annualBps, int $days, int $basis): int
+    {
+        if ($balance <= 0 || $annualBps <= 0 || $days <= 0) {
+            return 0;
+        }
+
+        return (int) round($balance * $annualBps * $days / $basis);
     }
 
     /**
@@ -641,7 +708,7 @@ final class DebtBook
      * @param  Collection<int, DebtInstallment>  $future
      * @return list<array{id: int, due_on: ?string, principal_before_cents: int, principal_cents: int, interest_cents: int, fee_cents: int, other_cents: int, total_cents: int}>
      */
-    private function fixedPricedTail(Debt $debt, $future, int $balance, int $annualBps): array
+    private function fixedPricedTail(Debt $debt, $future, int $balance, int $annualBps, ?int $splitInterest = null): array
     {
         $calculator = app(CreditCalculator::class);
         $milli = max(0, $annualBps);
@@ -690,9 +757,11 @@ final class DebtBook
                 continue;
             }
 
-            $interest = $lumpDays !== null
-                ? ($milli === 0 || $lumpDays === 0 ? 0 : (int) round($balance * $milli * $lumpDays / 36_000_000))
-                : $calculator->interest($balance, $milli);
+            $interest = $index === 0 && $splitInterest !== null
+                ? $splitInterest
+                : ($lumpDays !== null
+                    ? ($milli === 0 || $lumpDays === 0 ? 0 : (int) round($balance * $milli * $lumpDays / 36_000_000))
+                    : $calculator->interest($balance, $milli));
             $floor = $buyout ? $residual : 0;
             $room = max(0, $balance - $floor);
 
@@ -727,7 +796,7 @@ final class DebtBook
      * @param  Collection<int, DebtInstallment>  $future
      * @return list<array{id: int, due_on: ?string, principal_before_cents: int, principal_cents: int, interest_cents: int, fee_cents: int, total_cents: int}>
      */
-    private function legacyPricedTail(Debt $debt, $future, int $balance, int $annualBps): array
+    private function legacyPricedTail(Debt $debt, $future, int $balance, int $annualBps, ?int $splitInterest = null): array
     {
         $calculator = app(CreditCalculator::class);
         $milli = max(0, $annualBps);
@@ -774,7 +843,9 @@ final class DebtBook
                 continue;
             }
 
-            $interest = $calculator->interest($balance, $milli);
+            $interest = $index === 0 && $splitInterest !== null
+                ? $splitInterest
+                : $calculator->interest($balance, $milli);
             $floor = $keepsBuyout ? $residual : 0;
             $closes = $index === $amortizing - 1 || $payment >= $balance - $floor + $interest;
 
@@ -812,7 +883,7 @@ final class DebtBook
      * @param  Collection<int, DebtInstallment>  $future
      * @return list<array{id: int, due_on: ?string, principal_before_cents: int, principal_cents: int, interest_cents: int, fee_cents: int, other_cents: int, total_cents: int}>
      */
-    private function minimumPricedTail(Debt $debt, $future, int $balance, int $annualBps): array
+    private function minimumPricedTail(Debt $debt, $future, int $balance, int $annualBps, ?int $splitInterest = null): array
     {
         $future = $future->values();
         $previous = $this->minimumCursor($debt, $future->first());
@@ -839,7 +910,9 @@ final class DebtBook
             }
 
             $due = CarbonImmutable::parse($row->due_on)->startOfDay();
-            $split = $this->minimumSplit($balance, max(0, $annualBps), (int) $previous->diff($due)->days);
+            $split = $index === 0 && $splitInterest !== null
+                ? $this->minimumSplitInterest($balance, $splitInterest)
+                : $this->minimumSplit($balance, max(0, $annualBps), (int) $previous->diff($due)->days);
 
             if ($index === $last && $split['principal'] < $balance) {
                 $split = [
@@ -1768,6 +1841,26 @@ final class DebtBook
             $balance -= $split['principal'];
             $cursor = $due;
         }
+    }
+
+    /**
+     * @return array{principal: int, interest: int, total: int}
+     */
+    private function minimumSplitInterest(int $balance, int $interest): array
+    {
+        $slice = (int) round($balance * 300 / 10_000);
+        $obligations = $balance + $interest;
+        $formula = $interest + $slice;
+
+        if ($obligations <= $formula || $obligations <= 2000) {
+            return ['principal' => $balance, 'interest' => $interest, 'total' => $obligations];
+        }
+
+        if ($formula < 2000) {
+            return ['principal' => 2000 - $interest, 'interest' => $interest, 'total' => 2000];
+        }
+
+        return ['principal' => $slice, 'interest' => $interest, 'total' => $formula];
     }
 
     /**

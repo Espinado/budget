@@ -517,8 +517,8 @@ class DebtShow extends Component
         $ending = __(' Дата окончания остаётся.');
 
         return $first['due_on']
-            ? __('С ближайшего платежа, ').ru_pay_date($first['due_on']).__(', платёж ').$payment.'.'.$ending
-            : __('С ближайшего платежа ').$payment.'.'.$ending;
+            ? __('Платёж ').ru_pay_date($first['due_on']).' '.__('станет').' '.$payment.'.'.$ending
+            : __('Ближайший платёж станет ').$payment.'.'.$ending;
     }
 
     private function closeConditions(): void
@@ -600,13 +600,9 @@ class DebtShow extends Component
         }
 
         $from = $effectiveOn === null ? '' : ' '.__('с').' '.ru_pay_date($effectiveOn);
-        $nearest = $this->nearestUnpaidDue($debt);
-        $startsNow = $effectiveOn === null || $nearest === null || $nearest >= $effectiveOn->toDateString();
 
         if ($result === 'rebuilt') {
-            return $startsNow
-                ? __('График пересчитан с ближайшего платежа. Дата окончания та же.')
-                : __('График пересчитан с платежа в эту дату или позже. Дата окончания та же.');
+            return __('График пересчитан с ближайшего платежа. Дата окончания та же.');
         }
 
         if ($result === 'daily') {
@@ -629,9 +625,11 @@ class DebtShow extends Component
             return __('Ставка сохранена. Это последний платёж, его сумма не меняется.');
         }
 
-        return $startsNow
-            ? __('Ставка сохранена. Ближайший платёж пересчитан по новой ставке, дата окончания та же.')
-            : __('Ставка сохранена. Платежи раньше этой даты остаются, с платежа в эту дату или позже сумма новая, дата окончания та же.');
+        if ($effectiveOn === null) {
+            return __('Ставка сохранена. Ближайший платёж пересчитан по новой ставке, дата окончания та же.');
+        }
+
+        return __('Ставка сохранена. Проценты по новой ставке с ').ru_pay_date($effectiveOn).__('. Платёж этого периода считает дни до даты по старой ставке. Дата окончания та же.');
     }
 
     private function conditionDate(): CarbonImmutable
@@ -654,14 +652,6 @@ class DebtShow extends Component
     private function parsedConditionDate(): ?CarbonImmutable
     {
         return AppDate::parse($this->conditionOn);
-    }
-
-    private function nearestUnpaidDue(Debt $debt): ?string
-    {
-        $debt->loadMissing('installments.planLine.transactions');
-        $next = $debt->installments->first(fn (DebtInstallment $row): bool => ! $row->isPaid() && (int) $row->total_cents > 0);
-
-        return $next?->due_on?->toDateString();
     }
 
     private function canEditFees(Debt $debt): bool
