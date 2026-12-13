@@ -339,10 +339,10 @@
     @if ($showPlan)
         <form id="plan-entry" wire:submit="addPlanLine" class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5" style="scroll-margin-top: 1rem">
             <h2 class="font-medium">Запись в {{ ru_month($period->starts_on) }}</h2>
-            <div class="mt-3 grid grid-cols-2 gap-2">
-                <button type="button" wire:click="$set('newPlanType', 'expense')" class="rounded-2xl px-3 py-2.5 text-base font-medium {{ $newPlanType === 'expense' ? 'bg-ink text-white' : 'bg-stone-100 text-stone-700' }}">{{ __('Расход') }}</button>
-                <button type="button" wire:click="$set('newPlanType', 'income')" class="rounded-2xl px-3 py-2.5 text-base font-medium {{ $newPlanType === 'income' ? 'bg-emerald-600 text-white' : 'bg-emerald-100 text-emerald-800' }}">{{ __('Приход') }}</button>
-            </div>
+            <x-segmented class="mt-3" :label="__('Тип записи')">
+                <x-segmented-option wire:click="$set('newPlanType', 'expense')" :active="$newPlanType === 'expense'">{{ __('Расход') }}</x-segmented-option>
+                <x-segmented-option wire:click="$set('newPlanType', 'income')" :active="$newPlanType === 'income'">{{ __('Приход') }}</x-segmented-option>
+            </x-segmented>
             <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div class="block min-w-0">
                     <span class="text-base text-stone-600">{{ __('Категория') }}</span>

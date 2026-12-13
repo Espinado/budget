@@ -32,10 +32,10 @@ final class Solvency
      *
      * @var list<string>
      */
-    private const PLAN_CATEGORIES = ['Ипотека', 'Кредит', 'Кредитные обязательства'];
+    private const PLAN_CATEGORIES = ['Ипотека', 'Кредит', 'Банк / лизинг', 'Кредитные обязательства'];
 
     /** @var list<string> */
-    private const PAYABLE_PLAN_CATEGORIES = ['Ипотека', 'Кредит', 'Кредитные обязательства', 'Личные долги'];
+    private const PAYABLE_PLAN_CATEGORIES = ['Ипотека', 'Кредит', 'Банк / лизинг', 'Кредитные обязательства', 'Личные долги'];
 
     public static function tracksCreditPlan(Category $category): bool
     {

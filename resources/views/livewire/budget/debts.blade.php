@@ -5,7 +5,7 @@
             @include('livewire.budget.partials.solvency')
         </div>
         <h1 class="mt-3 text-2xl font-semibold tracking-tight sm:text-3xl">{{ __('Долги') }}</h1>
-        <p class="mt-2 max-w-2xl text-stone-600">{{ __('Личные долги — с людьми. Кредиты — банк и лизинг. Нажмите контрагента, чтобы открыть обязательство.') }}</p>
+        <p class="mt-2 max-w-2xl text-stone-600">{{ __('Личные долги — с людьми. Банк / лизинг — деньги из банка или лизинг. Нажмите контрагента, чтобы открыть обязательство.') }}</p>
         @if ($showNew)
             @include('livewire.budget.partials.new-debt')
         @else
@@ -35,7 +35,7 @@
     </section>
 
     <section class="space-y-3">
-        <h2 class="px-1 text-xl font-semibold tracking-tight text-stone-900">{{ __('Кредиты') }}</h2>
+        <h2 class="px-1 text-xl font-semibold tracking-tight text-stone-900">{{ __('Банк / лизинг') }}</h2>
         <div data-multi-open class="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start">
             @include('livewire.budget.partials.debt-accordion', [
                 'title' => __('Нам должны'),

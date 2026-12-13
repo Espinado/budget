@@ -2,7 +2,7 @@
     <div>
         <x-back-link :href="route('debts')">{{ __('← К долгам') }}</x-back-link>
         <h1 class="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{{ $debt->counterparty }}</h1>
-        <p class="mt-2 text-base text-stone-600">{{ $debt->direction->label() }}@if ($debt->contract_number) · {{ $debt->contract_number }}@endif · {{ $debt->rateLabel() }}</p>
+        <p class="mt-2 text-base text-stone-600">{{ $debt->kind->value === 'bank' ? $debt->kind->label() : $debt->direction->label() }}@if ($debt->contract_number) · {{ $debt->contract_number }}@endif · {{ $debt->rateLabel() }}</p>
         @if (session('status'))
             <p class="mt-3 rounded-2xl bg-emerald-50 px-4 py-3 text-base text-emerald-800">{{ session('status') }}</p>
         @endif

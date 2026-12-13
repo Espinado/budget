@@ -6,11 +6,11 @@
     </div>
 
     <section class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5">
-        <div class="flex flex-wrap gap-2">
+        <x-segmented :label="__('Период')" :wrap="true">
             @foreach (['month' => __('Этот месяц'), 'week' => __('Эта неделя'), 'custom' => __('Свой период')] as $value => $label)
-                <button type="button" wire:click="setRange('{{ $value }}')" class="rounded-full px-4 py-2 text-base font-medium {{ $range === $value ? 'bg-sky-800 text-white' : 'bg-stone-100 text-stone-700' }}" aria-pressed="{{ $range === $value ? 'true' : 'false' }}">{{ $label }}</button>
+                <x-segmented-option wire:click="setRange('{{ $value }}')" :active="$range === $value">{{ $label }}</x-segmented-option>
             @endforeach
-        </div>
+        </x-segmented>
         @if ($range === 'custom')
             <div class="mt-4 flex flex-wrap items-end gap-3">
                 <label class="block text-base">
