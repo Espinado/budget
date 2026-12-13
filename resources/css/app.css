@@ -1560,6 +1560,13 @@ body.has-tab-bar .fm-scroll-top {
     box-sizing: border-box;
 }
 
+.forecast-bubble.is-placed {
+    position: fixed;
+    top: 0;
+    right: auto;
+    z-index: 40;
+}
+
 .forecast-bubble dl {
     margin: 0;
     max-width: 100%;
@@ -1571,27 +1578,19 @@ body.has-tab-bar .fm-scroll-top {
     font-weight: 400;
     line-height: 1.35;
     white-space: normal;
-    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
     box-sizing: border-box;
     box-shadow: 0 8px 24px color-mix(in srgb, var(--ink) 16%, transparent);
 }
 
-.forecast-tip[open] .forecast-bubble,
-.forecast-tip:hover .forecast-bubble,
-.forecast-tip:focus-within .forecast-bubble {
+.forecast-tip[open] .forecast-bubble {
     display: block;
 }
 
 @media (max-width: 40rem) {
-    .forecast-tip {
-        position: static;
-    }
-
     .forecast-bubble {
-        left: 0;
-        right: 0;
-        width: auto;
-        max-width: 100%;
+        width: min(18rem, calc(100vw - 1.5rem));
+        max-width: calc(100vw - 1.5rem);
     }
 }
 
