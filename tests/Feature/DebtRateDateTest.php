@@ -286,7 +286,7 @@ class DebtRateDateTest extends TestCase
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
             ->call('toggleConditions')
-            ->assertSet('conditionOn', '10.12.2026')
+            ->assertSet('conditionOn', '15.11.2026')
             ->set('conditionOn', '15.11.2026')
             ->set('rateEuribor', '2,794')
             ->call('saveConditions')
@@ -310,6 +310,59 @@ class DebtRateDateTest extends TestCase
             ->test(DebtShow::class, ['debt' => $debt->fresh()])
             ->call('toggleConditions')
             ->assertSee('Nosacījumu maiņas datums');
+    }
+
+    public function test_correcting_a_dated_rate_keeps_the_rate_from_before_that_date(): void
+    {
+        [$user, $debt] = $this->loan('2026-11-20');
+        $before = $this->snapshot($debt);
+        $decemberBefore = (int) $debt->installments->firstWhere('sequence', 2)->interest_cents;
+
+        Livewire::actingAs($user)
+            ->test(DebtShow::class, ['debt' => $debt])
+            ->call('toggleConditions')
+            ->set('conditionOn', '18.11.2026')
+            ->set('rateFixed', '5')
+            ->call('saveConditions')
+            ->assertHasNoErrors();
+
+        $debt->refresh()->load('installments');
+        $december = $debt->installments->firstWhere('sequence', 2);
+        $balance = (int) $december->principal_before_cents;
+
+        $this->assertSame($this->blendedInterest($balance, 6_000, 5_000, '2026-11-10', '2026-11-18', '2026-12-10'), (int) $december->interest_cents);
+
+        Livewire::actingAs($user)
+            ->test(DebtShow::class, ['debt' => $debt->fresh()])
+            ->call('toggleConditions')
+            ->set('conditionOn', '18.11.2026')
+            ->set('rateFixed', '4')
+            ->call('saveConditions')
+            ->assertHasNoErrors();
+
+        $debt->refresh()->load('installments');
+        $corrected = $debt->installments->firstWhere('sequence', 2);
+
+        $this->assertSame($balance, (int) $corrected->principal_before_cents);
+        $this->assertSame($this->blendedInterest($balance, 6_000, 4_000, '2026-11-10', '2026-11-18', '2026-12-10'), (int) $corrected->interest_cents);
+        $this->assertNotSame($this->blendedInterest($balance, 5_000, 4_000, '2026-11-10', '2026-11-18', '2026-12-10'), (int) $corrected->interest_cents);
+
+        Livewire::actingAs($user)
+            ->test(DebtShow::class, ['debt' => $debt->fresh()])
+            ->call('toggleConditions')
+            ->set('conditionOn', '18.11.2026')
+            ->set('rateFixed', '6')
+            ->call('saveConditions')
+            ->assertHasNoErrors();
+
+        $debt->refresh()->load('installments');
+        $restored = $debt->installments->firstWhere('sequence', 2);
+
+        $this->assertSame(6_000, (int) $debt->annual_rate_bps);
+        $this->assertSame($before['november_interest'], (int) $debt->installments->firstWhere('sequence', 1)->interest_cents);
+        $this->assertSame($decemberBefore, (int) $restored->interest_cents);
+        $this->assertSame($before['december_total'], (int) $restored->total_cents);
+        $this->assertNotSame($this->blendedInterest($balance, 4_000, 6_000, '2026-11-10', '2026-11-18', '2026-12-10'), (int) $restored->interest_cents);
     }
 
     public function test_a_luminor_reset_inside_the_period_splits_interest_by_the_change_date(): void
@@ -343,7 +396,7 @@ class DebtRateDateTest extends TestCase
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
             ->call('toggleConditions')
-            ->assertSee('Новая ставка начинается в указанную дату, а не в день платежа')
+            ->assertSee('Новая ставка и новая плата начинаются в указанную дату, а не в день платежа')
             ->set('conditionOn', '10.02.2027')
             ->set('rateEuribor', '2,794')
             ->call('saveConditions')

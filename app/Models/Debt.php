@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['household_id', 'category_id', 'account_id', 'issued_transaction_id', 'direction', 'kind', 'counterparty', 'contract_number', 'reference', 'annual_rate_bps', 'fixed_rate_bps', 'euribor_rate_bps', 'euribor_tenor_months', 'rate_reset_on', 'rate_effective_on', 'rate_started_on', 'prior_annual_rate_bps', 'monthly_fee_cents', 'issuance_fee_cents', 'residual_cents', 'schedule', 'opened_on', 'interest_mode', 'principal_cents', 'accrued_cents', 'interest_through', 'prepay_log'])]
+#[Fillable(['household_id', 'category_id', 'account_id', 'issued_transaction_id', 'direction', 'kind', 'counterparty', 'contract_number', 'reference', 'annual_rate_bps', 'fixed_rate_bps', 'euribor_rate_bps', 'euribor_tenor_months', 'rate_reset_on', 'rate_effective_on', 'rate_started_on', 'prior_annual_rate_bps', 'rate_log', 'monthly_fee_cents', 'issuance_fee_cents', 'residual_cents', 'schedule', 'opened_on', 'interest_mode', 'principal_cents', 'accrued_cents', 'interest_through', 'prepay_log'])]
 class Debt extends Model
 {
     public function household(): BelongsTo
@@ -154,11 +154,46 @@ class Debt extends Model
     }
 
     /**
-     * Daily interest before rate_started_on keeps the previous annual rate.
+     * Interest before a dated change keeps the rate that was active that day.
+     * A later change stays in rate_log, so an earlier change is not rewritten.
      * A later fee change may move rate_effective_on and does not move this start.
      */
     public function annualRateOn(CarbonInterface $day): int
     {
+        $log = $this->rate_log;
+
+        if (is_array($log) && $log !== []) {
+            $entries = [];
+
+            foreach ($log as $entry) {
+                if (is_array($entry) && isset($entry['annual_rate_bps'])) {
+                    $entries[] = $entry;
+                }
+            }
+
+            usort($entries, function (array $left, array $right): int {
+                return $this->rateLogDay($left) <=> $this->rateLogDay($right);
+            });
+
+            $rate = (int) $this->annual_rate_bps;
+
+            foreach ($entries as $entry) {
+                $on = $this->rateLogDay($entry);
+
+                if ($on === '') {
+                    $rate = (int) $entry['annual_rate_bps'];
+
+                    continue;
+                }
+
+                if ($day->toDateString() >= $on) {
+                    $rate = (int) $entry['annual_rate_bps'];
+                }
+            }
+
+            return $rate;
+        }
+
         if ($this->prior_annual_rate_bps !== null
             && $this->rate_started_on !== null
             && $day->toDateString() < $this->rate_started_on->toDateString()) {
@@ -166,6 +201,59 @@ class Debt extends Model
         }
 
         return (int) $this->annual_rate_bps;
+    }
+
+    /**
+     * @return list<array{on: string|null, annual_rate_bps: int}>
+     */
+    public function rateLogAfterChange(string $effectiveOn, int $annualBps): array
+    {
+        $log = is_array($this->rate_log) ? array_values($this->rate_log) : [];
+
+        if ($log === []) {
+            $opening = $this->prior_annual_rate_bps !== null && $this->rate_started_on !== null
+                ? (int) $this->prior_annual_rate_bps
+                : (int) $this->annual_rate_bps;
+            $log[] = [
+                'on' => null,
+                'annual_rate_bps' => $opening,
+            ];
+
+            if ($this->rate_started_on !== null && (int) $this->annual_rate_bps !== $opening) {
+                $log[] = [
+                    'on' => $this->rate_started_on->toDateString(),
+                    'annual_rate_bps' => (int) $this->annual_rate_bps,
+                ];
+            }
+        }
+
+        foreach ($log as $index => $entry) {
+            if (is_array($entry) && ($entry['on'] ?? null) === $effectiveOn) {
+                $log[$index] = [
+                    'on' => $effectiveOn,
+                    'annual_rate_bps' => $annualBps,
+                ];
+
+                return $log;
+            }
+        }
+
+        $log[] = [
+            'on' => $effectiveOn,
+            'annual_rate_bps' => $annualBps,
+        ];
+
+        return $log;
+    }
+
+    /**
+     * @param  array{on?: string|null, annual_rate_bps?: int}  $entry
+     */
+    private function rateLogDay(array $entry): string
+    {
+        $on = $entry['on'] ?? null;
+
+        return $on === null || $on === '' ? '' : (string) $on;
     }
 
     public static function formatMilli(int $milli): string
@@ -221,6 +309,7 @@ class Debt extends Model
             'rate_effective_on' => 'date',
             'rate_started_on' => 'date',
             'prior_annual_rate_bps' => 'integer',
+            'rate_log' => 'array',
             'monthly_fee_cents' => 'integer',
             'issuance_fee_cents' => 'integer',
             'residual_cents' => 'integer',

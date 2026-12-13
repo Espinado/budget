@@ -111,13 +111,19 @@ class DebtShow extends Component
 
         $status = [];
 
-        if ($fees['changed']) {
+        if ($this->canEditFees($debt)) {
             $feeResult = $book->changeFees($debt, $fees['monthly'], $fees['issuance'], $effectiveOn);
             $debt->refresh();
-            FamilyActivity::tell($debt->household, auth()->user()->name.__(': платы ').$debt->counterparty.__(' обновлены с ').ru_pay_date($effectiveOn));
-            $status[] = $feeResult === 'held' || $feeResult === 'last'
-                ? __('Платы сохранены. Платежи раньше этой даты не меняются.')
-                : __('Платы сохранены. С платежа в эту дату или позже плата новая.');
+
+            if ($feeResult !== 'same') {
+                if ($fees['changed']) {
+                    FamilyActivity::tell($debt->household, auth()->user()->name.__(': платы ').$debt->counterparty.__(' обновлены с ').ru_pay_date($effectiveOn));
+                }
+
+                $status[] = $feeResult === 'held' || $feeResult === 'last'
+                    ? __('Платы сохранены. Платежи раньше этой даты не меняются.')
+                    : __('Платы сохранены. Новая плата начинается в эту дату.');
+            }
         }
 
         $result = $book->changeRate($debt->fresh(), $rates['fixed'] + $rates['euribor'], $rates['fixed'], $rates['euribor'], $effectiveOn);
@@ -220,7 +226,7 @@ class DebtShow extends Component
         FamilyActivity::tell($debt->household, auth()->user()->name.__(': платы ').$debt->counterparty.__(' обновлены'));
         session()->flash('status', $feeResult === 'held' || $feeResult === 'last'
             ? __('Платы сохранены. Платежи раньше этой даты не меняются.')
-            : __('Платы сохранены. С платежа в эту дату или позже плата новая.'));
+            : __('Платы сохранены. Новая плата начинается в эту дату.'));
     }
 
     public function startPay(): void
@@ -676,7 +682,7 @@ class DebtShow extends Component
 
     private function fillConditionDate(Debt $debt): void
     {
-        $this->conditionOn = $debt->rate_reset_on?->toDateString() ?? $this->today()->toDateString();
+        $this->conditionOn = $this->today()->toDateString();
     }
 
     private function fillFees(Debt $debt): void

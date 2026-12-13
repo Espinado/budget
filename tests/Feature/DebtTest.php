@@ -215,7 +215,7 @@ class DebtTest extends TestCase
             ->assertSee('Дата смены условий')
             ->assertSee('data-focus-fields', false)
             ->assertSee('Дата окончания договора и число платежей не меняются')
-            ->assertSee('Новая ставка начинается в указанную дату, а не в день платежа')
+            ->assertSee('Новая ставка и новая плата начинаются в указанную дату, а не в день платежа')
             ->assertSet('rateFixed', '12,90')
             ->assertSet('rateEuribor', '0,00')
             ->call('saveConditions')
@@ -840,6 +840,7 @@ class DebtTest extends TestCase
             ->assertSee('278,43')
             ->assertSee('10.11.2042')
             ->call('toggleConditions')
+            ->set('conditionOn', '10.11.2026')
             ->set('rateEuribor', '4,500')
             ->assertSee('Платёж 10.11.2026 станет')
             ->call('saveConditions')
@@ -865,6 +866,8 @@ class DebtTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
+            ->call('toggleConditions')
+            ->set('conditionOn', '10.11.2026')
             ->set('rateEuribor', '1,000')
             ->call('saveConditions')
             ->assertHasNoErrors();
@@ -877,7 +880,7 @@ class DebtTest extends TestCase
         $this->assertSame(193, $debt->installments->count());
         $this->assertSame('2042-11-10', $last->due_on->toDateString());
         $this->assertSame(25_042, (int) $first->total_cents);
-        $this->assertSame(21_703, (int) $first->interest_cents);
+        $this->assertSame(15_424, (int) $first->interest_cents);
         $this->assertLessThan($secondBefore, (int) $second->total_cents);
         $this->assertSame(3_724_329, (int) $debt->installments->sum('principal_cents'));
     }
@@ -914,6 +917,7 @@ class DebtTest extends TestCase
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
             ->call('toggleConditions')
+            ->set('conditionOn', '10.12.2026')
             ->set('rateEuribor', '2,794')
             ->assertSee('Платёж 10.12.2026 станет')
             ->assertSee('284,63')

@@ -94,7 +94,6 @@ final class EarlyPayoff
      */
     private function scheduleAccruedInterest(Debt $debt, CarbonImmutable $from, CarbonImmutable $asOf, int $principalCents): int
     {
-        $rate = (int) $debt->annual_rate_bps;
         $cursor = $from;
         $balance = $principalCents;
         $interest = 0;
@@ -105,15 +104,44 @@ final class EarlyPayoff
         }
 
         foreach ($prepays as $index => $prepay) {
-            $days = $cursor->lessThan($prepay['on']) ? (int) $cursor->diff($prepay['on'])->days : 0;
-            $interest += $this->scheduleInterest($balance, $rate, $days);
+            $interest += $this->scheduleInterestByRate($debt, $balance, $cursor, $prepay['on']);
             $balance = $prepays[$index + 1]['principal_before_cents'] ?? $principalCents;
             $cursor = $prepay['on'];
         }
 
-        $days = $cursor->lessThan($asOf) ? (int) $cursor->diff($asOf)->days : 0;
+        return $interest + $this->scheduleInterestByRate($debt, $balance, $cursor, $asOf);
+    }
 
-        return $interest + $this->scheduleInterest($balance, $rate, $days);
+    /**
+     * Days after $from through $until. A rate change inside the span keeps the old rate before its date.
+     */
+    private function scheduleInterestByRate(Debt $debt, int $balance, CarbonImmutable $from, CarbonImmutable $until): int
+    {
+        if (! $from->lessThan($until)) {
+            return 0;
+        }
+
+        $interest = 0;
+        $spanRate = null;
+        $spanDays = 0;
+
+        for ($day = $from->addDay(); $day->lessThanOrEqualTo($until); $day = $day->addDay()) {
+            $rate = $debt->annualRateOn($day);
+
+            if ($spanRate === null) {
+                $spanRate = $rate;
+            }
+
+            if ($rate !== $spanRate) {
+                $interest += $this->scheduleInterest($balance, $spanRate, $spanDays);
+                $spanRate = $rate;
+                $spanDays = 0;
+            }
+
+            $spanDays++;
+        }
+
+        return $interest + $this->scheduleInterest($balance, (int) $spanRate, $spanDays);
     }
 
     /**
