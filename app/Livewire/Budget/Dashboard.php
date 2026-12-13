@@ -1624,8 +1624,8 @@ class Dashboard extends Component
             'expenseGroups' => $this->ofType($groups, CashflowType::Expense),
             'progress' => $calendar->progress($period->starts_on, $period->ends_on, $today),
             'spendableDays' => $calendar->spendableDays($period->starts_on, $period->ends_on, $today),
-            'receivableDebts' => (int) $debts->filter(fn (Debt $debt): bool => $debt->direction === DebtDirection::Lend)->sum(fn (Debt $debt): int => $debt->remainingCents()),
-            'payableDebts' => (int) $debts->filter(fn (Debt $debt): bool => $debt->direction === DebtDirection::Borrow || $debt->kind === DebtKind::Bank)->sum(fn (Debt $debt): int => $debt->remainingCents()),
+            'receivableDebts' => (int) $debts->filter(fn (Debt $debt): bool => $debt->direction === DebtDirection::Lend)->sum(fn (Debt $debt): int => $debt->shownBalanceCents()),
+            'payableDebts' => (int) $debts->filter(fn (Debt $debt): bool => $debt->direction === DebtDirection::Borrow || $debt->kind === DebtKind::Bank)->sum(fn (Debt $debt): int => $debt->shownBalanceCents()),
             'canGoForward' => app(DebtBook::class)->canOpen($period->household, CarbonImmutable::parse($period->ends_on)->addDay()->startOfDay()),
             'categories' => Category::query()
                 ->where('household_id', $period->household_id)
