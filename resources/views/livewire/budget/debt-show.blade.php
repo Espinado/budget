@@ -36,6 +36,9 @@
             }
             $sumLine .= ' = '.money($debt->shownBalanceCents());
             $balanceTip = $debt->balanceCaption().'. '.$sumLine.'. '.__('Эти суммы вместе дают остаток. Закрыть кредит сегодня — отдельный расчёт.');
+            if (! $parts['accrued_today']) {
+                $interestTip = $sumLine.' '.__('(расчёт)');
+            }
         }
         @endphp
         <dl class="fm-debt-summary grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-2 text-lg">
