@@ -68,7 +68,83 @@ function applyTheme(pref = themePreference()) {
 
         const active = button.dataset.themeChoice === pref;
         button.setAttribute('aria-pressed', active ? 'true' : 'false');
+        button.setAttribute('aria-checked', active ? 'true' : 'false');
     });
+
+    const themeButton = document.getElementById('fm-header-theme');
+
+    if (themeButton instanceof HTMLButtonElement) {
+        const label = themeButton.dataset[`themeLabel${pref[0].toUpperCase()}${pref.slice(1)}`] || pref;
+        const text = `${themeButton.dataset.themeLabelPrefix}: ${label}`;
+        themeButton.title = text;
+        themeButton.setAttribute('aria-label', text);
+        themeButton.querySelectorAll('[data-theme-icon]').forEach((icon) => {
+            if (icon instanceof SVGElement) {
+                icon.toggleAttribute('hidden', icon.dataset.themeIcon !== pref);
+            }
+        });
+    }
+}
+
+function themeMenuItems() {
+    return [...document.querySelectorAll('#fm-theme-menu [role="menuitemradio"]')].filter((item) => item instanceof HTMLButtonElement);
+}
+
+function focusThemeMenuItem(item) {
+    const items = themeMenuItems();
+
+    items.forEach((entry) => {
+        entry.tabIndex = entry === item ? 0 : -1;
+    });
+
+    if (item instanceof HTMLButtonElement) {
+        item.focus();
+    }
+}
+
+function openThemeMenu() {
+    const button = document.getElementById('fm-header-theme');
+    const menu = document.getElementById('fm-theme-menu');
+
+    if (!(button instanceof HTMLButtonElement) || !(menu instanceof HTMLElement)) {
+        return;
+    }
+
+    menu.hidden = false;
+    button.setAttribute('aria-expanded', 'true');
+
+    const items = themeMenuItems();
+    const checked = items.find((item) => item.getAttribute('aria-checked') === 'true') || items[0];
+    focusThemeMenuItem(checked);
+}
+
+function closeThemeMenu(restoreFocus = false) {
+    const button = document.getElementById('fm-header-theme');
+    const menu = document.getElementById('fm-theme-menu');
+
+    if (menu instanceof HTMLElement) {
+        menu.hidden = true;
+    }
+
+    if (button instanceof HTMLButtonElement) {
+        button.setAttribute('aria-expanded', 'false');
+
+        if (restoreFocus) {
+            button.focus();
+        }
+    }
+}
+
+function moveThemeMenuFocus(step) {
+    const items = themeMenuItems();
+
+    if (items.length === 0) {
+        return;
+    }
+
+    const current = items.findIndex((item) => item === document.activeElement);
+    const next = current === -1 ? 0 : (current + step + items.length) % items.length;
+    focusThemeMenuItem(items[next]);
 }
 
 function setThemePreference(pref) {
@@ -92,6 +168,71 @@ document.addEventListener('click', (event) => {
 
     if (pref === 'system' || pref === 'light' || pref === 'dark') {
         setThemePreference(pref);
+        closeThemeMenu(true);
+    }
+});
+
+document.addEventListener('click', (event) => {
+    const button = event.target instanceof Element ? event.target.closest('#fm-header-theme') : null;
+    const menu = document.getElementById('fm-theme-menu');
+
+    if (button instanceof HTMLButtonElement && menu instanceof HTMLElement) {
+        if (menu.hidden) {
+            openThemeMenu();
+        } else {
+            closeThemeMenu(true);
+        }
+
+        return;
+    }
+
+    if (menu instanceof HTMLElement && !menu.hidden && event.target instanceof Element && !event.target.closest('#fm-theme-control')) {
+        closeThemeMenu();
+    }
+});
+
+document.addEventListener('keydown', (event) => {
+    const menu = document.getElementById('fm-theme-menu');
+    const button = document.getElementById('fm-header-theme');
+    const open = menu instanceof HTMLElement && !menu.hidden;
+    const onTrigger = event.target === button;
+    const inMenu = event.target instanceof Element && event.target.closest('#fm-theme-menu');
+
+    if (!open && onTrigger && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+        event.preventDefault();
+        openThemeMenu();
+        return;
+    }
+
+    if (!open) {
+        return;
+    }
+
+    if (event.key === 'Escape') {
+        event.preventDefault();
+        closeThemeMenu(true);
+        return;
+    }
+
+    if (!inMenu && !onTrigger) {
+        return;
+    }
+
+    if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        moveThemeMenuFocus(1);
+    } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        moveThemeMenuFocus(-1);
+    } else if (event.key === 'Home') {
+        event.preventDefault();
+        focusThemeMenuItem(themeMenuItems()[0]);
+    } else if (event.key === 'End') {
+        event.preventDefault();
+        const items = themeMenuItems();
+        focusThemeMenuItem(items[items.length - 1]);
+    } else if (event.key === 'Tab') {
+        closeThemeMenu();
     }
 });
 

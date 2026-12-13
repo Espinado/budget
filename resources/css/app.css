@@ -1595,6 +1595,44 @@ body.has-tab-bar .fm-scroll-top {
     line-height: 1.35;
 }
 
+.fm-theme-control {
+    position: relative;
+    flex: 0 0 auto;
+}
+
+.fm-header-theme svg {
+    width: 1.55rem;
+    height: 1.55rem;
+}
+
+.fm-theme-menu {
+    position: absolute;
+    top: calc(100% + 0.35rem);
+    right: 0;
+    left: auto;
+    z-index: 45;
+    display: grid;
+    gap: 0.3rem;
+    min-width: 11.5rem;
+    max-width: min(16rem, calc(100vw - 1.5rem));
+    padding: 0.4rem;
+    border-radius: 1rem;
+    background: var(--card);
+    color: var(--ink);
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--ink) 18%, transparent);
+}
+
+.fm-theme-menu[hidden] {
+    display: none;
+}
+
+.fm-theme-menu .fm-theme-choice {
+    width: 100%;
+    justify-content: flex-start;
+    min-height: 2.75rem;
+    padding: 0.55rem 0.75rem;
+}
+
 .fm-theme-choice {
     display: inline-flex;
     min-height: 3rem;

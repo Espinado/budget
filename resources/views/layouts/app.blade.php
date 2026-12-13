@@ -132,7 +132,8 @@
                 align-self: flex-start;
                 max-width: 100%;
             }
-            .fm-brand-row > a:first-child span { white-space: nowrap; }
+            .fm-brand-row > a:first-child { min-width: 0; }
+            .fm-brand-row > a:first-child span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
             .fm-header-help {
                 flex: 0 0 auto;
             }
@@ -177,6 +178,7 @@
                             <path d="M12 17h.01"></path>
                         </svg>
                     </a>
+                    <x-theme-menu />
                 </div>
                 @auth
                     @unless (request()->routeIs('home'))
