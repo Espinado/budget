@@ -111,6 +111,51 @@ class CreditPlanPaymentTest extends TestCase
         $this->assertSame(2, Transaction::query()->where('plan_line_id', $line->id)->count());
     }
 
+    public function test_paying_from_the_plan_and_from_the_credit_page_leave_the_same_schedule(): void
+    {
+        [$user, $fromPlan, $line, $account] = $this->schedule('План');
+        [$user, $fromCredit, $otherLine, $otherAccount] = $this->schedule('Кредит');
+
+        Livewire::actingAs($user)
+            ->withQueryParams(['period' => $line->period_id])
+            ->test(Dashboard::class)
+            ->call('payLine', $line->id)
+            ->set('payAccountId', $account->id)
+            ->call('payLine', $line->id)
+            ->assertHasNoErrors();
+
+        Livewire::actingAs($user)
+            ->test(DebtShow::class, ['debt' => $fromCredit])
+            ->call('startPay')
+            ->set('payAccountId', $otherAccount->id)
+            ->call('payLine')
+            ->assertHasNoErrors();
+
+        $this->assertSame($this->scheduleState($fromPlan, $line), $this->scheduleState($fromCredit, $otherLine));
+
+        [$user, $partialPlan, $partialLine, $partialAccount] = $this->schedule('ЧастиПлан');
+        [$user, $partialCredit, $partialCreditLine, $partialCreditAccount] = $this->schedule('ЧастиКредит');
+
+        Livewire::actingAs($user)
+            ->withQueryParams(['period' => $partialLine->period_id])
+            ->test(Dashboard::class)
+            ->call('toggleDetail', $partialLine->id)
+            ->set('operationAmount', '10')
+            ->set('operationDate', '15.11.2026')
+            ->set('operationAccountId', $partialAccount->id)
+            ->call('addOperation')
+            ->assertHasNoErrors();
+
+        $this->payAmount($user, $partialCredit, $partialCreditAccount, '10');
+
+        $this->assertSame(
+            $this->scheduleState($partialPlan, $partialLine),
+            $this->scheduleState($partialCredit, $partialCreditLine),
+        );
+        $this->assertSame(1_000, $this->scheduleState($partialPlan, $partialLine)['paid_cents']);
+        $this->assertNull($partialPlan->installments()->where('sequence', 1)->value('paid_transaction_id'));
+    }
+
     public function test_a_plan_payment_and_a_debt_payment_see_the_same_single_fact(): void
     {
         [$user, $debt, $line, $account, $period] = $this->schedule();
@@ -129,7 +174,8 @@ class CreditPlanPaymentTest extends TestCase
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt->fresh()])
             ->assertSee('Оплачено 1 из 3')
-            ->assertSee('wire:click="startPay" disabled', false);
+            ->assertDontSee('wire:click="startPay" disabled', false)
+            ->assertSee('Ближайший платёж стоит в следующем месяце.');
 
         [$user, $other, $otherLine, $otherAccount, $otherPeriod] = $this->schedule('Второй');
         $this->payFull($user, $other, $otherAccount);
@@ -484,6 +530,31 @@ class CreditPlanPaymentTest extends TestCase
             ->set('payAccountId', $account->id)
             ->call('payLine')
             ->assertHasNoErrors();
+    }
+
+    /**
+     * @return array{remaining: int, paid_cents: int, linked: bool, period_is_current: bool, date: string, rows: list<array{sequence: int, total: int, principal: int, paid: bool, plan_amount: int|null}>}
+     */
+    private function scheduleState(Debt $debt, PlanLine $line): array
+    {
+        $debt->refresh();
+        $line->refresh();
+        $payment = Transaction::query()->where('plan_line_id', $line->id)->firstOrFail();
+
+        return [
+            'remaining' => $debt->remainingCents(),
+            'paid_cents' => (int) Transaction::query()->where('plan_line_id', $line->id)->sum('amount_cents'),
+            'linked' => (int) $payment->plan_line_id === (int) $line->id,
+            'period_is_current' => (int) $payment->period_id === (int) $line->period_id,
+            'date' => $payment->occurred_on->toDateString(),
+            'rows' => $debt->installments()->orderBy('sequence')->get()->map(fn ($row): array => [
+                'sequence' => (int) $row->sequence,
+                'total' => (int) $row->total_cents,
+                'principal' => (int) $row->principal_cents,
+                'paid' => $row->paid_transaction_id !== null,
+                'plan_amount' => $row->plan_line_id === null ? null : (int) PlanLine::query()->whereKey($row->plan_line_id)->value('amount_cents'),
+            ])->all(),
+        ];
     }
 
     private function payAmount(User $user, Debt $debt, Account $account, string $amount): void

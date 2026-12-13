@@ -35,13 +35,13 @@ final class EarlyPayoff
      *     daily: bool
      * }
      */
-    public function quote(Debt $debt, ?CarbonImmutable $asOf = null): array
+    public function quote(Debt $debt, ?CarbonImmutable $asOf = null, ?Transaction $ignore = null): array
     {
         $debt->loadMissing(['installments.planLine.transactions', 'household']);
         $asOf = $this->asOf($debt, $asOf);
         $from = $this->from($debt, $asOf);
         $days = $from->lessThan($asOf) ? (int) $from->diff($asOf)->days : 0;
-        $fee = $this->unpaidFee($debt);
+        $fee = $this->unpaidFee($debt, $ignore);
 
         if ($debt->usesDailyInterest()) {
             $position = app(DailyInterest::class)->position($debt, $asOf);
@@ -61,7 +61,7 @@ final class EarlyPayoff
             ];
         }
 
-        $principal = $debt->remainingCents();
+        $principal = $this->remainingPrincipal($debt, $ignore);
         $interest = $this->scheduleAccruedInterest($debt, $from, $asOf, $principal);
 
         return [
@@ -177,16 +177,32 @@ final class EarlyPayoff
         $quote = $this->quote($debt, $asOf);
         $openBefore = $this->openCount($debt);
 
+        if ($paymentCents >= $quote['total_cents'] && $quote['total_cents'] > 0) {
+            return [
+                'principal_cents' => 0,
+                'months_shorter' => $openBefore,
+            ];
+        }
+
         if ($debt->usesDailyInterest()) {
             $split = app(DailyInterest::class)->applyPayment(
                 $quote['principal_cents'],
                 $quote['interest_cents'],
                 max(0, $paymentCents - $quote['fee_cents']),
             );
+            $next = $this->next($debt);
+            $extra = 0;
+
+            if ($next !== null && $paymentCents > (int) $next->total_cents) {
+                $extra = min(
+                    max(0, $split['principal_paid'] - (int) $next->principal_cents),
+                    $paymentCents - (int) $next->total_cents,
+                );
+            }
 
             return [
                 'principal_cents' => $split['principal'],
-                'months_shorter' => $this->monthsShorter($debt, $quote['principal_cents'] - $split['principal'], $openBefore),
+                'months_shorter' => $this->clearedMonths($debt, $extra),
             ];
         }
 
@@ -209,10 +225,47 @@ final class EarlyPayoff
             $principal = max(0, $principal - $extra);
         }
 
+        $extra = 0;
+
+        if ($paid >= $planned) {
+            $extra = $paid - $planned;
+        }
+
         return [
             'principal_cents' => $principal,
-            'months_shorter' => $this->monthsShorter($debt, $quote['principal_cents'] - $principal, $openBefore),
+            'months_shorter' => $this->clearedMonths($debt, $extra),
         ];
+    }
+
+    /**
+     * Same tail rule as the recorded payment: the extra principal is subtracted
+     * from every later row, and a row whose remaining principal reaches zero is removed.
+     */
+    private function clearedMonths(Debt $debt, int $extra): int
+    {
+        if ($extra <= 0) {
+            return 0;
+        }
+
+        $next = $this->next($debt);
+
+        if ($next === null) {
+            return 0;
+        }
+
+        $cleared = 0;
+
+        foreach ($debt->installments as $row) {
+            if ((int) $row->sequence <= (int) $next->sequence || (int) $row->total_cents <= 0) {
+                continue;
+            }
+
+            if ((int) $row->principal_before_cents - $extra <= 0) {
+                $cleared++;
+            }
+        }
+
+        return $cleared;
     }
 
     private function monthsShorter(Debt $debt, int $principalDrop, int $openBefore): int
@@ -247,9 +300,9 @@ final class EarlyPayoff
             ->count();
     }
 
-    private function unpaidFee(Debt $debt): int
+    private function unpaidFee(Debt $debt, ?Transaction $ignore = null): int
     {
-        $next = $this->next($debt);
+        $next = $this->next($debt, $ignore);
 
         if ($next === null) {
             return 0;
@@ -257,14 +310,45 @@ final class EarlyPayoff
 
         $charges = (int) $next->fee_cents + (int) $next->other_cents;
 
-        return max(0, $charges - $next->paidCents());
+        return max(0, $charges - $this->paidCents($next, $ignore));
     }
 
-    private function next(Debt $debt): ?DebtInstallment
+    private function next(Debt $debt, ?Transaction $ignore = null): ?DebtInstallment
     {
         return $debt->installments->first(
-            fn (DebtInstallment $row): bool => ! $row->isPaid() && (int) $row->total_cents > 0,
+            fn (DebtInstallment $row): bool => (int) $row->total_cents > 0 && ! $this->covered($row, $ignore),
         );
+    }
+
+    private function remainingPrincipal(Debt $debt, ?Transaction $ignore): int
+    {
+        if ($ignore === null) {
+            return $debt->remainingCents();
+        }
+
+        $next = $this->next($debt, $ignore);
+
+        return $next === null ? 0 : (int) $next->principal_before_cents;
+    }
+
+    private function covered(DebtInstallment $row, ?Transaction $ignore): bool
+    {
+        if ($ignore === null) {
+            return $row->isPaid();
+        }
+
+        return $row->paid_transaction_id !== null || $this->paidCents($row, $ignore) >= (int) $row->total_cents;
+    }
+
+    private function paidCents(DebtInstallment $row, ?Transaction $ignore): int
+    {
+        $paid = $row->paidCents();
+
+        if ($ignore !== null && (int) $ignore->plan_line_id === (int) $row->plan_line_id) {
+            $paid -= (int) $ignore->amount_cents;
+        }
+
+        return max(0, $paid);
     }
 
     private function from(Debt $debt, CarbonImmutable $asOf): CarbonImmutable

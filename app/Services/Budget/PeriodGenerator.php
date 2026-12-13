@@ -11,6 +11,7 @@ use App\Models\Household;
 use App\Models\PlanLine;
 use App\Models\PlanTemplate;
 use App\Models\Transaction;
+use App\Support\EarlyPayoff;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use InvalidArgumentException;
@@ -329,8 +330,24 @@ final class PeriodGenerator
 
         $period = $this->periodFor($household, $date);
 
-        if ($planLine && (int) $planLine->period_id !== (int) $period->id) {
+        if ($planLine && (int) $planLine->period_id !== (int) $period->id && ! $this->creditPlanLine($planLine)) {
             $planLine = null;
+        }
+
+        if ($planLine && $this->creditPlanLine($planLine)) {
+            $debt = DebtInstallment::query()->where('plan_line_id', $planLine->id)->first()?->debt;
+
+            if ($debt !== null) {
+                $quote = app(EarlyPayoff::class)->quote($debt, CarbonImmutable::parse($date)->startOfDay());
+
+                if ($quote['total_cents'] <= 0) {
+                    throw new InvalidArgumentException(__('Кредит уже закрыт.'));
+                }
+
+                if ($cents > $quote['total_cents']) {
+                    throw new InvalidArgumentException(__('Сумма больше, чем нужно, чтобы закрыть кредит. Закрытие стоит ').money($quote['total_cents']).'.');
+                }
+            }
         }
 
         $transaction = Transaction::create([
@@ -800,5 +817,10 @@ final class PeriodGenerator
         if ($outside) {
             throw new InvalidArgumentException(__('В периоде есть операции за пределами новых дат.'));
         }
+    }
+
+    private function creditPlanLine(PlanLine $planLine): bool
+    {
+        return DebtInstallment::query()->where('plan_line_id', $planLine->id)->exists();
     }
 }

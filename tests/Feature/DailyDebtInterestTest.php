@@ -68,7 +68,8 @@ class DailyDebtInterestTest extends TestCase
         $this->assertSame(0, (int) $debt->accrued_cents);
         $this->assertSame('2026-11-11', $debt->interest_through->toDateString());
         $this->assertSame(85_286, $debt->remainingCents());
-        $this->assertSame($payment->id, (int) $paid->paid_transaction_id);
+        $this->assertNull($paid->paid_transaction_id);
+        $this->assertSame(5_312, $paid->paidCents());
         $this->assertSame(2_598, (int) $paid->interest_cents);
         $this->assertSame(2_714, (int) $paid->principal_cents);
         $this->assertSame($planned, (int) $next->planLine->amount_cents);
@@ -113,7 +114,7 @@ class DailyDebtInterestTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
-            ->assertSee('Тело')
+            ->assertSee('Основная сумма')
             ->assertSee('Прогноз')
             ->call('toggleBalance')
             ->set('balanceTotal', '500,00')

@@ -13,7 +13,7 @@
             <dt class="min-w-0 text-stone-600">{{ __('Остаток') }}</dt>
             <dd class="text-right font-semibold tabular-nums whitespace-nowrap">{{ money($dailyPosition['total'] ?? $debt->remainingCents()) }}</dd>
             @if ($dailyPosition)
-                <dt class="min-w-0 text-stone-600">{{ __('Тело') }}</dt>
+                <dt class="min-w-0 text-stone-600">{{ __('Основная сумма') }}</dt>
                 <dd class="text-right tabular-nums whitespace-nowrap">{{ money($dailyPosition['principal']) }}</dd>
                 <dt class="min-w-0 text-stone-600">{{ __('Проценты') }}</dt>
                 <dd class="text-right tabular-nums whitespace-nowrap">{{ money($dailyPosition['accrued']) }}</dd>
@@ -51,9 +51,9 @@
                     <button type="button" wire:click="openParts" @disabled(! $payReady) class="rounded-2xl bg-sky-800 px-4 py-3 text-base font-medium text-white disabled:bg-stone-300">{{ __('Частями') }}</button>
                     <button type="button" wire:click="openEarly" class="rounded-2xl bg-sky-800 px-4 py-3 text-base font-medium text-white">{{ __('Досрочно') }}</button>
                 </div>
-                <p class="text-base text-stone-600">{{ __('«Оплатить» списывает весь ближайший платёж после выбора счёта. «Частями» записывает меньшую сумму: строка ждёт, пока сумма дойдёт до платежа. «Досрочно» — это та же запись суммы. Если сумма больше платежа, срок сокращается с конца, ближайшие взносы остаются.') }}</p>
-                @if (! $payReady)
-                    <p class="text-base text-stone-600">{{ __('Этот платёж ещё не в текущем месяце.') }}</p>
+                <p class="text-base text-stone-600">{{ __('«Оплатить» списывает весь ближайший платёж после выбора счёта. «Частями» записывает меньшую сумму: строка ждёт, пока сумма дойдёт до платежа. «Досрочно» записывает сумму сегодня. Сумма закрытия закрывает кредит целиком. Если сумма больше платежа, но меньше закрытия, срок сокращается с конца, ближайшие взносы остаются.') }}</p>
+                @if ($payAhead)
+                    <p class="text-base text-stone-600">{{ __('Ближайший платёж стоит в следующем месяце. Оплата сегодня записывается в текущем месяце и закрывает эту строку.') }}</p>
                 @elseif (! $payOpen)
                     <p class="text-base text-stone-600">{{ __('По этой строке уже есть оплата. Дальше сумму можно дописать частями или досрочно.') }}</p>
                 @endif
@@ -87,7 +87,7 @@
                         <p class="text-base font-medium">{{ __('Чтобы закрыть кредит сегодня') }}</p>
                         <p class="mt-1 text-base text-stone-600">{{ __('Расчёт на') }} {{ ru_pay_date($early['as_of']) }}</p>
                         <dl class="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 text-base">
-                            <dt class="text-stone-600">{{ __('Остаток тела') }}</dt>
+                            <dt class="text-stone-600">{{ __('Остаток основной суммы') }}</dt>
                             <dd class="text-right tabular-nums">{{ money($early['principal_cents']) }}</dd>
                             <dt class="text-stone-600">{{ __('Проценты') }}</dt>
                             <dd class="text-right tabular-nums">{{ money($early['interest_cents']) }}</dd>
@@ -99,7 +99,7 @@
                             <dd class="text-right font-semibold tabular-nums">{{ money($early['total_cents']) }}</dd>
                         </dl>
                         @if ($early['daily'])
-                            <p class="mt-2 text-base text-stone-600">{{ __('Проценты начислены по дням с') }} {{ ru_pay_date($early['from']) }} {{ __('по сегодня,') }} {{ $early['days'] }} {{ __('дн.') }}, {{ __('ставка') }} {{ $early['rate_label'] }}. {{ __('Доля процентов и тела на экране графика берётся из прогноза ежедневных процентов.') }}</p>
+                            <p class="mt-2 text-base text-stone-600">{{ __('Проценты начислены по дням с') }} {{ ru_pay_date($early['from']) }} {{ __('по сегодня,') }} {{ $early['days'] }} {{ __('дн.') }}, {{ __('ставка') }} {{ $early['rate_label'] }}. {{ __('Доля процентов и основной суммы на экране графика берётся из прогноза ежедневных процентов.') }}</p>
                         @else
                             <p class="mt-2 text-base text-stone-600">{{ __('Проценты с') }} {{ ru_pay_date($early['from']) }} {{ __('по сегодня:') }} {{ $early['days'] }} {{ __('дн.') }}, {{ __('ставка') }} {{ $early['rate_label'] }}, {{ __('база') }} {{ $early['day_basis'] }} {{ __('дней. График хранит проценты за месяц, база дней договора не записана, поэтому дни считаются по уже принятой в приложении формуле 360. Ориентировочно, точную сумму подтверждает банк.') }}</p>
                         @endif
@@ -108,10 +108,10 @@
                             <input wire:model.live="operationAmount" data-money inputmode="decimal" autocomplete="off" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 outline-none focus:border-tide">
                         </label>
                         @if ($earlyPreview)
-                            <p class="mt-2 text-base text-stone-600">{{ __('После платежа остаток тела станет') }} {{ money($earlyPreview['principal_cents']) }}, {{ __('срок сократится на') }} {{ $earlyPreview['months_shorter'] }} {{ __('мес.') }}</p>
+                            <p class="mt-2 text-base text-stone-600">{{ __('После платежа остаток основной суммы станет') }} {{ money($earlyPreview['principal_cents']) }}, {{ __('срок сократится на') }} {{ $earlyPreview['months_shorter'] }} {{ __('мес.') }}</p>
                         @endif
-                        @if ($payReady && $payLine)
-                            <p class="mt-2 text-base text-stone-600">{{ __('Запись остаётся обычным фактом. Сумма больше платежа сокращает срок с конца.') }}</p>
+                        @if ($payLine)
+                            <p class="mt-2 text-base text-stone-600">{{ __('Сумма закрытия закрывает кредит целиком. Меньшая сумма больше платежа сокращает срок с конца, ближайшие взносы остаются.') }}</p>
                             <form wire:submit="addOperation" class="mt-3 space-y-2">
                                 <label class="block">
                                     <span class="text-base text-stone-600">{{ __('Дата') }}</span>
@@ -133,7 +133,7 @@
                                 <button type="button" wire:click="cancelOperation" class="w-full rounded-2xl bg-rose-600 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Отмена') }}</button>
                             </form>
                         @else
-                            <p class="mt-2 text-base text-stone-600">{{ __('Этот платёж ещё не в текущем месяце.') }}</p>
+                            <p class="mt-2 text-base text-stone-600">{{ __('Нет неоплаченного платежа.') }}</p>
                             <button type="button" wire:click="cancelOperation" class="mt-2 rounded-2xl bg-rose-600 px-4 py-3 text-base font-medium text-white">{{ __('Отмена') }}</button>
                         @endif
                     </div>
@@ -161,7 +161,7 @@
     <section class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5">
         <h2 class="text-lg font-medium">{{ $dailyPosition ? __('Прогноз') : __('По месяцам') }}</h2>
         @if ($dailyPosition)
-            <p class="mt-2 text-base text-stone-600">{{ __('Прогноз. Точная доля процентов и тела зависит от дня оплаты.') }}</p>
+            <p class="mt-2 text-base text-stone-600">{{ __('Прогноз. Точная доля процентов и основной суммы зависит от дня оплаты.') }}</p>
         @endif
         @include('livewire.budget.partials.debt-schedule')
         @if ($canEditFees || $canChangeRate)

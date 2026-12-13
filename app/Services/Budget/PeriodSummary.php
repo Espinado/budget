@@ -5,6 +5,8 @@ namespace App\Services\Budget;
 use App\Enums\CashflowType;
 use App\Models\BudgetPeriod;
 use App\Models\Category;
+use App\Models\PlanLine;
+use App\Models\Transaction;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
@@ -34,17 +36,22 @@ final class PeriodSummary
             ->orderBy('name')
             ->get();
 
-        $lines = $period->planLines()->with(['account', 'installment'])->orderBy('expected_on')->orderBy('id')->get()->groupBy('category_id');
-        $transactions = $period->transactions()->with('account')->orderBy('occurred_on')->orderBy('id')->get()->groupBy('category_id');
+        $lines = $period->planLines()->with(['account', 'installment'])->orderBy('expected_on')->orderBy('id')->get();
+        $transactions = $this->planTransactions($period, $lines);
+        $linesByCategory = $lines->groupBy('category_id');
+        $transactionsByCategory = $transactions->groupBy('category_id');
 
-        return $categories->map(function (Category $category) use ($lines, $transactions) {
-            $categoryLines = $lines->get($category->id, collect());
-            $categoryTransactions = $transactions->get($category->id, collect());
+        return $categories->map(function (Category $category) use ($linesByCategory, $transactionsByCategory, $period) {
+            $categoryLines = $linesByCategory->get($category->id, collect());
+            $categoryTransactions = $transactionsByCategory->get($category->id, collect());
+            $periodActual = (int) $categoryTransactions
+                ->filter(fn ($transaction): bool => (int) $transaction->period_id === (int) $period->id)
+                ->sum('amount_cents');
 
             return new CategorySnapshot(
                 category: $category,
                 planned: (int) $categoryLines->sum('amount_cents'),
-                actual: (int) $categoryTransactions->sum('amount_cents'),
+                actual: $periodActual,
                 lines: $categoryLines,
                 transactions: $categoryTransactions,
             );
@@ -141,9 +148,9 @@ final class PeriodSummary
             ->whereHas('category', fn ($query) => $query->where('type', $type))
             ->get(['id', 'category_id', 'amount_cents']);
 
-        $transactions = $period->transactions()
+        $transactions = $this->planTransactions($period, $lines)
             ->where('type', $type)
-            ->get(['id', 'category_id', 'plan_line_id', 'amount_cents']);
+            ->values();
 
         $linesByCategory = $lines->groupBy('category_id');
         $transactionsByCategory = $transactions->groupBy('category_id');
@@ -157,5 +164,33 @@ final class PeriodSummary
         }
 
         return $outstanding;
+    }
+
+    /**
+     * Payments linked to this month's plan lines stay on those lines even when
+     * the payment itself was recorded in another month.
+     *
+     * @param  Collection<int, PlanLine>  $lines
+     * @return Collection<int, Transaction>
+     */
+    private function planTransactions(BudgetPeriod $period, Collection $lines): Collection
+    {
+        $transactions = $period->transactions()->with('account')->orderBy('occurred_on')->orderBy('id')->get();
+        $lineIds = $lines->modelKeys();
+
+        if ($lineIds === []) {
+            return $transactions;
+        }
+
+        $linked = Transaction::query()
+            ->where('household_id', $period->household_id)
+            ->whereIn('plan_line_id', $lineIds)
+            ->where('period_id', '!=', $period->id)
+            ->with('account')
+            ->orderBy('occurred_on')
+            ->orderBy('id')
+            ->get();
+
+        return $transactions->concat($linked)->unique('id')->values();
     }
 }

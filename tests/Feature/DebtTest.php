@@ -1459,9 +1459,9 @@ class DebtTest extends TestCase
             ->assertSee('10,63 €')
             ->assertSee('37 001,63 €')
             ->assertSee('Ориентировочно, точную сумму подтверждает банк.')
-            ->assertSee('После платежа остаток тела станет')
+            ->assertSee('После платежа остаток основной суммы станет')
             ->set('operationAmount', '100,00')
-            ->assertSee('После платежа остаток тела станет 36 991,00 €')
+            ->assertSee('После платежа остаток основной суммы станет 36 991,00 €')
             ->assertSee('срок сократится на 0 мес.');
 
         $this->assertSame($before, $debt->installments()->where('sequence', 2)->firstOrFail()->only(['principal_before_cents', 'interest_cents', 'total_cents']));
