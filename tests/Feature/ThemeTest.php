@@ -31,7 +31,9 @@ class ThemeTest extends TestCase
             ->assertSee('id="fm-header-theme"', false)
             ->assertSee('data-theme-choice="system"', false)
             ->assertSee('data-theme-choice="light"', false)
-            ->assertSee('data-theme-choice="dark"', false);
+            ->assertSee('data-theme-choice="dark"', false)
+            ->assertSee('role="menuitemradio"', false)
+            ->assertSee('tabindex="-1"', false);
 
         $this->seed(DemoBudgetSeeder::class);
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();

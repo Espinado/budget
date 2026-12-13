@@ -27,8 +27,8 @@
         </svg>
     </button>
     <div id="fm-theme-menu" class="fm-theme-menu" role="menu" aria-label="{{ __('Цветовая тема') }}" hidden>
-        <button type="button" role="menuitemradio" class="fm-theme-choice" data-theme-choice="system" aria-checked="false" aria-pressed="false">{{ __('Системная') }}</button>
-        <button type="button" role="menuitemradio" class="fm-theme-choice" data-theme-choice="light" aria-checked="false" aria-pressed="false">{{ __('Светлая') }}</button>
-        <button type="button" role="menuitemradio" class="fm-theme-choice" data-theme-choice="dark" aria-checked="false" aria-pressed="false">{{ __('Тёмная') }}</button>
+        <button type="button" role="menuitemradio" tabindex="-1" class="fm-theme-choice" data-theme-choice="system" aria-checked="false" aria-pressed="false">{{ __('Системная') }}</button>
+        <button type="button" role="menuitemradio" tabindex="-1" class="fm-theme-choice" data-theme-choice="light" aria-checked="false" aria-pressed="false">{{ __('Светлая') }}</button>
+        <button type="button" role="menuitemradio" tabindex="-1" class="fm-theme-choice" data-theme-choice="dark" aria-checked="false" aria-pressed="false">{{ __('Тёмная') }}</button>
     </div>
 </div>
