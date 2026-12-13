@@ -44,6 +44,19 @@ class Debt extends Model
         return $this->interest_mode === InterestMode::Daily;
     }
 
+    /**
+     * @return array{paid: int, total: int}
+     */
+    public function scheduleProgress(): array
+    {
+        $this->loadMissing('installments.planLine.transactions');
+
+        return [
+            'paid' => $this->installments->filter(fn (DebtInstallment $row): bool => $row->isPaid())->count(),
+            'total' => $this->installments->count(),
+        ];
+    }
+
     public function remainingCents(): int
     {
         if ($this->usesDailyInterest()) {

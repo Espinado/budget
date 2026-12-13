@@ -54,7 +54,10 @@
                             </span>
                             <span class="flex items-center gap-3">
                                 <span class="font-medium">{{ money($transaction->amount_cents) }}</span>
-                                <button type="button" wire:click="deleteTransaction({{ $transaction->id }})" wire:confirm="{{ __('Удалить эту операцию?') }}" class="text-stone-400 hover:text-rose-700">{{ __('Удалить') }}</button>
+                                @php($creditBook = app(\App\Services\Budget\DebtBook::class))
+                                @unless ($creditBook->locksSchedule($transaction) && ! $creditBook->isLastCreditPayment($transaction))
+                                    <button type="button" wire:click="deleteTransaction({{ $transaction->id }})" wire:confirm="{{ $creditBook->locksSchedule($transaction) ? __('Отменить последний платёж по кредиту :amount? График и план вернутся как до оплаты, сумма вернётся на счёт.', ['amount' => money($transaction->amount_cents)]) : __('Удалить эту операцию?') }}" class="text-stone-400 hover:text-rose-700">{{ __('Удалить') }}</button>
+                                @endunless
                             </span>
                         </li>
                     @endforeach

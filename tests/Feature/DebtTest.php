@@ -10,7 +10,10 @@ use App\Enums\InterestMode;
 use App\Livewire\Budget\Dashboard;
 use App\Livewire\Budget\Debts;
 use App\Livewire\Budget\DebtShow;
+use App\Models\Account;
+use App\Models\Category;
 use App\Models\Debt;
+use App\Models\Household;
 use App\Models\PlanLine;
 use App\Models\Transaction;
 use App\Models\User;
@@ -18,6 +21,7 @@ use App\Services\Budget\DebtBook;
 use App\Services\Budget\PeriodGenerator;
 use App\Services\Budget\PeriodSummary;
 use App\Support\CreditCalculator;
+use App\Support\EarlyPayoff;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DemoBudgetSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -67,6 +71,7 @@ class DebtTest extends TestCase
             ->assertSeeInOrder(['Личные', 'Нам должны', 'Мы должны', 'Кредиты', 'Нам должны', 'Мы должны', 'Inbank'])
             ->assertSee('705,17 €')
             ->assertSee('15.11.2026 · 154,03 €')
+            ->assertSee('Оплачено 0 из '.$debt->installments()->count())
             ->assertSee('Кредитный калькулятор')
             ->assertSeeHtml('bg-sky-100')
             ->assertDontSee('Два столбца: дебиторские и кредиторские')
@@ -92,6 +97,10 @@ class DebtTest extends TestCase
             ->assertSee('fm-debt-schedule-table mt-0 hidden md:block', false)
             ->assertSee('fm-debt-schedule-card-rows', false)
             ->assertSee('fm-debt-summary grid grid-cols-[minmax(0,1fr)_auto]', false)
+            ->assertSee('Оплачено 0 из '.$debt->installments()->count())
+            ->assertSee('Оплатить')
+            ->assertSee('Частями')
+            ->assertSee('Досрочно')
             ->assertSee('Основная сумма')
             ->assertSee('Проценты')
             ->assertDontSee('mt-1 text-base text-stone-600', false)
@@ -154,10 +163,12 @@ class DebtTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(Dashboard::class)
-            ->call('deleteTransaction', $payment->id);
+            ->call('deleteTransaction', $payment->id)
+            ->assertDontSee('Удалить можно только последний платёж');
 
         $this->assertSame($before, (int) $cash->fresh()->balance_cents);
         $this->assertSame(70_517, Debt::query()->findOrFail($debt->id)->remainingCents());
+        $this->assertNull(Transaction::query()->find($payment->id));
 
         Livewire::actingAs($user)
             ->test(Debts::class)
@@ -531,7 +542,8 @@ class DebtTest extends TestCase
         $this->assertSame(3_333, (int) $second->total_cents);
         $this->assertSame(1_667, (int) $third->total_cents);
 
-        Livewire::actingAs($user)->test(Dashboard::class)->call('deleteTransaction', $payment->id);
+        Livewire::actingAs($user)->test(Dashboard::class)
+            ->call('deleteTransaction', $payment->id);
         $second->refresh();
         $third->refresh();
         $this->assertSame(6_667, (int) $second->principal_before_cents);
@@ -677,11 +689,13 @@ class DebtTest extends TestCase
         $this->assertSame($keptTotal, (int) $second->total_cents);
         $this->assertLessThan(count($rows), $positive);
 
-        Livewire::actingAs($user)->test(Dashboard::class)->call('deleteTransaction', $payment->id);
+        Livewire::actingAs($user)->test(Dashboard::class)
+            ->call('deleteTransaction', $payment->id);
         $second->refresh();
         $this->assertSame(53_107, (int) $second->principal_before_cents);
         $this->assertSame(3_505, (int) $second->total_cents);
         $this->assertSame(count($rows), $debt->installments()->where('total_cents', '>', 0)->count());
+        $this->assertSame($beforeCash, (int) $cash->fresh()->balance_cents);
     }
 
     public function test_a_second_fact_on_a_fixed_schedule_drops_later_months_and_keeps_the_payment(): void
@@ -714,12 +728,20 @@ class DebtTest extends TestCase
         $this->assertSame(3_333, $debt->fresh()->remainingCents());
         $this->assertSame(2, $debt->installments()->where('total_cents', '>', 0)->count());
 
-        Livewire::actingAs($user)->test(Dashboard::class)->call('deleteTransaction', $extra->id);
+        $plannedPayment = Transaction::query()->where('plan_line_id', $line->id)->where('amount_cents', $planned)->firstOrFail();
+        Livewire::actingAs($user)->test(Dashboard::class)
+            ->call('deleteTransaction', $plannedPayment->id)
+            ->assertSee('Удалить можно только последний платёж по кредиту. Сначала отмените более поздние платежи.');
+        $this->assertNotNull($plannedPayment->fresh());
+
+        Livewire::actingAs($user)->test(Dashboard::class)
+            ->call('deleteTransaction', $extra->id);
         $second->refresh();
         $third->refresh();
         $this->assertSame(6_667, (int) $second->principal_before_cents);
         $this->assertSame(3_334, (int) $third->total_cents);
         $this->assertSame($beforeCash - $planned, (int) $cash->fresh()->balance_cents);
+        $this->assertNotNull($plannedPayment->fresh());
     }
 
     public function test_a_running_mortgage_keeps_the_statement_rate_to_three_decimals(): void
@@ -1364,6 +1386,85 @@ class DebtTest extends TestCase
         $this->assertSame(9_000, (int) $piggy->fresh()->balance_cents);
         $this->assertSame($payment->id, (int) $debt->installments()->where('sequence', 8)->value('paid_transaction_id'));
         $this->assertSame(1, Transaction::query()->where('account_id', $debit->id)->where('amount_cents', 15_403)->count());
+    }
+
+    public function test_early_payoff_quote_shows_luminor_interest_for_the_days_since_the_last_payment(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-11 12:00:00', 'Europe/Riga'));
+
+        $household = Household::query()->create([
+            'name' => 'Наша семья',
+            'currency' => 'EUR',
+            'timezone' => 'Europe/Riga',
+            'anchor_day' => 1,
+        ]);
+        $user = User::factory()->create();
+        $household->users()->attach($user->id, ['role' => 'owner']);
+        $category = Category::query()->create([
+            'household_id' => $household->id,
+            'type' => CashflowType::Expense,
+            'name' => 'Кредит',
+            'sort' => 10,
+        ]);
+        $account = Account::query()->create([
+            'household_id' => $household->id,
+            'name' => 'Дебетная карта',
+            'kind' => 'card',
+            'role' => AccountRole::Operating,
+            'balance_cents' => 5_000_000,
+            'sort' => 10,
+        ]);
+        $debt = app(DebtBook::class)->place(
+            $household,
+            $category,
+            'Luminor Bank',
+            '2104/17H21',
+            null,
+            5_174,
+            [
+                ['sequence' => 1, 'due_on' => '2026-12-10', 'principal_before_cents' => 3_711_560, 'principal_cents' => 12_460, 'interest_cents' => 16_003, 'other_cents' => 0, 'fee_cents' => 0, 'total_cents' => 28_463],
+                ['sequence' => 2, 'due_on' => '2027-01-10', 'principal_before_cents' => 3_699_100, 'principal_cents' => 12_514, 'interest_cents' => 15_949, 'other_cents' => 0, 'fee_cents' => 0, 'total_cents' => 28_463],
+                ['sequence' => 3, 'due_on' => '2027-02-10', 'principal_before_cents' => 3_686_586, 'principal_cents' => 12_568, 'interest_cents' => 15_895, 'other_cents' => 0, 'fee_cents' => 0, 'total_cents' => 28_463],
+            ],
+            DebtDirection::Borrow,
+            kind: DebtKind::Bank,
+        );
+        $line = $debt->installments()->where('sequence', 1)->firstOrFail()->planLine;
+        app(PeriodGenerator::class)->record($household, $category, CashflowType::Expense, 28_463, CarbonImmutable::parse('2026-12-11'), null, $line, $user->id, $account);
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-13 12:00:00', 'Europe/Riga'));
+        $debt->refresh()->load('installments.paidTransaction');
+        $quote = app(EarlyPayoff::class)->quote($debt);
+
+        $this->assertSame('2026-12-11', $quote['from']);
+        $this->assertSame('2026-12-13', $quote['as_of']);
+        $this->assertSame(2, $quote['days']);
+        $this->assertSame(360, $quote['day_basis']);
+        $this->assertSame(3_699_100, $quote['principal_cents']);
+        $this->assertSame(1_063, $quote['interest_cents']);
+        $this->assertSame(3_700_163, $quote['total_cents']);
+        $this->assertTrue($quote['approximate']);
+
+        $before = $debt->installments()->where('sequence', 2)->firstOrFail()->only(['principal_before_cents', 'interest_cents', 'total_cents']);
+
+        Livewire::actingAs($user)
+            ->test(DebtShow::class, ['debt' => $debt])
+            ->assertSee('Оплачено 1 из 3')
+            ->assertSee('Оплатить')
+            ->assertSee('Частями')
+            ->assertSee('Досрочно')
+            ->call('openEarly')
+            ->assertSee('Чтобы закрыть кредит сегодня')
+            ->assertSee('36 991,00 €')
+            ->assertSee('10,63 €')
+            ->assertSee('37 001,63 €')
+            ->assertSee('Ориентировочно, точную сумму подтверждает банк.')
+            ->assertSee('После платежа остаток тела станет')
+            ->set('operationAmount', '100,00')
+            ->assertSee('После платежа остаток тела станет 36 991,00 €')
+            ->assertSee('срок сократится на 0 мес.');
+
+        $this->assertSame($before, $debt->installments()->where('sequence', 2)->firstOrFail()->only(['principal_before_cents', 'interest_cents', 'total_cents']));
     }
 
     /**

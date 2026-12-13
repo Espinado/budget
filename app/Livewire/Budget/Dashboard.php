@@ -31,6 +31,7 @@ use App\Support\CategoryTree;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\On;
@@ -328,9 +329,9 @@ class Dashboard extends Component
         }
 
         if ($line->transactions()->exists()) {
-            throw ValidationException::withMessages([
-                $error => __('По этой строке уже есть оплата.'),
-            ]);
+            $this->cancelPay();
+
+            return;
         }
 
         $cents = (int) $line->amount_cents;
@@ -363,17 +364,25 @@ class Dashboard extends Component
             ]);
         }
 
-        $periods->record(
-            $this->household(),
-            $line->category,
-            CashflowType::Expense,
-            $cents,
-            $date,
-            null,
-            $line,
-            auth()->id(),
-            $account,
-        );
+        DB::transaction(function () use ($periods, $line, $cents, $date, $account): void {
+            PlanLine::query()->whereKey($line->id)->lockForUpdate()->firstOrFail();
+
+            if ($line->transactions()->exists()) {
+                return;
+            }
+
+            $periods->record(
+                $this->household(),
+                $line->category,
+                CashflowType::Expense,
+                $cents,
+                $date,
+                null,
+                $line,
+                auth()->id(),
+                $account,
+            );
+        });
 
         $this->detailCategoryId = null;
         $this->detailLineId = null;
@@ -1407,6 +1416,14 @@ class Dashboard extends Component
         }
 
         if ($transaction->receipt_path) {
+            return;
+        }
+
+        $book = app(DebtBook::class);
+
+        if ($book->locksSchedule($transaction) && ! $book->isLastCreditPayment($transaction)) {
+            session()->flash('status', __('Удалить можно только последний платёж по кредиту. Сначала отмените более поздние платежи.'));
+
             return;
         }
 

@@ -108,8 +108,10 @@
                             @endif
                             @if ($monthCurrent)
                                 <button type="button" wire:click="editTransaction({{ $transaction->id }})" class="text-base font-medium text-sky-800">{{ __('Изменить') }}</button>
-                                @unless ($transaction->receipt_path)
-                                    <button type="button" wire:click="deleteTransaction({{ $transaction->id }})" wire:confirm="{{ __('Удалить операцию :amount? Сумма вернётся на счёт.', ['amount' => money($transaction->amount_cents)]) }}" class="text-base font-medium text-rose-700">{{ __('Удалить') }}</button>
+                                @php($creditBook = app(\App\Services\Budget\DebtBook::class))
+                                @php($creditPayment = $creditBook->locksSchedule($transaction))
+                                @unless ($transaction->receipt_path || ($creditPayment && ! $creditBook->isLastCreditPayment($transaction)))
+                                    <button type="button" wire:click="deleteTransaction({{ $transaction->id }})" wire:confirm="{{ $creditPayment ? __('Отменить последний платёж по кредиту :amount? График и план вернутся как до оплаты, сумма вернётся на счёт.', ['amount' => money($transaction->amount_cents)]) : __('Удалить операцию :amount? Сумма вернётся на счёт.', ['amount' => money($transaction->amount_cents)]) }}" class="text-base font-medium text-rose-700">{{ __('Удалить') }}</button>
                                 @endunless
                             @endif
                         </span>
