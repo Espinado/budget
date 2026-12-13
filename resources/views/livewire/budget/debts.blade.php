@@ -53,5 +53,4 @@
     </section>
 
     @include('livewire.budget.partials.credit-calculator')
-    @include('livewire.budget.partials.solvency-room')
 </div>

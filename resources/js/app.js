@@ -463,9 +463,6 @@ function installSweetConfirms() {
 
     Livewire.hook('morphed', () => {
         rebind(document);
-        if (window.solvencyRoomShow) {
-            window.solvencyRoomShow();
-        }
     });
     Livewire.hook('morph.added', ({ el }) => rebind(el));
     Livewire.hook('directive.init', ({ el, directive }) => {

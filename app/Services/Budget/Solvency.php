@@ -78,15 +78,12 @@ final class Solvency
      *     room_cents: ?int,
      *     stressed_obligations: ?int,
      *     stressed_room_cents: ?int,
-     *     replaceable: list<array{id: int, name: string, payment_cents: int, principal_cents: int}>,
      *     current_living: int,
      *     has_current: bool,
-     *     extra: ?int,
-     *     fits: ?bool,
      *     passed: bool
      * }
      */
-    public function assess(Household $household, ?int $extraCents = null): array
+    public function assess(Household $household): array
     {
         $today = CarbonImmutable::now($household->timezone ?: 'Europe/Riga')->startOfDay();
         $closed = $household->periods()
@@ -124,7 +121,6 @@ final class Solvency
         $dtiTenths = $annual > 0 ? (int) round($debt * 10 / $annual) : null;
         $room = $this->room($income, $living, $obligations);
         $stressedRoom = $stressedObligations === null ? null : $this->room($income, $living, $stressedObligations);
-        $extra = $extraCents !== null && $extraCents > 0 ? $extraCents : null;
         $withinRatio = $income !== null && $income > 0 && $obligations * 100 <= $income * self::RATIO_LIMIT;
         $withinDebt = $dtiTenths !== null && $dtiTenths <= self::DTI_LIMIT * 10;
 
@@ -146,11 +142,8 @@ final class Solvency
             'room_cents' => $room,
             'stressed_obligations' => $stressedObligations,
             'stressed_room_cents' => $stressedRoom,
-            'replaceable' => $load['replaceable'],
             'current_living' => $current ? (int) ($livingByPeriod[$current->id] ?? 0) : 0,
             'has_current' => $current !== null,
-            'extra' => $extra,
-            'fits' => $this->fits($income, $free, $obligations, $extra),
             'passed' => $withinRatio && $withinDebt && $free !== null && $free >= 0,
         ];
     }
@@ -164,15 +157,6 @@ final class Solvency
         $ratioRoom = intdiv($income * self::RATIO_LIMIT - $obligations * 100, 100);
 
         return min($ratioRoom, $income - $obligations - $living);
-    }
-
-    private function fits(?int $income, ?int $free, int $obligations, ?int $extra): ?bool
-    {
-        if ($extra === null || $income === null || $free === null || $income <= 0) {
-            return null;
-        }
-
-        return $free - $extra >= 0 && ($obligations + $extra) * 100 <= $income * self::RATIO_LIMIT;
     }
 
     /**
@@ -289,14 +273,12 @@ final class Solvency
      * @return array{
      *     items: list<array{name: string, cents: int}>,
      *     stressed: ?int,
-     *     debt: int,
-     *     replaceable: list<array{id: int, name: string, payment_cents: int, principal_cents: int}>
+     *     debt: int
      * }
      */
     private function obligations(Household $household, ?BudgetPeriod $period, CarbonImmutable $today): array
     {
         $items = [];
-        $replaceable = [];
         $counted = [];
         $seenTx = [];
         $seenPlan = [];
@@ -329,12 +311,6 @@ final class Solvency
 
             $items[] = ['name' => $debt->counterparty, 'cents' => $installment['cents']];
             $counted[$debt->counterparty] = true;
-            $replaceable[] = [
-                'id' => (int) $debt->id,
-                'name' => $debt->counterparty,
-                'payment_cents' => $installment['cents'],
-                'principal_cents' => $principal,
-            ];
             $stressed += $installment['stressed'] ?? $installment['cents'];
             $repriced = $repriced || $installment['stressed'] !== null;
 
@@ -360,7 +336,6 @@ final class Solvency
                 'items' => $items,
                 'stressed' => $repriced ? $stressed : null,
                 'debt' => $debtPrincipal,
-                'replaceable' => $replaceable,
             ];
         }
 
@@ -425,7 +400,6 @@ final class Solvency
             'items' => $items,
             'stressed' => $repriced ? $stressed : null,
             'debt' => $debtPrincipal,
-            'replaceable' => $replaceable,
         ];
     }
 

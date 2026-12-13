@@ -1,4 +1,4 @@
-<section class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5" data-calc-root data-calc-financed="{{ $calculator['ready'] ? (int) $calculator['financed_cents'] : '' }}">
+<section class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5">
     <h2 class="text-lg font-medium text-ink">{{ __('Кредитный калькулятор') }}</h2>
     <p class="mt-1 text-base text-stone-600">{{ __('Информационный расчёт, ничего не сохраняется') }}</p>
     <p class="mt-2 text-base text-stone-600">{{ __('Оценка предложения купить в кредит или лизинг. График считается тем же способом, что при записи нового долга. Первый платёж условно через месяц.') }}</p>
@@ -12,11 +12,11 @@
         <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <label class="block">
                 <span class="text-base text-stone-600">{{ __('Цена') }}</span>
-                <input wire:model.live="calcAmount" data-calc="price" data-money inputmode="decimal" autocomplete="off" placeholder="0,00" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 outline-none focus:border-tide">
+                <input wire:model.live="calcAmount" data-money inputmode="decimal" autocomplete="off" placeholder="0,00" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 outline-none focus:border-tide">
             </label>
             <label class="block">
                 <span class="text-base text-stone-600">{{ __('Первоначальный взнос') }}</span>
-                <input wire:model.live="calcDown" data-calc="down" data-money inputmode="decimal" autocomplete="off" placeholder="{{ __('необязательно') }}" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 outline-none focus:border-tide">
+                <input wire:model.live="calcDown" data-money inputmode="decimal" autocomplete="off" placeholder="{{ __('необязательно') }}" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 outline-none focus:border-tide">
             </label>
         </div>
 
@@ -26,7 +26,7 @@
 
         <label class="block">
             <span class="text-base text-stone-600">{{ __('Срок, месяцев') }}</span>
-            <input wire:model.live="calcMonths" data-calc="months" inputmode="numeric" autocomplete="off" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 outline-none focus:border-tide">
+            <input wire:model.live="calcMonths" inputmode="numeric" autocomplete="off" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 outline-none focus:border-tide">
         </label>
 
         <x-segmented :label="__('Ставка')" :columns="3">
@@ -39,12 +39,12 @@
             <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <label class="block">
                     <span class="text-base text-stone-600">{{ $calcInterest === 'mixed' ? __('Надбавка банка, % годовых') : __('Ставка, % годовых') }}</span>
-                    <input wire:model.live="calcFixed" data-calc="fixed" inputmode="decimal" autocomplete="off" placeholder="2,38" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 outline-none focus:border-tide">
+                    <input wire:model.live="calcFixed" inputmode="decimal" autocomplete="off" placeholder="2,38" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 outline-none focus:border-tide">
                 </label>
                 @if ($calcInterest === 'mixed')
                     <label class="block">
                         <span class="text-base text-stone-600">{{ __('EURIBOR из предложения, %') }}</span>
-                        <input wire:model.live="calcEuribor" data-calc="euribor" inputmode="decimal" autocomplete="off" placeholder="2,477" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 outline-none focus:border-tide">
+                        <input wire:model.live="calcEuribor" inputmode="decimal" autocomplete="off" placeholder="2,477" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 outline-none focus:border-tide">
                     </label>
                 @endif
             </div>
@@ -85,7 +85,7 @@
     <dl class="mt-4 space-y-1.5 text-lg" aria-live="polite">
         <div class="flex items-start justify-between gap-3">
             <dt class="text-stone-700">{{ __('Месячный платёж') }}</dt>
-            <dd class="shrink-0 font-semibold tabular-nums text-ink" data-calc-payment="{{ $calculator['ready'] ? (int) $calculator['burden_cents'] : '' }}">
+            <dd class="shrink-0 font-semibold tabular-nums text-ink">
                 {{ $calculator['ready'] ? money((int) $calculator['burden_cents']) : '—' }}
             </dd>
         </div>
@@ -113,21 +113,6 @@
 
     @if ($calculator['ready'] && $calculator['charge_rate_milli'] !== null)
         <p class="mt-2 text-base text-stone-600">{{ __('Годовая ставка с комиссиями (GPL): :rate%', ['rate' => \App\Models\Debt::formatMilli((int) $calculator['charge_rate_milli'])]) }}</p>
-    @endif
-
-    @if ($calculator['ready'] && $calculator['room_cents'] !== null)
-        @php
-            $leftAfterPayment = (int) $calculator['room_cents'] - (int) $calculator['burden_cents'];
-        @endphp
-        <p class="mt-3 text-base text-stone-700">
-            @if ($calculator['fits'] === true)
-                {{ __('Платёж укладывается в запас после кредитов: да.') }}
-                {{ __('После этого платежа в запасе после кредитов останется :left в месяц.', ['left' => money(max(0, $leftAfterPayment))]) }}
-            @elseif ($calculator['fits'] === false)
-                {{ __('Платёж укладывается в запас после кредитов: нет.') }}
-                {{ __('После этого платежа в запасе после кредитов не останется свободных денег в месяц.') }}
-            @endif
-        </p>
     @endif
 
     @if ($calculator['note'] !== '')
