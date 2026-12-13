@@ -2,7 +2,8 @@
     $tone = $tone ?? 'owe-us';
     $rows = $rows ?? collect();
     $count = $rows->count();
-    $total = $rows->sum(fn ($debt) => $debt->remainingCents());
+    $total = $rows->sum(fn ($debt) => $debt->shownBalanceCents());
+    $balanceNote = $balanceNote ?? __('основная сумма');
     $open = $open ?? false;
     $titleClass = match ($tone) {
         'owe-us' => 'text-emerald-900',
@@ -26,7 +27,7 @@
                 @if ($count === 0)
                     {{ __('Пока пусто — добавьте первый долг') }}
                 @else
-                    {{ $count }} {{ $countLabel }} · {{ __('остаток') }} {{ money($total) }}
+                    {{ $count }} {{ $countLabel }} · {{ $balanceNote }} {{ money($total) }}
                 @endif
             </span>
         </span>

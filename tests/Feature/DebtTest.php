@@ -69,7 +69,8 @@ class DebtTest extends TestCase
             ->assertSeeHtml('md:grid-cols-2')
             ->assertSee('Личные долги — с людьми. Кредиты — банк и лизинг. Нажмите контрагента, чтобы открыть обязательство.')
             ->assertSeeInOrder(['Личные', 'Нам должны', 'Мы должны', 'Кредиты', 'Нам должны', 'Мы должны', 'Inbank'])
-            ->assertSee('705,17 €')
+            ->assertSee('752,61 €')
+            ->assertSee('сумма оставшихся платежей по графику')
             ->assertSee('15.11.2026 · 154,03 €')
             ->assertSee('Оплачено 0 из '.$debt->installments()->count())
             ->assertSee('Кредитный калькулятор')
@@ -88,6 +89,9 @@ class DebtTest extends TestCase
             ->assertSee('Референс платежа')
             ->assertDontSee('Референция')
             ->assertSee('12,90%')
+            ->assertSee('752,61 €')
+            ->assertSee('705,17 €')
+            ->assertSee('сумма оставшихся платежей по графику')
             ->assertSee('141,30 €')
             ->assertSee('15.11.2026')
             ->assertSee('fm-debt-schedule', false)
@@ -118,7 +122,8 @@ class DebtTest extends TestCase
             ->assertSee('Долги')
             ->assertSee('Нам должны')
             ->assertSee('Мы должны')
-            ->assertSee('705,17 €')
+            ->assertSee('752,61 €')
+            ->assertSee('Личные долги — основная сумма. Кредиты — сумма оставшихся платежей.')
             ->assertSee('text-rose-700">Мы должны', false)
             ->call('toggleCategory', $credit->id)
             ->assertSee('Inbank')
@@ -147,13 +152,14 @@ class DebtTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(Debts::class)
-            ->assertSee('563,87 €')
+            ->assertSee('598,58 €')
             ->assertSee('15.12.2026 · 154,03 €')
             ->assertDontSee('15.11.2026');
 
         $this->actingAs($user)
             ->get(route('debts.show', $debt))
             ->assertOk()
+            ->assertSee('598,58 €')
             ->assertSee('563,87 €')
             ->assertDontSee('оплачен')
             ->assertDontSee('15.11.2026')
@@ -172,7 +178,7 @@ class DebtTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(Debts::class)
-            ->assertSee('705,17 €')
+            ->assertSee('752,61 €')
             ->assertSee('15.11.2026 · 154,03 €')
             ->assertDontSee('15.12.2026');
     }

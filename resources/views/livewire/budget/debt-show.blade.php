@@ -9,15 +9,35 @@
     </div>
 
     <section class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5">
+        @php
+            $balanceTip = $debt->kind->value === 'bank'
+                ? $debt->balanceCaption().'. '.__('Это сумма, которую нужно заплатить, если продолжать платить по графику. Основная сумма показана отдельно. Закрыть кредит сегодня — отдельный расчёт.')
+                : __('Остаток личного долга — основная сумма, которую ещё нужно вернуть.');
+        @endphp
         <dl class="fm-debt-summary grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-2 text-lg">
-            <dt class="min-w-0 text-stone-600">{{ __('Остаток') }}</dt>
-            <dd class="text-right font-semibold tabular-nums whitespace-nowrap">{{ money($dailyPosition['total'] ?? $debt->remainingCents()) }}</dd>
-            @if ($dailyPosition)
+            <dt class="min-w-0 text-stone-600" title="{{ $balanceTip }}">
+                <span class="inline-flex items-center gap-1">
+                    {{ __('Остаток') }}
+                    <details class="forecast-tip">
+                        <summary aria-label="{{ __('Пояснение: остаток') }}">i</summary>
+                        <div class="forecast-bubble" role="tooltip">
+                            <dl>{{ $balanceTip }}</dl>
+                        </div>
+                    </details>
+                </span>
+            </dt>
+            <dd class="text-right font-semibold tabular-nums whitespace-nowrap">{{ money($debt->shownBalanceCents()) }}</dd>
+            @if ($debt->kind->value === 'bank')
                 <dt class="min-w-0 text-stone-600">{{ __('Основная сумма') }}</dt>
-                <dd class="text-right tabular-nums whitespace-nowrap">{{ money($dailyPosition['principal']) }}</dd>
+                <dd class="text-right tabular-nums whitespace-nowrap">{{ money($debt->principalShownCents()) }}</dd>
+            @endif
+            @if ($dailyPosition)
                 <dt class="min-w-0 text-stone-600">{{ __('Проценты') }}</dt>
                 <dd class="text-right tabular-nums whitespace-nowrap">{{ money($dailyPosition['accrued']) }}</dd>
             @endif
+        </dl>
+        <p class="mt-2 text-sm text-stone-500">{{ $debt->balanceCaption() }}</p>
+        <dl class="fm-debt-summary mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-2 text-lg">
             <dt class="min-w-0 text-stone-600">{{ __('Ближайший платёж') }}</dt>
             <dd class="text-right tabular-nums">
                 @if ($next)
@@ -107,7 +127,7 @@
                         @else
                             <p class="mt-2 text-base text-stone-600">{{ __('Проценты с') }} {{ ru_pay_date($early['from']) }} {{ __('по сегодня:') }} {{ $early['days'] }} {{ __('дн.') }}, {{ __('ставка') }} {{ $early['rate_label'] }}, {{ __('база') }} {{ $early['day_basis'] }} {{ __('дней. График хранит проценты за месяц, база дней договора не записана, поэтому дни считаются по уже принятой в приложении формуле 360. Ориентировочно, точную сумму подтверждает банк.') }}</p>
                         @endif
-                        <p class="mt-2 text-base text-stone-600">{{ __('Остаток наверху страницы — оставшаяся основная сумма, а не сумма оставшихся платежей. У кредита с графиком плата входит в платёж и добавляется к закрытию только если дата этой строки уже наступила. Итого не больше суммы оставшихся платежей по графику.') }}</p>
+                        <p class="mt-2 text-base text-stone-600">{{ __('Остаток наверху страницы — сумма оставшихся платежей, а не эта сумма закрытия. Основная сумма показана отдельно. У кредита с графиком плата входит в платёж и добавляется к закрытию только если дата этой строки уже наступила. Итого закрытия не больше суммы оставшихся платежей, если эта сумма не меньше основной.') }}</p>
                         @if ($early['capped'])
                             <p class="mt-2 text-base text-stone-600">{{ __('Сумма строк была больше оставшихся платежей, поэтому итого ограничено этой суммой.') }}</p>
                         @endif
@@ -155,7 +175,7 @@
                     <form wire:submit="saveBalance" class="mt-4 space-y-2">
                         <p class="text-base text-stone-600">{{ __('Остаток из приложения кредитора. Проценты обнуляются и снова капают со следующего дня.') }}</p>
                         <label class="block">
-                            <span class="text-base text-stone-600">{{ __('Остаток') }}</span>
+                            <span class="text-base text-stone-600">{{ __('Основная сумма и проценты') }}</span>
                             <input wire:model="balanceTotal" data-money inputmode="decimal" autocomplete="off" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 outline-none focus:border-tide {{ $errors->has('balanceTotal') ? 'field-invalid' : '' }}">
                         </label>
                         @error('balanceTotal') <p class="text-base text-rose-700">{{ $message }}</p> @enderror

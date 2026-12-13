@@ -60,8 +60,8 @@ final class EarlyPayoff
                 'interest_cents' => $position['accrued'],
                 'fee_cents' => $fee,
                 'schedule_left_cents' => $scheduleLeft,
-                'total_cents' => $this->cappedTotal($raw, $scheduleLeft),
-                'capped' => $scheduleLeft > 0 && $raw > $scheduleLeft,
+                'total_cents' => $this->cappedTotal($raw, $scheduleLeft, $position['principal']),
+                'capped' => $this->capsTotal($raw, $scheduleLeft, $position['principal']),
                 'approximate' => false,
                 'daily' => true,
             ];
@@ -81,8 +81,8 @@ final class EarlyPayoff
             'interest_cents' => $interest,
             'fee_cents' => $fee,
             'schedule_left_cents' => $scheduleLeft,
-            'total_cents' => $this->cappedTotal($raw, $scheduleLeft),
-            'capped' => $scheduleLeft > 0 && $raw > $scheduleLeft,
+            'total_cents' => $this->cappedTotal($raw, $scheduleLeft, $principal),
+            'capped' => $this->capsTotal($raw, $scheduleLeft, $principal),
             'approximate' => true,
             'daily' => false,
         ];
@@ -349,13 +349,22 @@ final class EarlyPayoff
         return $left;
     }
 
-    private function cappedTotal(int $raw, int $scheduleLeft): int
+    /**
+     * Cap only when the remaining payments still cover the principal.
+     * A shorter schedule sum would otherwise look like a full payoff and drop the rest of the principal.
+     */
+    private function cappedTotal(int $raw, int $scheduleLeft, int $principalCents): int
     {
-        if ($scheduleLeft > 0 && $raw > $scheduleLeft) {
+        if ($this->capsTotal($raw, $scheduleLeft, $principalCents)) {
             return $scheduleLeft;
         }
 
         return $raw;
+    }
+
+    private function capsTotal(int $raw, int $scheduleLeft, int $principalCents): bool
+    {
+        return $scheduleLeft > 0 && $raw > $scheduleLeft && $scheduleLeft >= $principalCents;
     }
 
     private function next(Debt $debt, ?Transaction $ignore = null): ?DebtInstallment
