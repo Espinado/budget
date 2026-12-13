@@ -10,9 +10,32 @@
 
     <section class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5">
         @php
+            $parts = $debt->kind->value === 'bank' ? $debt->remainingPaymentParts() : null;
             $balanceTip = $debt->kind->value === 'bank'
-                ? $debt->balanceCaption().'. '.__('Это сумма, которую нужно заплатить, если продолжать платить по графику. Основная сумма показана отдельно. Закрыть кредит сегодня — отдельный расчёт.')
+                ? $debt->balanceCaption().'. '.__('Это сумма, которую нужно заплатить, если продолжать платить по графику. Основная сумма в оставшихся платежах, проценты и плата складываются в эту сумму. Закрыть кредит сегодня — отдельный расчёт.')
                 : __('Остаток личного долга — основная сумма, которую ещё нужно вернуть.');
+            $interestTip = ($parts['accrued_today'] ?? false)
+                ? __('Это проценты, которые уже начислены на сегодня. Их ещё не сняли платежом.')
+                : __('Это проценты внутри платежей, которые ещё предстоят, если платить в срок. Это не проценты, которые уже начислены на сегодня.');
+            $paymentPrincipal = (int) ($parts['principal_cents'] ?? 0);
+            $todayPrincipal = $debt->principalShownCents();
+            $sumPrincipal = ($parts['accrued_today'] ?? false) ? $todayPrincipal : $paymentPrincipal;
+            $sumParts = [$sumPrincipal, (int) ($parts['interest_cents'] ?? 0)];
+            if (($parts['fee_cents'] ?? 0) > 0) {
+                $sumParts[] = (int) $parts['fee_cents'];
+            }
+            if (($parts['other_cents'] ?? 0) > 0) {
+                $sumParts[] = (int) $parts['other_cents'];
+            }
+            $sumCents = array_sum($sumParts) - (int) ($parts['paid_cents'] ?? 0);
+            $sumLine = null;
+            if ($parts && $sumCents === $debt->shownBalanceCents()) {
+                $sumLine = implode(' + ', array_map(fn (int $cents): string => money($cents), $sumParts));
+                if ((int) ($parts['paid_cents'] ?? 0) > 0) {
+                    $sumLine .= ' − '.money((int) $parts['paid_cents']);
+                }
+                $sumLine .= ' = '.money($debt->shownBalanceCents());
+            }
         @endphp
         <dl class="fm-debt-summary grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-2 text-lg">
             <dt class="min-w-0 text-stone-600" title="{{ $balanceTip }}">
@@ -27,15 +50,52 @@
                 </span>
             </dt>
             <dd class="text-right font-semibold tabular-nums whitespace-nowrap">{{ money($debt->shownBalanceCents()) }}</dd>
-            @if ($debt->kind->value === 'bank')
+            @if ($parts)
                 <dt class="min-w-0 text-stone-600">{{ __('Основная сумма') }}</dt>
-                <dd class="text-right tabular-nums whitespace-nowrap">{{ money($debt->principalShownCents()) }}</dd>
-            @endif
-            @if ($dailyPosition)
-                <dt class="min-w-0 text-stone-600">{{ __('Проценты') }}</dt>
-                <dd class="text-right tabular-nums whitespace-nowrap">{{ money($dailyPosition['accrued']) }}</dd>
+                <dd class="text-right tabular-nums whitespace-nowrap">{{ money($todayPrincipal) }}</dd>
+                @if (! $parts['accrued_today'] && $paymentPrincipal !== $todayPrincipal)
+                    <dt class="min-w-0 text-stone-600" title="{{ __('Столько основной суммы уходит в оставшиеся платежи. Сейчас основная сумма может быть чуть больше, если последний платёж не закрывает долг целиком.') }}">
+                        <span class="inline-flex items-center gap-1">
+                            {{ __('Основная сумма в оставшихся платежах') }}
+                            <details class="forecast-tip">
+                                <summary aria-label="{{ __('Пояснение: основная сумма в оставшихся платежах') }}">i</summary>
+                                <div class="forecast-bubble" role="tooltip">
+                                    <dl>{{ __('Столько основной суммы уходит в оставшиеся платежи. Сейчас основная сумма может быть чуть больше, если последний платёж не закрывает долг целиком.') }}</dl>
+                                </div>
+                            </details>
+                        </span>
+                    </dt>
+                    <dd class="text-right tabular-nums whitespace-nowrap">{{ money($paymentPrincipal) }}</dd>
+                @endif
+                <dt class="min-w-0 text-stone-600" title="{{ $interestTip }}">
+                    <span class="inline-flex items-center gap-1">
+                        {{ $parts['accrued_today'] ? __('Проценты, уже начисленные') : __('Проценты по оставшимся платежам') }}
+                        <details class="forecast-tip">
+                            <summary aria-label="{{ __('Пояснение: проценты') }}">i</summary>
+                            <div class="forecast-bubble" role="tooltip">
+                                <dl>{{ $interestTip }}</dl>
+                            </div>
+                        </details>
+                    </span>
+                </dt>
+                <dd class="text-right tabular-nums whitespace-nowrap">{{ money($parts['interest_cents']) }}</dd>
+                @if ($parts['fee_cents'] > 0)
+                    <dt class="min-w-0 text-stone-600">{{ __('Плата за обслуживание') }}</dt>
+                    <dd class="text-right tabular-nums whitespace-nowrap">{{ money($parts['fee_cents']) }}</dd>
+                @endif
+                @if ($parts['other_cents'] > 0)
+                    <dt class="min-w-0 text-stone-600">{{ __('Плата за выдачу') }}</dt>
+                    <dd class="text-right tabular-nums whitespace-nowrap">{{ money($parts['other_cents']) }}</dd>
+                @endif
+                @if ($parts['paid_cents'] > 0)
+                    <dt class="min-w-0 text-stone-600">{{ __('Уже оплачено') }}</dt>
+                    <dd class="text-right tabular-nums whitespace-nowrap">− {{ money($parts['paid_cents']) }}</dd>
+                @endif
             @endif
         </dl>
+        @if ($sumLine)
+            <p class="mt-2 text-sm text-stone-600">{{ $sumLine }}</p>
+        @endif
         <p class="mt-2 text-sm text-stone-500">{{ $debt->balanceCaption() }}</p>
         <dl class="fm-debt-summary mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-2 text-lg">
             <dt class="min-w-0 text-stone-600">{{ __('Ближайший платёж') }}</dt>
