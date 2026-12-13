@@ -2,7 +2,7 @@
     <div>
         <x-back-link :href="route('objects.index')">{{ __('← К объектам') }}</x-back-link>
         <h1 class="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{{ __('Карточка объекта') }}</h1>
-        <p class="mt-2 max-w-2xl text-base text-stone-600">{{ __('Карточка связывает существующие долги и категории. Здесь же можно добавить расход, контракт или кредит.') }}</p>
+        <p class="mt-2 max-w-2xl text-base text-stone-600">{{ __('Карточка связывает существующие долги и категории. Здесь же можно добавить расход, контракт или банк / лизинг.') }}</p>
         <p class="mt-2 max-w-2xl text-base text-stone-600">{{ __('Одно название расхода живёт в одном месте.') }}</p>
         @if (session('status'))
             <p class="mt-3 rounded-2xl bg-tide-soft px-4 py-3 text-base text-tide">{{ session('status') }}</p>
@@ -134,7 +134,7 @@
         <div class="grid grid-cols-1 gap-2">
             <button type="button" wire:click="openExpense" class="min-h-14 w-full rounded-2xl bg-white px-4 py-3 text-base font-medium text-ink" style="border:2px solid #0f6e6b">{{ __('Новый расход') }}</button>
             <button type="button" wire:click="openContract" class="min-h-14 w-full rounded-2xl bg-tide-soft px-4 py-3 text-base font-medium text-tide" style="border:2px solid #1c1917">{{ __('Новый контракт') }}</button>
-            <button type="button" wire:click="openCredit" class="min-h-14 w-full rounded-2xl bg-ink px-4 py-3 text-base font-medium" style="border:2px solid #e6f3f2;color:#f3efe6">{{ __('Новый кредит') }}</button>
+            <button type="button" wire:click="openCredit" class="min-h-14 w-full rounded-2xl bg-ink px-4 py-3 text-base font-medium" style="border:2px solid #e6f3f2;color:#f3efe6">{{ __('Банк / лизинг') }}</button>
         </div>
 
         @if ($showExpense)

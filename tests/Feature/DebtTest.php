@@ -67,8 +67,8 @@ class DebtTest extends TestCase
             ->test(Debts::class)
             ->assertSeeHtml('data-multi-open')
             ->assertSeeHtml('md:grid-cols-2')
-            ->assertSee('Личные долги — с людьми. Кредиты — банк и лизинг. Нажмите контрагента, чтобы открыть обязательство.')
-            ->assertSeeInOrder(['Личные', 'Нам должны', 'Мы должны', 'Кредиты', 'Нам должны', 'Мы должны', 'Inbank'])
+            ->assertSee('Личные долги — с людьми. Банк / лизинг — деньги из банка или лизинг. Нажмите контрагента, чтобы открыть обязательство.')
+            ->assertSeeInOrder(['Личные', 'Нам должны', 'Мы должны', 'Банк / лизинг', 'Нам должны', 'Мы должны', 'Inbank'])
             ->assertSee('752,61 €')
             ->assertSee('сумма оставшихся платежей')
             ->assertDontSee('сумма оставшихся платежей по графику')
@@ -371,7 +371,7 @@ class DebtTest extends TestCase
         $markLine = $november->planLines()->where('title', 'Марк')->firstOrFail();
         $this->assertSame(10_100, (int) $markLine->amount_cents);
         $this->assertSame(CashflowType::Expense, $markLine->category->type);
-        $this->assertSame('Кредитные обязательства', $markLine->category->name);
+        $this->assertSame('Банк / лизинг', $markLine->category->name);
         $this->assertNotSame(
             $household->categories()->where('name', 'Кредит')->value('id'),
             $markLine->category_id,

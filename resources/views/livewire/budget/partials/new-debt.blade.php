@@ -3,31 +3,31 @@
         <h2 class="text-lg font-medium">{{ __('Новый долг') }}</h2>
         <button type="button" wire:click="closeNew" class="rounded-full px-3 py-2 text-base text-stone-600">{{ __('Закрыть') }}</button>
     </div>
-    <p class="mt-2 text-base text-stone-600">{{ __('Личный долг — с человеком. Кредит — банк или лизинг. Выданный личный долг сразу списывается с расчётного счёта, взятый — зачисляется на расчётный счёт без дохода.') }}</p>
+    <p class="mt-2 text-base text-stone-600">{{ __('Личный долг — с человеком. Банк / лизинг — деньги из банка или лизинг. Выданный личный долг сразу списывается с расчётного счёта, взятый — зачисляется на расчётный счёт без дохода.') }}</p>
     <form wire:submit="saveNew" class="mt-4 space-y-3">
-        <div class="grid grid-cols-2 gap-2">
-            <button type="button" wire:click="choosePersonal" class="rounded-2xl px-3 py-3 text-base font-medium {{ $newKind === 'personal' ? 'bg-emerald-600 text-white' : 'bg-stone-50 text-stone-700' }}">{{ __('Личный долг') }}</button>
-            <button type="button" wire:click="chooseBank" class="rounded-2xl px-3 py-3 text-base font-medium {{ $newKind === 'bank' ? 'bg-sky-800 text-white' : 'bg-stone-50 text-stone-700' }}">{{ __('Кредит') }}</button>
-        </div>
+        <x-segmented :label="__('Тип долга')">
+            <x-segmented-option wire:click="choosePersonal" :active="$newKind === 'personal'">{{ __('Личный долг') }}</x-segmented-option>
+            <x-segmented-option wire:click="chooseBank" :active="$newKind === 'bank'">{{ __('Банк / лизинг') }}</x-segmented-option>
+        </x-segmented>
 
         @if ($newKind === 'personal')
-            <div class="grid grid-cols-2 gap-2">
-                <button type="button" wire:click="chooseLend" class="rounded-2xl px-3 py-3 text-base font-medium {{ $newDirection === 'lend' ? 'bg-emerald-600 text-white' : 'bg-stone-50 text-stone-700' }}">{{ __('Дали в долг') }}</button>
-                <button type="button" wire:click="chooseBorrow" class="rounded-2xl px-3 py-3 text-base font-medium {{ $newDirection === 'borrow' ? 'bg-rose-600 text-white' : 'bg-stone-50 text-stone-700' }}">{{ __('Взяли в долг') }}</button>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-                <button type="button" wire:click="$set('newMode', 'lump')" class="rounded-2xl px-3 py-3 text-base font-medium {{ $newMode === 'lump' ? 'bg-sky-800 text-white' : 'bg-stone-50 text-stone-700' }}">{{ __('Полный возврат') }}</button>
-                <button type="button" wire:click="$set('newMode', 'parts')" class="rounded-2xl px-3 py-3 text-base font-medium {{ $newMode === 'parts' ? 'bg-sky-800 text-white' : 'bg-stone-50 text-stone-700' }}">{{ __('По частям') }}</button>
-            </div>
+            <x-segmented :label="__('Направление')">
+                <x-segmented-option wire:click="chooseLend" :active="$newDirection === 'lend'">{{ __('Дали в долг') }}</x-segmented-option>
+                <x-segmented-option wire:click="chooseBorrow" :active="$newDirection === 'borrow'">{{ __('Взяли в долг') }}</x-segmented-option>
+            </x-segmented>
+            <x-segmented :label="__('Возврат')">
+                <x-segmented-option wire:click="$set('newMode', 'lump')" :active="$newMode === 'lump'">{{ __('Полный возврат') }}</x-segmented-option>
+                <x-segmented-option wire:click="$set('newMode', 'parts')" :active="$newMode === 'parts'">{{ __('По частям') }}</x-segmented-option>
+            </x-segmented>
         @else
-            <div class="grid grid-cols-2 gap-2">
-                <button type="button" wire:click="$set('newOrigin', 'new')" class="rounded-2xl px-3 py-3 text-base font-medium {{ $newOrigin === 'new' ? 'bg-sky-800 text-white' : 'bg-stone-50 text-stone-700' }}">{{ __('Новый договор') }}</button>
-                <button type="button" wire:click="$set('newOrigin', 'running')" class="rounded-2xl px-3 py-3 text-base font-medium {{ $newOrigin === 'running' ? 'bg-sky-800 text-white' : 'bg-stone-50 text-stone-700' }}">{{ __('Существующий договор') }}</button>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-                <button type="button" wire:click="$set('newProduct', 'loan')" class="rounded-2xl px-3 py-3 text-base font-medium {{ $newProduct === 'loan' ? 'bg-sky-800 text-white' : 'bg-stone-50 text-stone-700' }}">{{ __('Кредит') }}</button>
-                <button type="button" wire:click="$set('newProduct', 'leasing')" class="rounded-2xl px-3 py-3 text-base font-medium {{ $newProduct === 'leasing' ? 'bg-sky-800 text-white' : 'bg-stone-50 text-stone-700' }}">{{ __('Лизинг') }}</button>
-            </div>
+            <x-segmented :label="__('Договор')">
+                <x-segmented-option wire:click="$set('newOrigin', 'new')" :active="$newOrigin === 'new'">{{ __('Новый договор') }}</x-segmented-option>
+                <x-segmented-option wire:click="$set('newOrigin', 'running')" :active="$newOrigin === 'running'">{{ __('Существующий договор') }}</x-segmented-option>
+            </x-segmented>
+            <x-segmented :label="__('Вид')">
+                <x-segmented-option wire:click="$set('newProduct', 'loan')" :active="$newProduct === 'loan'">{{ __('Кредит') }}</x-segmented-option>
+                <x-segmented-option wire:click="$set('newProduct', 'leasing')" :active="$newProduct === 'leasing'">{{ __('Лизинг') }}</x-segmented-option>
+            </x-segmented>
         @endif
 
         <label class="block">
@@ -90,11 +90,11 @@
             </label>
         @endif
         @if ($newKind === 'bank')
-            <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                <button type="button" wire:click="$set('newInterest', 'none')" class="rounded-2xl px-3 py-3 text-base font-medium {{ $newInterest === 'none' ? 'bg-sky-800 text-white' : 'bg-stone-50 text-stone-700' }}">{{ __('Без процентов') }}</button>
-                <button type="button" wire:click="$set('newInterest', 'fixed')" class="rounded-2xl px-3 py-3 text-base font-medium {{ $newInterest === 'fixed' ? 'bg-sky-800 text-white' : 'bg-stone-50 text-stone-700' }}">{{ __('Фиксированная') }}</button>
-                <button type="button" wire:click="$set('newInterest', 'mixed')" class="rounded-2xl px-3 py-3 text-base font-medium {{ $newInterest === 'mixed' ? 'bg-sky-800 text-white' : 'bg-stone-50 text-stone-700' }}">{{ __('С EURIBOR') }}</button>
-            </div>
+            <x-segmented :label="__('Ставка')" :columns="3">
+                <x-segmented-option wire:click="$set('newInterest', 'none')" :active="$newInterest === 'none'">{{ __('Без процентов') }}</x-segmented-option>
+                <x-segmented-option wire:click="$set('newInterest', 'fixed')" :active="$newInterest === 'fixed'">{{ __('Фиксированная') }}</x-segmented-option>
+                <x-segmented-option wire:click="$set('newInterest', 'mixed')" :active="$newInterest === 'mixed'">{{ __('С EURIBOR') }}</x-segmented-option>
+            </x-segmented>
             @if ($newInterest !== 'none')
                 <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <label class="block">
@@ -110,11 +110,11 @@
                 </div>
             @endif
             @if ($newInterest === 'mixed')
-                <div class="grid grid-cols-3 gap-2">
-                    <button type="button" wire:click="$set('newTenor', '3')" class="rounded-2xl px-3 py-3 text-base font-medium {{ $newTenor === '3' ? 'bg-sky-800 text-white' : 'bg-stone-50 text-stone-700' }}">{{ __('3 месяца') }}</button>
-                    <button type="button" wire:click="$set('newTenor', '6')" class="rounded-2xl px-3 py-3 text-base font-medium {{ $newTenor === '6' ? 'bg-sky-800 text-white' : 'bg-stone-50 text-stone-700' }}">{{ __('6 месяцев') }}</button>
-                    <button type="button" wire:click="$set('newTenor', '12')" class="rounded-2xl px-3 py-3 text-base font-medium {{ $newTenor === '12' ? 'bg-sky-800 text-white' : 'bg-stone-50 text-stone-700' }}">{{ __('12 месяцев') }}</button>
-                </div>
+                <x-segmented :label="__('Срок EURIBOR')" :columns="3">
+                    <x-segmented-option wire:click="$set('newTenor', '3')" :active="$newTenor === '3'">{{ __('3 месяца') }}</x-segmented-option>
+                    <x-segmented-option wire:click="$set('newTenor', '6')" :active="$newTenor === '6'">{{ __('6 месяцев') }}</x-segmented-option>
+                    <x-segmented-option wire:click="$set('newTenor', '12')" :active="$newTenor === '12'">{{ __('12 месяцев') }}</x-segmented-option>
+                </x-segmented>
                 <label class="block">
                     <span class="text-base text-stone-600">{{ __('Дата следующей смены ставки') }}</span>
                     <x-date-input wire:model.live="newReset" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 outline-none focus:border-tide {{ $errors->has('newReset') ? 'field-invalid' : '' }}" />

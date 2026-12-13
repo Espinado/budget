@@ -11,7 +11,7 @@ enum DebtKind: string
     {
         return match ($this) {
             self::Personal => __('Личные долги'),
-            self::Bank => __('Кредиты'),
+            self::Bank => __('Банк / лизинг'),
         };
     }
 }

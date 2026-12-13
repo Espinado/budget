@@ -1111,8 +1111,8 @@ final class DebtBook
     {
         $type = $direction === DebtDirection::Lend ? CashflowType::Income : CashflowType::Expense;
         $names = match (true) {
-            $kind === DebtKind::Personal => ['Личные долги', $direction === DebtDirection::Lend ? 'Дебитовые обязательства' : 'Кредитные обязательства'],
-            default => ['Кредитные обязательства'],
+            $kind === DebtKind::Personal => ['Личные долги', $direction === DebtDirection::Lend ? 'Дебитовые обязательства' : 'Банк / лизинг', 'Кредитные обязательства'],
+            default => ['Банк / лизинг', 'Кредитные обязательства'],
         };
         $category = $household->categories()
             ->whereIn('name', $names)

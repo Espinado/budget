@@ -140,7 +140,7 @@ trait RecordsDebt
         }
 
         if (! in_array($this->newKind, ['personal', 'bank'], true)) {
-            throw ValidationException::withMessages(['newKind' => __('Выберите личный долг или кредит.')]);
+            throw ValidationException::withMessages(['newKind' => __('Выберите личный долг или банк / лизинг.')]);
         }
 
         if ($running) {
