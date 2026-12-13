@@ -23,17 +23,13 @@ class Debts extends Component
     use PresentsDayFirstDates;
     use RecordsDebt;
 
-    public string $calcOrigin = 'new';
-
     public string $calcProduct = 'loan';
 
     public string $calcAmount = '';
 
+    public string $calcDown = '';
+
     public string $calcMonths = '12';
-
-    public string $calcDate = '';
-
-    public string $calcEnd = '';
 
     public string $calcInterest = 'none';
 
@@ -42,8 +38,6 @@ class Debts extends Component
     public string $calcEuribor = '';
 
     public string $calcTenor = '3';
-
-    public string $calcReset = '';
 
     public string $calcResidual = '';
 
@@ -56,7 +50,9 @@ class Debts extends Component
 
     public function createDebtFromCalculator(): void
     {
-        if (! $this->calculatorQuote()['ready']) {
+        $quote = $this->calculatorQuote();
+
+        if (! $quote['ready']) {
             return;
         }
 
@@ -64,17 +60,17 @@ class Debts extends Component
         $this->newKind = 'bank';
         $this->newDirection = 'borrow';
         $this->newMode = 'parts';
-        $this->newOrigin = $this->calcOrigin === 'running' ? 'running' : 'new';
+        $this->newOrigin = 'new';
         $this->newProduct = $this->calcProduct === 'leasing' ? 'leasing' : 'loan';
-        $this->newAmount = $this->calcAmount;
+        $this->newAmount = Money::toInput((int) $quote['financed_cents']);
         $this->newMonths = $this->calcMonths;
-        $this->newDate = $this->calcDate;
-        $this->newEnd = $this->calcEnd;
+        $this->newDate = '';
+        $this->newEnd = '';
         $this->newInterest = in_array($this->calcInterest, ['none', 'fixed', 'mixed'], true) ? $this->calcInterest : 'none';
         $this->newFixed = $this->calcFixed;
         $this->newEuribor = $this->calcEuribor;
         $this->newTenor = in_array($this->calcTenor, ['3', '6', '12'], true) ? $this->calcTenor : '3';
-        $this->newReset = $this->calcReset;
+        $this->newReset = '';
         $this->newResidual = $this->newProduct === 'leasing' ? $this->calcResidual : '';
         $this->newMonthlyFee = $this->calcMonthlyFee;
         $this->newIssuanceFee = $this->calcIssuanceFee;
@@ -90,11 +86,11 @@ class Debts extends Component
      */
     protected function dayFirstDateFields(): array
     {
-        return ['newDate', 'newEnd', 'newReset', 'calcDate', 'calcEnd', 'calcReset'];
+        return ['newDate', 'newEnd', 'newReset'];
     }
 
     /**
-     * @return array{ready: bool, note: string, rate_note: string, payment_cents: ?int, last_payment_cents: ?int, total_cents: ?int, overpayment_cents: ?int, payment_differs: bool, rows: list<array{sequence: int, due_on: ?string, principal_before_cents: int, principal_cents: int, interest_cents: int, other_cents: int, fee_cents: int, total_cents: int}>}
+     * @return array{ready: bool, note: string, rate_note: string, financed_cents: ?int, down_cents: int, payment_cents: ?int, burden_cents: ?int, burden_tenths: ?int, last_payment_cents: ?int, total_cents: ?int, overpayment_cents: ?int, payment_differs: bool, room_cents: ?int, fits: ?bool, rows: list<array{sequence: int, due_on: ?string, principal_before_cents: int, principal_cents: int, interest_cents: int, other_cents: int, fee_cents: int, total_cents: int}>}
      */
     public function calculatorQuote(): array
     {
@@ -102,20 +98,41 @@ class Debts extends Component
             'ready' => false,
             'note' => '',
             'rate_note' => '',
+            'financed_cents' => null,
+            'down_cents' => 0,
             'payment_cents' => null,
+            'burden_cents' => null,
+            'burden_tenths' => null,
             'last_payment_cents' => null,
             'total_cents' => null,
             'overpayment_cents' => null,
             'payment_differs' => false,
+            'room_cents' => null,
+            'fits' => null,
             'rows' => [],
         ];
 
-        $principal = Money::toCents($this->calcAmount);
+        $price = Money::toCents($this->calcAmount);
 
-        if ($principal === null || $principal <= 0) {
+        if ($price === null || $price <= 0) {
             return $blank;
         }
 
+        $down = trim($this->calcDown) === '' ? 0 : Money::toCents($this->calcDown);
+
+        if ($down === null || $down < 0) {
+            $blank['note'] = __('Сумма в евро, до двух знаков после запятой.');
+
+            return $blank;
+        }
+
+        if ($down >= $price) {
+            $blank['note'] = __('Первоначальный взнос должен быть меньше цены.');
+
+            return $blank;
+        }
+
+        $principal = $price - $down;
         $fixed = $this->calcInterest === 'none' ? 0 : Debt::milliFromInput($this->calcFixed);
         $euribor = $this->calcInterest === 'mixed' ? Debt::milliFromInput($this->calcEuribor) : 0;
 
@@ -131,30 +148,9 @@ class Debts extends Component
             return $blank;
         }
 
-        $due = $this->parseDate($this->calcDate);
+        $months = (int) $this->calcMonths;
 
-        if (trim($this->calcDate) !== '' && $due === null) {
-            $blank['note'] = __('Дата выглядит неверно.');
-
-            return $blank;
-        }
-
-        if ($due !== null && $due->lt($this->currentStart())) {
-            $blank['note'] = __('Дата в прошлом месяце недоступна.');
-
-            return $blank;
-        }
-
-        $running = $this->calcOrigin === 'running';
-        $months = $running ? $this->paymentCount($due, $this->parseDate($this->calcEnd)) : (int) $this->calcMonths;
-
-        if ($running && $months === null) {
-            $blank['note'] = __('Укажите дату следующего платежа и дату окончания из банка.');
-
-            return $blank;
-        }
-
-        if (! $running && ($months < 1 || $months > 600 || ! preg_match('/^\d+$/', trim($this->calcMonths)))) {
+        if ($months < 1 || $months > 600 || ! preg_match('/^\d+$/', trim($this->calcMonths))) {
             $blank['note'] = __('Укажите срок от 1 до 600 месяцев.');
 
             return $blank;
@@ -173,19 +169,21 @@ class Debts extends Component
         }
 
         if ($residual >= $principal) {
-            $blank['note'] = __('Выкуп должен быть меньше суммы долга.');
+            $blank['note'] = __('Выкуп должен быть меньше финансируемой суммы.');
 
             return $blank;
         }
 
         $annual = (int) $fixed + (int) $euribor;
+        $from = CarbonImmutable::now('Europe/Riga')->startOfDay();
+        $due = $from->addMonthNoOverflow();
         $quote = app(DebtBook::class)->quote(
             $principal,
             'parts',
             $months,
             $due,
             $annual,
-            CarbonImmutable::now('Europe/Riga')->startOfDay(),
+            $from,
             $monthlyFee,
             $issuanceFee,
             $residual,
@@ -195,6 +193,10 @@ class Debts extends Component
             return $blank;
         }
 
+        $first = $quote['rows'][0];
+        $burden = (int) $first['total_cents'] - (int) $first['other_cents'];
+        $solvency = app(Solvency::class)->assess($this->household(), $burden);
+        $income = $solvency['income'];
         $rateNote = $this->calcInterest === 'mixed'
             ? __('Ставка').' '.Debt::formatMilli((int) $fixed).'% + EURIBOR '.Debt::formatMilli((int) $euribor).'% = '.Debt::formatMilli($annual).'% '.__('годовых.')
             : __('Ставка').' '.Debt::formatMilli($annual).'% '.__('годовых.');
@@ -203,11 +205,17 @@ class Debts extends Component
             'ready' => true,
             'note' => $rateNote,
             'rate_note' => $rateNote,
+            'financed_cents' => $principal,
+            'down_cents' => $down,
             'payment_cents' => $quote['payment_cents'],
+            'burden_cents' => $burden,
+            'burden_tenths' => $income !== null && $income > 0 ? (int) round($burden * 1000 / $income) : null,
             'last_payment_cents' => $quote['last_payment_cents'],
-            'total_cents' => $quote['total_cents'],
+            'total_cents' => $quote['total_cents'] + $down,
             'overpayment_cents' => $quote['overpayment_cents'],
-            'payment_differs' => $quote['last_payment_cents'] !== $quote['payment_cents'],
+            'payment_differs' => $quote['last_payment_cents'] !== $quote['payment_cents'] || $burden !== $quote['payment_cents'],
+            'room_cents' => $solvency['room_cents'],
+            'fits' => $solvency['fits'],
             'rows' => $quote['rows'],
         ];
     }

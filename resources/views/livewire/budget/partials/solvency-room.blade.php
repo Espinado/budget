@@ -54,12 +54,12 @@
             }
 
             function readLoan() {
-                var principal = document.querySelector('[data-calc="principal"]');
+                var financed = document.querySelector('[data-calc-financed]');
                 var paymentNode = document.querySelector('[data-calc-payment]');
-                if (!principal || !paymentNode) return null;
-                var amount = parseCents(principal.value);
+                if (!financed || !paymentNode) return null;
+                var amount = Number(financed.getAttribute('data-calc-financed'));
                 var payment = Number(paymentNode.getAttribute('data-calc-payment'));
-                if (amount === null || !payment) return null;
+                if (!amount || !payment) return null;
                 return { amount: amount, payment: payment };
             }
 
