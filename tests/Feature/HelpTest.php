@@ -71,6 +71,7 @@ class HelpTest extends TestCase
             ->assertSee('Ниже основная сумма в платежах, проценты по оставшимся платежам и плата, если она есть.')
             ->assertSee('Значок «i» у остатка показывает, как эти суммы складываются, с числами.')
             ->assertSee('Значок «i» у остатка показывает эти суммы вместе, с числами.')
+            ->assertSee('Значок «i» у процентов показывает этот расчёт.')
             ->assertDontSee('Эти строки складываются в остаток.')
             ->assertDontSee('Если последний платёж не закрывает долг целиком, основная сумма в оставшихся платежах показана отдельно.')
             ->assertSee('основная сумма долга уменьшается только на основную часть платежа')
@@ -165,6 +166,7 @@ class HelpTest extends TestCase
             ->assertSee('Procenti, kas jau uzkrāti šodien, šajā atlikumā neietilpst.', false)
             ->assertSee('Zemāk ir pamatsumma maksājumos, procenti atlikušajos maksājumos un maksa, ja tā ir.', false)
             ->assertSee('Zīme «i» pie atlikuma rāda, kā šīs summas saskaitās, ar skaitļiem.', false)
-            ->assertSee('Zīme «i» pie atlikuma rāda šīs summas kopā, ar skaitļiem.', false);
+            ->assertSee('Zīme «i» pie atlikuma rāda šīs summas kopā, ar skaitļiem.', false)
+            ->assertSee('Zīme «i» pie procentiem rāda šo aprēķinu.', false);
     }
 }
