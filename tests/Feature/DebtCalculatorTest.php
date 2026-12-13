@@ -280,7 +280,8 @@ class DebtCalculatorTest extends TestCase
             ->assertSee('13 437,50 €')
             ->assertSee('202,15 €')
             ->assertSee('Годовая ставка с комиссиями (GPL): 9,56%')
-            ->assertSee('16 980,81 €');
+            ->assertSee('16 980,81 €')
+            ->assertSee('4 480,81 €');
 
         app()->setLocale('lv');
 

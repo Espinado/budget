@@ -981,7 +981,7 @@ final class DebtBook
             'payment_cents' => (int) $rows[0]['total_cents'],
             'last_payment_cents' => (int) $rows[array_key_last($rows)]['total_cents'],
             'total_cents' => $total,
-            'overpayment_cents' => $total - $principalCents,
+            'overpayment_cents' => $total - $received,
             'charge_rate_milli' => app(CreditCalculator::class)->chargeRateMilli($received, $payments),
             'rows' => $rows,
         ];

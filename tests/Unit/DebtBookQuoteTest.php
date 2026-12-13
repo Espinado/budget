@@ -27,6 +27,7 @@ class DebtBookQuoteTest extends TestCase
         $this->assertNotNull($quote);
         $this->assertSame(20_215, $quote['payment_cents']);
         $this->assertSame(9_560, $quote['charge_rate_milli']);
+        $this->assertSame(448_081, $quote['overpayment_cents']);
         $this->assertSame(0, (int) $quote['rows'][0]['other_cents']);
     }
 }
