@@ -33,6 +33,7 @@ class DebtCalculatorTest extends TestCase
             ->assertSee('Первоначальный взнос')
             ->assertSee('Лизинг')
             ->assertSee('Разовая комиссия')
+            ->assertSee('Комиссия входит в сумму кредита')
             ->assertDontSee('Новый договор')
             ->assertDontSee('Существующий договор')
             ->assertDontSee('Сколько осталось основной суммы')
@@ -50,6 +51,7 @@ class DebtCalculatorTest extends TestCase
             ->assertSee('Kredīta kalkulators', false)
             ->assertSee('Informatīvs aprēķins, nekas netiek saglabāts', false)
             ->assertSee('Pirmā iemaksa', false)
+            ->assertSee('Komisija ietilpst kredīta summā', false)
             ->assertDontSee('Esošs līgums', false)
             ->assertDontSee('Faktiskā slodze', false)
             ->assertDontSee('Rezerve jaunam maksājumam', false);
@@ -253,6 +255,71 @@ class DebtCalculatorTest extends TestCase
             ->assertSet('newCounterparty', '')
             ->assertSee('Новый долг')
             ->assertSee('Банк / лизинг');
+
+        $this->assertSame($before, Debt::query()->count());
+    }
+
+    public function test_a_capitalized_longo_fee_quotes_the_financed_payment_and_the_charge_rate(): void
+    {
+        $this->seed(DemoBudgetSeeder::class);
+        $this->travelTo(CarbonImmutable::parse('2026-12-13 12:00:00', 'Europe/Riga'));
+        $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
+
+        Livewire::actingAs($user)
+            ->test(Debts::class)
+            ->set('calcProduct', 'loan')
+            ->set('calcInterest', 'fixed')
+            ->set('calcAmount', '12 500,00')
+            ->set('calcDown', '0')
+            ->set('calcMonths', '84')
+            ->set('calcFixed', '6,90')
+            ->set('calcIssuanceFee', '937,50')
+            ->assertSee('12 500,00 €')
+            ->assertSee('188,05 €')
+            ->set('calcFeeInLoan', true)
+            ->assertSee('13 437,50 €')
+            ->assertSee('202,15 €')
+            ->assertSee('Годовая ставка с комиссиями (GPL): 9,56%')
+            ->assertSee('16 980,81 €');
+
+        app()->setLocale('lv');
+
+        Livewire::actingAs($user)
+            ->test(Debts::class)
+            ->set('calcProduct', 'loan')
+            ->set('calcInterest', 'fixed')
+            ->set('calcAmount', '12 500,00')
+            ->set('calcMonths', '84')
+            ->set('calcFixed', '6,90')
+            ->set('calcIssuanceFee', '937,50')
+            ->set('calcFeeInLoan', true)
+            ->assertSee('Gada procentu likme ar komisijām (GPL): 9,56%');
+
+        app()->setLocale('ru');
+    }
+
+    public function test_create_debt_from_a_capitalized_fee_fills_the_financed_amount_and_clears_the_issuance_fee(): void
+    {
+        $this->seed(DemoBudgetSeeder::class);
+        $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
+        $before = Debt::query()->count();
+
+        Livewire::actingAs($user)
+            ->test(Debts::class)
+            ->set('calcProduct', 'loan')
+            ->set('calcInterest', 'fixed')
+            ->set('calcAmount', '12 500,00')
+            ->set('calcDown', '0')
+            ->set('calcMonths', '84')
+            ->set('calcFixed', '6,90')
+            ->set('calcIssuanceFee', '937,50')
+            ->set('calcFeeInLoan', true)
+            ->call('createDebtFromCalculator')
+            ->assertSet('showNew', true)
+            ->assertSet('newAmount', '13437,50')
+            ->assertSet('newIssuanceFee', '')
+            ->assertSet('newMonths', '84')
+            ->assertSet('newFixed', '6,90');
 
         $this->assertSame($before, Debt::query()->count());
     }

@@ -119,7 +119,8 @@ class HelpTest extends TestCase
             ->assertSee('Добавить запись в бюджет» создаёт новую строку плана')
             ->assertSee('Кнопки стоят вверху плана')
             ->assertSee('На телефоне график карточками, на компьютере — таблица')
-            ->assertSee('aria-label="Наверх"', false);
+            ->assertSee('aria-label="Наверх"', false)
+            ->assertSee('Если включено «Комиссия входит в сумму кредита», разовая комиссия прибавляется к финансируемой сумме');
 
         $this->get('/register')
             ->assertOk()
@@ -138,5 +139,10 @@ class HelpTest extends TestCase
             ->assertOk()
             ->assertSee('href="'.route('help').'"', false)
             ->assertSee('>Помощь<', false);
+
+        $this->withHeader('Accept-Language', 'lv')
+            ->get('/help')
+            ->assertOk()
+            ->assertSee('Ja ieslēgts «Komisija ietilpst kredīta summā», vienreizējā komisija tiek pieskaitīta finansējamajai summai', false);
     }
 }

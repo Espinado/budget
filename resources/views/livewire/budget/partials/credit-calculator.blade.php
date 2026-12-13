@@ -75,6 +75,11 @@
                 <input wire:model.live="calcIssuanceFee" data-money inputmode="decimal" autocomplete="off" placeholder="{{ __('необязательно') }}" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 outline-none focus:border-tide">
             </label>
         </div>
+
+        <label class="flex items-start gap-2 text-base text-stone-700">
+            <input type="checkbox" wire:model.live="calcFeeInLoan" class="mt-1 h-5 w-5 accent-tide">
+            <span>{{ __('Комиссия входит в сумму кредита') }}</span>
+        </label>
     </div>
 
     <dl class="mt-4 space-y-1.5 text-lg" aria-live="polite">
@@ -182,6 +187,6 @@
             </div>
         </details>
         <button type="button" wire:click="createDebtFromCalculator" class="mt-4 w-full rounded-2xl bg-sky-800 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Создать долг с этими условиями') }}</button>
-        <p class="mt-2 text-base text-stone-600">{{ __('Кнопка открывает форму нового долга. В сумму попадает цена минус первоначальный взнос. Банк, договор и дату там ещё нужно указать. Долг не записывается.') }}</p>
+        <p class="mt-2 text-base text-stone-600">{{ __('Кнопка открывает форму нового долга. В сумму попадает финансируемая сумма. Если комиссия входит в сумму кредита, она уже внутри этой суммы, и поле платы за выдачу остаётся пустым. Банк, договор и дату там ещё нужно указать. Долг не записывается.') }}</p>
     @endif
 </section>
