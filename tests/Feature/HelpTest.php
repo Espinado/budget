@@ -102,8 +102,9 @@ class HelpTest extends TestCase
             ->assertSee('у этого долга')
             ->assertDontSee('контрагента')
             ->assertSee('Дата окончания договора остаётся')
-            ->assertSee('Новая ставка действует с ближайшего неоплаченного платежа')
-            ->assertSee('сумма может стать больше или меньше')
+            ->assertSee('В «Изменить условия» указывают дату смены')
+            ->assertSee('проценты за месяц не делятся по дням')
+            ->assertSee('Сумма может стать больше или меньше')
             ->assertSee('← К бюджету')
             ->assertSee('На телефоне график карточками, на компьютере — таблица')
             ->assertSee('Внизу на любом экране, в том числе на широком, табы: План, Категории, Счета и Ещё')
@@ -143,6 +144,7 @@ class HelpTest extends TestCase
         $this->withHeader('Accept-Language', 'lv')
             ->get('/help')
             ->assertOk()
-            ->assertSee('Ja ieslēgts «Komisija ietilpst kredīta summā», vienreizējā komisija tiek pieskaitīta finansējamajai summai', false);
+            ->assertSee('Ja ieslēgts «Komisija ietilpst kredīta summā», vienreizējā komisija tiek pieskaitīta finansējamajai summai', false)
+            ->assertSee('Sadaļā «Mainīt nosacījumus» norāda maiņas datumu', false);
     }
 }

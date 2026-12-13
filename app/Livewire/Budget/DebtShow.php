@@ -61,6 +61,8 @@ class DebtShow extends Component
 
     public string $rateEuribor = '';
 
+    public string $conditionOn = '';
+
     public string $feeMonthly = '';
 
     public string $feeIssuance = '';
@@ -90,6 +92,7 @@ class DebtShow extends Component
         $debt = $this->debt();
         $this->fillRates($debt);
         $this->fillFees($debt);
+        $this->fillConditionDate($debt);
         $this->resetErrorBag();
         $this->editingConditions = true;
     }
@@ -102,23 +105,24 @@ class DebtShow extends Component
     public function saveConditions(DebtBook $book): void
     {
         $debt = $this->debt();
+        $effectiveOn = $this->conditionDate();
         $fees = $this->feeChange($debt);
         $rates = $this->rateChange($debt);
 
         $status = [];
 
         if ($fees['changed']) {
-            $feeResult = $book->changeFees($debt, $fees['monthly'], $fees['issuance']);
+            $feeResult = $book->changeFees($debt, $fees['monthly'], $fees['issuance'], $effectiveOn);
             $debt->refresh();
-            FamilyActivity::tell($debt->household, auth()->user()->name.__(': платы ').$debt->counterparty.__(' обновлены'));
-            $status[] = $feeResult === 'last'
-                ? __('Платы сохранены. Это последний платёж, его сумма не меняется.')
-                : __('Платы сохранены. Ближайший платёж остаётся, со следующего месяца плата новая.');
+            FamilyActivity::tell($debt->household, auth()->user()->name.__(': платы ').$debt->counterparty.__(' обновлены с ').ru_pay_date($effectiveOn));
+            $status[] = $feeResult === 'held' || $feeResult === 'last'
+                ? __('Платы сохранены. Платежи раньше этой даты не меняются.')
+                : __('Платы сохранены. С платежа в эту дату или позже плата новая.');
         }
 
-        $result = $book->changeRate($debt->fresh(), $rates['fixed'] + $rates['euribor'], $rates['fixed'], $rates['euribor']);
+        $result = $book->changeRate($debt->fresh(), $rates['fixed'] + $rates['euribor'], $rates['fixed'], $rates['euribor'], $effectiveOn);
         $debt->refresh();
-        $rateStatus = $this->rateStatus($debt, $result);
+        $rateStatus = $this->rateStatus($debt, $result, $effectiveOn);
 
         if ($rateStatus !== null && $result !== 'same') {
             $status[] = $rateStatus;
@@ -188,10 +192,11 @@ class DebtShow extends Component
             return;
         }
 
-        $result = $book->changeRate($debt, $rates['fixed'] + $rates['euribor'], $rates['fixed'], $rates['euribor']);
+        $effectiveOn = $this->conditionDate();
+        $result = $book->changeRate($debt, $rates['fixed'] + $rates['euribor'], $rates['fixed'], $rates['euribor'], $effectiveOn);
         $debt->refresh();
         $this->fillRates($debt);
-        $status = $this->rateStatus($debt, $result);
+        $status = $this->rateStatus($debt, $result, $effectiveOn);
 
         if ($status !== null) {
             session()->flash('status', $status);
@@ -209,13 +214,13 @@ class DebtShow extends Component
             return;
         }
 
-        $feeResult = $book->changeFees($debt, $fees['monthly'], $fees['issuance']);
+        $feeResult = $book->changeFees($debt, $fees['monthly'], $fees['issuance'], $this->conditionDate());
         $debt->refresh();
         $this->fillFees($debt);
         FamilyActivity::tell($debt->household, auth()->user()->name.__(': платы ').$debt->counterparty.__(' обновлены'));
-        session()->flash('status', $feeResult === 'last'
-            ? __('Платы сохранены. Это последний платёж, его сумма не меняется.')
-            : __('Платы сохранены. Ближайший платёж остаётся, со следующего месяца плата новая.'));
+        session()->flash('status', $feeResult === 'held' || $feeResult === 'last'
+            ? __('Платы сохранены. Платежи раньше этой даты не меняются.')
+            : __('Платы сохранены. С платежа в эту дату или позже плата новая.'));
     }
 
     public function startPay(): void
@@ -464,7 +469,7 @@ class DebtShow extends Component
      */
     protected function dayFirstDateFields(): array
     {
-        return ['operationDate'];
+        return ['operationDate', 'conditionOn'];
     }
 
     public function rateHint(): ?string
@@ -497,7 +502,7 @@ class DebtShow extends Component
             return null;
         }
 
-        $first = app(DebtBook::class)->pricedTail($debt, $fixed + $euribor)[0] ?? null;
+        $first = app(DebtBook::class)->pricedTail($debt, $fixed + $euribor, $this->parsedConditionDate())[0] ?? null;
 
         if ($first === null) {
             return null;
@@ -517,6 +522,7 @@ class DebtShow extends Component
         $debt = $this->debt();
         $this->fillRates($debt);
         $this->fillFees($debt);
+        $this->conditionOn = '';
         $this->resetErrorBag();
         $this->editingConditions = false;
     }
@@ -579,7 +585,7 @@ class DebtShow extends Component
         ];
     }
 
-    private function rateStatus(Debt $debt, string $result): ?string
+    private function rateStatus(Debt $debt, string $result, ?CarbonImmutable $effectiveOn = null): ?string
     {
         if ($result === 'paid') {
             return __('Этот долг уже выплачен.');
@@ -589,21 +595,67 @@ class DebtShow extends Component
             return __('Ставка сохранена.');
         }
 
+        $from = $effectiveOn === null ? '' : ' '.__('с').' '.ru_pay_date($effectiveOn);
+        $nearest = $this->nearestUnpaidDue($debt);
+        $startsNow = $effectiveOn === null || $nearest === null || $nearest >= $effectiveOn->toDateString();
+
         if ($result === 'rebuilt') {
-            return __('График пересчитан с ближайшего платежа. Дата окончания та же.');
+            return $startsNow
+                ? __('График пересчитан с ближайшего платежа. Дата окончания та же.')
+                : __('График пересчитан с платежа в эту дату или позже. Дата окончания та же.');
         }
 
         if ($result === 'daily') {
-            FamilyActivity::tell($debt->household, auth()->user()->name.__(': ставка ').$debt->counterparty.__(' теперь ').$debt->rateLabel());
+            FamilyActivity::tell($debt->household, auth()->user()->name.__(': ставка ').$debt->counterparty.__(' теперь ').$debt->rateLabel().$from);
 
             return __('Ставка сохранена. Дальше проценты капают по новой ставке.');
         }
 
-        FamilyActivity::tell($debt->household, auth()->user()->name.__(': ставка ').$debt->counterparty.__(' теперь ').$debt->rateLabel());
+        if ($result === 'held') {
+            FamilyActivity::tell($debt->household, auth()->user()->name.__(': ставка ').$debt->counterparty.__(' теперь ').$debt->rateLabel().$from);
 
-        return $result === 'last'
-            ? __('Ставка сохранена. Это последний платёж, его сумма не меняется.')
-            : __('Ставка сохранена. Ближайший платёж пересчитан по новой ставке, дата окончания та же.');
+            return __('Ставка сохранена. Платежи раньше этой даты не меняются.');
+        }
+
+        FamilyActivity::tell($debt->household, auth()->user()->name.__(': ставка ').$debt->counterparty.__(' теперь ').$debt->rateLabel().$from);
+
+        if ($result === 'last') {
+            return __('Ставка сохранена. Это последний платёж, его сумма не меняется.');
+        }
+
+        return $startsNow
+            ? __('Ставка сохранена. Ближайший платёж пересчитан по новой ставке, дата окончания та же.')
+            : __('Ставка сохранена. Платежи раньше этой даты остаются, с платежа в эту дату или позже сумма новая, дата окончания та же.');
+    }
+
+    private function conditionDate(): CarbonImmutable
+    {
+        if (trim($this->conditionOn) === '') {
+            $this->fillConditionDate($this->debt());
+        }
+
+        $date = $this->parsedConditionDate();
+
+        if ($date === null) {
+            throw ValidationException::withMessages([
+                'conditionOn' => __('Укажите дату смены условий.'),
+            ]);
+        }
+
+        return $date;
+    }
+
+    private function parsedConditionDate(): ?CarbonImmutable
+    {
+        return AppDate::parse($this->conditionOn);
+    }
+
+    private function nearestUnpaidDue(Debt $debt): ?string
+    {
+        $debt->loadMissing('installments.planLine.transactions');
+        $next = $debt->installments->first(fn (DebtInstallment $row): bool => ! $row->isPaid() && (int) $row->total_cents > 0);
+
+        return $next?->due_on?->toDateString();
     }
 
     private function canEditFees(Debt $debt): bool
@@ -624,6 +676,11 @@ class DebtShow extends Component
     {
         $this->rateFixed = Debt::formatMilli((int) $debt->fixed_rate_bps);
         $this->rateEuribor = Debt::formatMilli((int) $debt->euribor_rate_bps);
+    }
+
+    private function fillConditionDate(Debt $debt): void
+    {
+        $this->conditionOn = $debt->rate_reset_on?->toDateString() ?? $this->today()->toDateString();
     }
 
     private function fillFees(Debt $debt): void

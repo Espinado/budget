@@ -430,13 +430,15 @@ final class DebtBook
     }
 
     /**
-     * Новая ставка входит с ближайшего неоплаченного платежа.
+     * Новая ставка входит с первого неоплаченного платежа в дату смены или позже.
+     * Без даты — с ближайшего неоплаченного платежа. Проценты графика месячные:
+     * дата внутри периода не делит месяц на дни, новая ставка берётся со следующего платежа.
      * Оплаченные строки не трогаем. Дата окончания и число платежей не меняются.
      * Месячная сумма считается заново и может вырасти или уменьшиться.
      *
-     * @return 'updated'|'rebuilt'|'last'|'paid'|'same'|'daily'
+     * @return 'updated'|'rebuilt'|'last'|'paid'|'same'|'daily'|'held'
      */
-    public function changeRate(Debt $debt, int $annualBps, ?int $fixedBps = null, ?int $euriborBps = null): string
+    public function changeRate(Debt $debt, int $annualBps, ?int $fixedBps = null, ?int $euriborBps = null, ?CarbonImmutable $effectiveOn = null): string
     {
         $annualBps = max(0, $annualBps);
         $fixedBps = max(0, $fixedBps ?? $annualBps);
@@ -455,25 +457,25 @@ final class DebtBook
                 return 'same';
             }
 
-            $debt->update($parts);
+            $debt->update($this->rateParts($parts, $effectiveOn));
 
             return 'daily';
         }
 
-        $tail = $this->pricedTail($debt, $annualBps);
+        $tail = $this->pricedTail($debt, $annualBps, $effectiveOn);
 
         if ($tail === null) {
             if ($partsChanged) {
-                $debt->update($parts);
+                $debt->update($this->rateParts($parts, $effectiveOn));
             }
 
             return $partsChanged ? 'paid' : 'same';
         }
 
         if ($tail === []) {
-            $debt->update($parts);
+            $debt->update($this->rateParts($parts, $effectiveOn));
 
-            return 'last';
+            return $effectiveOn === null ? 'last' : 'held';
         }
 
         foreach ($tail as $row) {
@@ -506,19 +508,33 @@ final class DebtBook
         }
 
         if ($partsChanged) {
-            $debt->update($parts);
+            $debt->update($this->rateParts($parts, $effectiveOn));
         }
 
         return $partsChanged ? 'updated' : 'rebuilt';
     }
 
     /**
-     * Пустая плата остаётся нулём. Ближайший ещё не оплаченный платёж не трогаем:
-     * новые условия входят со следующего месяца.
-     *
-     * @return 'updated'|'same'|'last'
+     * @param  array{annual_rate_bps: int, fixed_rate_bps: int, euribor_rate_bps: int}  $parts
+     * @return array{annual_rate_bps: int, fixed_rate_bps: int, euribor_rate_bps: int, rate_effective_on?: string}
      */
-    public function changeFees(Debt $debt, int $monthlyFeeCents, int $issuanceFeeCents): string
+    private function rateParts(array $parts, ?CarbonImmutable $effectiveOn): array
+    {
+        if ($effectiveOn !== null) {
+            $parts['rate_effective_on'] = $effectiveOn->toDateString();
+        }
+
+        return $parts;
+    }
+
+    /**
+     * Пустая плата остаётся нулём. Без даты ближайший ещё не оплаченный платёж
+     * не трогаем: плата входит со следующего месяца. С датой плата новая
+     * с первого неоплаченного платежа в эту дату или позже.
+     *
+     * @return 'updated'|'same'|'last'|'held'
+     */
+    public function changeFees(Debt $debt, int $monthlyFeeCents, int $issuanceFeeCents, ?CarbonImmutable $effectiveOn = null): string
     {
         $monthlyFeeCents = max(0, $monthlyFeeCents);
         $issuanceFeeCents = max(0, $issuanceFeeCents);
@@ -528,10 +544,14 @@ final class DebtBook
         }
 
         $debt->loadMissing('installments.planLine.transactions');
-        $future = $debt->installments
+        $unpaid = $debt->installments
             ->filter(fn (DebtInstallment $row): bool => ! $row->isPaid() && ! ((int) $row->principal_cents === 0 && (int) $row->interest_cents === 0 && (int) $row->total_cents === 0))
-            ->slice(1)
             ->values();
+        $future = $effectiveOn === null
+            ? $unpaid->slice(1)->values()
+            : $unpaid
+                ->filter(fn (DebtInstallment $row): bool => $row->due_on === null || $row->due_on->toDateString() >= $effectiveOn->toDateString())
+                ->values();
 
         foreach ($future as $row) {
             $other = (int) $row->sequence === 1 ? $issuanceFeeCents : (int) $row->other_cents;
@@ -550,26 +570,44 @@ final class DebtBook
             }
         }
 
-        $debt->update([
+        $saved = [
             'monthly_fee_cents' => $monthlyFeeCents,
             'issuance_fee_cents' => $issuanceFeeCents,
-        ]);
+        ];
 
-        return $future->isEmpty() ? 'last' : 'updated';
+        if ($effectiveOn !== null) {
+            $saved['rate_effective_on'] = $effectiveOn->toDateString();
+        }
+
+        $debt->update($saved);
+
+        if ($future->isEmpty()) {
+            return $effectiveOn === null ? 'last' : 'held';
+        }
+
+        return 'updated';
     }
 
     /**
      * @return list<array{id: int, due_on: ?string, principal_before_cents: int, principal_cents: int, interest_cents: int, fee_cents: int, total_cents: int, other_cents?: int}>|null
      */
-    public function pricedTail(Debt $debt, int $annualBps): ?array
+    public function pricedTail(Debt $debt, int $annualBps, ?CarbonImmutable $effectiveOn = null): ?array
     {
         $debt->loadMissing('installments.planLine.transactions');
-        $unpaid = $debt->installments
+        $open = $debt->installments
             ->filter(fn (DebtInstallment $row): bool => ! $row->isPaid() && (int) $row->total_cents > 0)
             ->values();
 
-        if ($unpaid->isEmpty()) {
+        if ($open->isEmpty()) {
             return null;
+        }
+
+        $unpaid = $open
+            ->filter(fn (DebtInstallment $row): bool => $effectiveOn === null || $row->due_on === null || $row->due_on->toDateString() >= $effectiveOn->toDateString())
+            ->values();
+
+        if ($unpaid->isEmpty()) {
+            return [];
         }
 
         $anchor = $unpaid->first();

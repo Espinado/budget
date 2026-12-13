@@ -2,7 +2,7 @@
     <div>
         <x-back-link :href="route('debts')">{{ __('← К долгам') }}</x-back-link>
         <h1 class="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{{ $debt->counterparty }}</h1>
-        <p class="mt-2 text-base text-stone-600">{{ $debt->kind->value === 'bank' ? $debt->kind->label() : $debt->direction->label() }}@if ($debt->contract_number) · {{ $debt->contract_number }}@endif · {{ $debt->rateLabel() }}</p>
+        <p class="mt-2 text-base text-stone-600">{{ $debt->kind->value === 'bank' ? $debt->kind->label() : $debt->direction->label() }}@if ($debt->contract_number) · {{ $debt->contract_number }}@endif · {{ $debt->rateLabel() }}@if ($debt->rate_effective_on) · {{ __('с') }} {{ ru_pay_date($debt->rate_effective_on) }}@endif</p>
         @if (session('status'))
             <p class="mt-3 rounded-2xl bg-emerald-50 px-4 py-3 text-base text-emerald-800">{{ session('status') }}</p>
         @endif
@@ -200,7 +200,12 @@
                 @if ($editingConditions)
                     <form wire:submit="saveConditions" data-focus-fields class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
                         @if ($canEditFees)
-                            <p class="text-base text-stone-600 sm:col-span-2">{{ __('Новая ставка действует с ближайшего неоплаченного платежа. Дата окончания договора не меняется. Новая плата входит со следующего месяца, ближайший платёж её не меняет. Пустое поле значит, что платы нет. Плата за выдачу относится только к первому платежу.') }}</p>
+                            <p class="text-base text-stone-600 sm:col-span-2">{{ __('Платежи с датой раньше указанной остаются как есть. С первого платежа в эту дату или позже ставка и плата новые. Проценты считаются за месяц целиком, дата внутри месяца их не делит. Дата окончания договора и число платежей не меняются. Пустое поле значит, что платы нет. Плата за выдачу относится только к первому платежу.') }}</p>
+                            <label class="block sm:col-span-2">
+                                <span class="text-base text-stone-600">{{ __('Дата смены условий') }}</span>
+                                <x-date-input wire:model.live="conditionOn" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 outline-none focus:border-tide {{ $errors->has('conditionOn') ? 'field-invalid' : '' }}" />
+                            </label>
+                            @error('conditionOn') <p class="text-base text-rose-700 sm:col-span-2">{{ $message }}</p> @enderror
                             <label class="block">
                                 <span class="text-base text-stone-600">{{ __('Ежемесячная плата') }}</span>
                                 <input wire:model="feeMonthly" data-money inputmode="decimal" autocomplete="off" placeholder="{{ __('необязательно') }}" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 outline-none focus:border-tide {{ $errors->has('feeMonthly') ? 'field-invalid' : '' }}">
@@ -211,7 +216,7 @@
                             </label>
                         @endif
                         @if ($canChangeRate)
-                            <p class="text-base text-stone-600 sm:col-span-2">{{ __('EURIBOR вписывается вручную. С ближайшего платежа сумма может стать больше или меньше.') }}</p>
+                            <p class="text-base text-stone-600 sm:col-span-2">{{ __('EURIBOR вписывается вручную. С платежа в дату смены или позже сумма может стать больше или меньше.') }}</p>
                             <label class="block">
                                 <span class="text-base text-stone-600">{{ (int) $debt->euribor_rate_bps > 0 ? __('Надбавка банка, % годовых') : __('Ставка, % годовых') }}</span>
                                 <input wire:model.live="rateFixed" value="{{ $rateFixed }}" inputmode="decimal" autocomplete="off" placeholder="0" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 outline-none focus:border-tide {{ $errors->has('rateFixed') ? 'field-invalid' : '' }}">
