@@ -20,10 +20,11 @@
                 @endphp
                 <li>
                     <a href="{{ route('debts.show', $debt) }}" class="block rounded-2xl bg-stone-50 px-3 py-4 hover:bg-stone-100">
-                        <span class="flex items-center justify-between gap-3">
-                            <span class="min-w-0">
-                                <span class="block truncate text-lg font-medium">{{ $debt->counterparty }}</span>
-                                <span class="block text-base text-stone-600">
+                        <span class="block break-words text-lg font-medium">{{ $debt->counterparty }}</span>
+                        <span class="mt-2 flex flex-wrap items-start gap-x-3 gap-y-2">
+                            <span class="shrink-0">
+                                <span class="block text-sm text-stone-500">{{ __('Ближайший платёж') }}</span>
+                                <span class="mt-0.5 block whitespace-nowrap text-base tabular-nums text-stone-700">
                                     @if ($next)
                                         {{ $next->due_on ? ru_pay_date($next->due_on) : __('дата не указана') }} · {{ money($next->outstandingCents()) }}
                                     @else
@@ -31,9 +32,9 @@
                                     @endif
                                 </span>
                             </span>
-                            <span class="shrink-0 text-right">
-                                <span class="block text-lg font-semibold tabular-nums">{{ money($debt->shownBalanceCents()) }}</span>
-                                <span class="block text-sm font-normal text-stone-500">{{ $debt->balanceCaption() }}</span>
+                            <span class="ml-auto w-min text-right sm:w-auto">
+                                <span class="block whitespace-nowrap text-lg font-semibold tabular-nums">{{ money($debt->shownBalanceCents()) }}</span>
+                                <span class="mt-0.5 block max-w-full text-sm font-normal leading-snug text-stone-500">{{ $debt->balanceCaption() }}</span>
                             </span>
                         </span>
                         @if ($progress['total'] > 0)
