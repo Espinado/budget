@@ -158,8 +158,11 @@
                     <dd class="shrink-0 whitespace-nowrap tabular-nums">{{ money($planExpense) }}</dd>
                 </div>
             </dl>
-            <a href="{{ route('debts') }}" class="mt-3 flex w-full flex-col gap-2 rounded-2xl bg-white px-3 py-3 text-left ring-1 ring-sky-200">
-                <span class="text-lg font-medium">{{ __('Долги') }}</span>
+            <a href="{{ route('debts') }}" class="fm-debts-link mt-3">
+                <span class="fm-debts-link-head">
+                    <span class="text-lg font-medium">{{ __('Долги') }}</span>
+                    <span class="fm-debts-chevron" aria-hidden="true">›</span>
+                </span>
                 <span class="flex items-start justify-between gap-3 text-base font-semibold tabular-nums">
                     <span class="min-w-0 text-emerald-700">{{ __('Нам должны') }}</span>
                     <span class="shrink-0 whitespace-nowrap text-emerald-700">{{ money($receivableDebts) }}</span>
