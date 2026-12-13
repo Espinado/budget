@@ -363,6 +363,10 @@ document.addEventListener('toggle', (event) => {
             return;
         }
 
+        if (details.classList.contains('forecast-tip') && !node.classList.contains('forecast-tip')) {
+            return;
+        }
+
         node.open = false;
     });
 }, true);
@@ -829,3 +833,244 @@ document.addEventListener('close', (event) => {
         resetReceipt(event.target);
     }
 }, true);
+
+const tipMargin = 8;
+
+function tabBarTop() {
+    const bar = document.getElementById('fm-tab-bar');
+
+    if (!(bar instanceof HTMLElement)) {
+        return window.innerHeight;
+    }
+
+    const style = getComputedStyle(bar);
+
+    if (style.display === 'none' || style.visibility === 'hidden') {
+        return window.innerHeight;
+    }
+
+    return bar.getBoundingClientRect().top;
+}
+
+function tipIsShown(tip) {
+    return tip.open || tip.matches(':hover') || tip.matches(':focus-within');
+}
+
+function clearTipPlacement(bubble) {
+    bubble.classList.remove('is-placed');
+    bubble.style.left = '';
+    bubble.style.top = '';
+    bubble.style.width = '';
+    bubble.style.maxWidth = '';
+    bubble.style.maxHeight = '';
+    bubble.style.overflowY = '';
+}
+
+function placeTip(tip) {
+    const summary = tip.querySelector('summary');
+    const bubble = tip.querySelector('.forecast-bubble');
+
+    if (!(summary instanceof HTMLElement) || !(bubble instanceof HTMLElement)) {
+        return;
+    }
+
+    if (!tipIsShown(tip)) {
+        clearTipPlacement(bubble);
+
+        return;
+    }
+
+    bubble.classList.add('is-placed');
+    bubble.style.maxHeight = '';
+    bubble.style.overflowY = '';
+
+    const maxWidth = Math.max(12 * 16, window.innerWidth - tipMargin * 2);
+    bubble.style.width = `${Math.min(18 * 16, maxWidth)}px`;
+    bubble.style.maxWidth = `${maxWidth}px`;
+
+    const limitBottom = Math.min(window.innerHeight, tabBarTop()) - tipMargin;
+    const available = Math.max(5 * 16, limitBottom - tipMargin);
+
+    if (bubble.scrollHeight > available) {
+        bubble.style.maxHeight = `${available}px`;
+        bubble.style.overflowY = 'auto';
+    }
+
+    const icon = summary.getBoundingClientRect();
+    const box = bubble.getBoundingClientRect();
+    const gap = 6;
+    const below = icon.bottom + gap;
+    const above = icon.top - gap - box.height;
+    let top = below;
+
+    if (below + box.height > limitBottom && above >= tipMargin) {
+        top = above;
+    }
+
+    top = Math.min(Math.max(tipMargin, top), Math.max(tipMargin, limitBottom - box.height));
+
+    let left = icon.left;
+    left = Math.min(Math.max(tipMargin, left), window.innerWidth - tipMargin - box.width);
+
+    bubble.style.left = `${Math.round(left)}px`;
+    bubble.style.top = `${Math.round(top)}px`;
+}
+
+function placeVisibleTips() {
+    document.querySelectorAll('details.forecast-tip').forEach((tip) => {
+        if (tip instanceof HTMLDetailsElement) {
+            placeTip(tip);
+        }
+    });
+}
+
+function closeOpenTips(except) {
+    document.querySelectorAll('details.forecast-tip[open]').forEach((tip) => {
+        if (tip instanceof HTMLDetailsElement && tip !== except) {
+            tip.open = false;
+            delete tip.dataset.tipPinned;
+            delete tip.dataset.tipHover;
+            delete tip.dataset.tipFocus;
+        }
+    });
+}
+
+document.addEventListener('toggle', (event) => {
+    if (!(event.target instanceof HTMLDetailsElement) || !event.target.classList.contains('forecast-tip')) {
+        return;
+    }
+
+    if (event.target.open) {
+        closeOpenTips(event.target);
+    } else {
+        delete event.target.dataset.tipPinned;
+        delete event.target.dataset.tipHover;
+        delete event.target.dataset.tipFocus;
+    }
+
+    requestAnimationFrame(() => placeTip(event.target));
+}, true);
+
+document.addEventListener('pointerdown', (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const tip = target?.closest('details.forecast-tip');
+
+    closeOpenTips(tip instanceof HTMLDetailsElement ? tip : null);
+}, true);
+
+document.addEventListener('pointerenter', (event) => {
+    if (event.pointerType !== 'mouse') {
+        return;
+    }
+
+    const tip = event.target instanceof Element ? event.target.closest('details.forecast-tip') : null;
+
+    if (!(tip instanceof HTMLDetailsElement)) {
+        return;
+    }
+
+    if (!tip.open) {
+        tip.dataset.tipHover = '1';
+        tip.open = true;
+    }
+
+    requestAnimationFrame(() => placeTip(tip));
+}, true);
+
+document.addEventListener('pointerleave', (event) => {
+    if (event.pointerType !== 'mouse') {
+        return;
+    }
+
+    const tip = event.target instanceof Element ? event.target.closest('details.forecast-tip') : null;
+
+    if (!(tip instanceof HTMLDetailsElement) || tip.dataset.tipHover !== '1') {
+        return;
+    }
+
+    if (event.relatedTarget instanceof Node && tip.contains(event.relatedTarget)) {
+        return;
+    }
+
+    if (tip.matches(':focus-within')) {
+        return;
+    }
+
+    delete tip.dataset.tipHover;
+    if (tip.dataset.tipPinned !== '1') {
+        tip.open = false;
+    }
+}, true);
+
+document.addEventListener('focusin', (event) => {
+    const tip = event.target instanceof Element ? event.target.closest('details.forecast-tip') : null;
+
+    if (!(tip instanceof HTMLDetailsElement)) {
+        return;
+    }
+
+    if (!tip.open) {
+        tip.dataset.tipFocus = '1';
+        tip.open = true;
+    }
+
+    requestAnimationFrame(() => placeTip(tip));
+});
+
+document.addEventListener('focusout', (event) => {
+    const tip = event.target instanceof Element ? event.target.closest('details.forecast-tip') : null;
+
+    if (!(tip instanceof HTMLDetailsElement) || tip.dataset.tipFocus !== '1') {
+        return;
+    }
+
+    requestAnimationFrame(() => {
+        if (tip.matches(':focus-within') || tip.dataset.tipHover === '1') {
+            return;
+        }
+
+        delete tip.dataset.tipFocus;
+        if (tip.dataset.tipPinned !== '1') {
+            tip.open = false;
+        }
+    });
+});
+
+document.addEventListener('click', (event) => {
+    const summary = event.target instanceof Element ? event.target.closest('details.forecast-tip > summary') : null;
+
+    if (!(summary instanceof HTMLElement)) {
+        return;
+    }
+
+    const tip = summary.parentElement;
+
+    if (!(tip instanceof HTMLDetailsElement)) {
+        return;
+    }
+
+    if (tip.dataset.tipPinned === '1') {
+        event.preventDefault();
+        tip.open = false;
+        delete tip.dataset.tipPinned;
+        delete tip.dataset.tipHover;
+        delete tip.dataset.tipFocus;
+
+        return;
+    }
+
+    if (tip.dataset.tipHover === '1' || tip.dataset.tipFocus === '1') {
+        event.preventDefault();
+        tip.open = true;
+    }
+
+    if (tip.open) {
+        tip.dataset.tipPinned = '1';
+    }
+
+    delete tip.dataset.tipHover;
+    delete tip.dataset.tipFocus;
+}, true);
+
+window.addEventListener('resize', placeVisibleTips);
+window.addEventListener('scroll', placeVisibleTips, true);
