@@ -988,6 +988,10 @@ document.addEventListener('pointerleave', (event) => {
         return;
     }
 
+    if (event.relatedTarget instanceof Node && tip.contains(event.relatedTarget)) {
+        return;
+    }
+
     if (tip.matches(':focus-within')) {
         return;
     }
