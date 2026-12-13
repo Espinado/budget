@@ -26,13 +26,14 @@ class BudgetDebtsSummaryLinkTest extends TestCase
             ->assertSee('Мы должны')
             ->assertSee('href="'.route('debts').'"', false)
             ->assertSee('class="fm-debts-link mt-3"', false)
-            ->assertSee('aria-label="Долги"', false)
             ->assertSee('class="fm-debts-chevron" aria-hidden="true">›</span>', false);
 
-        $this->assertSame(1, preg_match('/<a href="'.preg_quote(route('debts'), '/').'" class="fm-debts-link mt-3" aria-label="Долги">.*?<\/a>/s', $html, $link));
-        $this->assertStringContainsString('Долги', $link[0]);
-        $this->assertStringContainsString('Нам должны', $link[0]);
-        $this->assertStringContainsString('Мы должны', $link[0]);
+        $this->assertSame(1, preg_match('/<a href="'.preg_quote(route('debts'), '/').'" class="fm-debts-link mt-3">.*?<\/a>/s', $html, $link));
+        $this->assertStringNotContainsString('aria-label=', $link[0]);
+        $linkText = trim(preg_replace('/\s+/', ' ', strip_tags($link[0])));
+        $this->assertStringContainsString('Долги', $linkText);
+        $this->assertStringContainsString('Нам должны '.money(0), $linkText);
+        $this->assertStringContainsString('Мы должны '.money(0), $linkText);
         $this->assertSame(1, substr_count($html, 'class="fm-debts-link mt-3"'));
 
         $css = file_get_contents(resource_path('css/app.css'));

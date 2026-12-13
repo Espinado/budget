@@ -158,7 +158,7 @@
                     <dd class="shrink-0 whitespace-nowrap tabular-nums">{{ money($planExpense) }}</dd>
                 </div>
             </dl>
-            <a href="{{ route('debts') }}" class="fm-debts-link mt-3" aria-label="{{ __('Долги') }}">
+            <a href="{{ route('debts') }}" class="fm-debts-link mt-3">
                 <span class="fm-debts-link-head">
                     <span class="text-lg font-medium">{{ __('Долги') }}</span>
                     <span class="fm-debts-chevron" aria-hidden="true">›</span>
