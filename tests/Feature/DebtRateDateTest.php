@@ -170,6 +170,8 @@ class DebtRateDateTest extends TestCase
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
             ->call('toggleConditions')
+            ->assertSee('С этой даты проценты капают по новой ставке')
+            ->assertDontSee('дата внутри месяца их не делит')
             ->set('conditionOn', '18.11.2026')
             ->set('rateFixed', '24')
             ->call('saveConditions')
@@ -203,6 +205,12 @@ class DebtRateDateTest extends TestCase
         $this->assertSame('2026-11-20', $debt->rate_effective_on->toDateString());
         $this->assertSame('2026-11-18', $debt->rate_started_on->toDateString());
         $this->assertSame(27, app(DailyInterest::class)->forecast($debt, CarbonImmutable::parse('2026-11-15'))[0]['interest_cents']);
+
+        app()->setLocale('lv');
+        Livewire::actingAs($user)
+            ->test(DebtShow::class, ['debt' => $debt->fresh()])
+            ->call('toggleConditions')
+            ->assertSee('No šī datuma procenti aug pēc jaunās likmes');
     }
 
     public function test_today_starts_the_new_daily_rate_on_that_day(): void
