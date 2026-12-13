@@ -67,6 +67,8 @@ class DebtShow extends Component
 
     public string $feeIssuance = '';
 
+    public string $termMonths = '';
+
     public bool $editingConditions = false;
 
     public bool $editingBalance = false;
@@ -92,6 +94,7 @@ class DebtShow extends Component
         $debt = $this->debt();
         $this->fillRates($debt);
         $this->fillFees($debt);
+        $this->fillTerm($debt);
         $this->fillConditionDate($debt);
         $this->resetErrorBag();
         $this->editingConditions = true;
@@ -108,6 +111,7 @@ class DebtShow extends Component
         $effectiveOn = $this->conditionDate();
         $fees = $this->feeChange($debt);
         $rates = $this->rateChange($debt);
+        $term = $this->termChange($debt, $effectiveOn);
 
         $status = [];
 
@@ -126,12 +130,22 @@ class DebtShow extends Component
             }
         }
 
-        $result = $book->changeRate($debt->fresh(), $rates['fixed'] + $rates['euribor'], $rates['fixed'], $rates['euribor'], $effectiveOn);
-        $debt->refresh();
-        $rateStatus = $this->rateStatus($debt, $result, $effectiveOn);
+        if ($term['changed']) {
+            $result = $book->changeTerm($debt->fresh(), $term['months'], $effectiveOn, $rates['fixed'] + $rates['euribor'], $rates['fixed'], $rates['euribor']);
+            $debt->refresh();
+            $termStatus = $this->termStatus($debt, $result, $effectiveOn, $term['months']);
 
-        if ($rateStatus !== null && $result !== 'same') {
-            $status[] = $rateStatus;
+            if ($termStatus !== null && $result !== 'same') {
+                $status[] = $termStatus;
+            }
+        } else {
+            $result = $book->changeRate($debt->fresh(), $rates['fixed'] + $rates['euribor'], $rates['fixed'], $rates['euribor'], $effectiveOn);
+            $debt->refresh();
+            $rateStatus = $this->rateStatus($debt, $result, $effectiveOn);
+
+            if ($rateStatus !== null && $result !== 'same') {
+                $status[] = $rateStatus;
+            }
         }
 
         if ($status !== []) {
@@ -455,6 +469,8 @@ class DebtShow extends Component
             'progress' => $progress,
             'canChangeRate' => $this->canChangeRate($debt),
             'canEditFees' => $this->canEditFees($debt),
+            'canChangeTerm' => $this->canChangeTerm($debt),
+            'currentTerm' => $this->editingConditions ? $bookTerm = app(DebtBook::class)->remainingTerm($debt, $this->parsedConditionDate()) : 0,
             'dailyPosition' => $daily?->position($debt),
             'forecast' => $daily?->forecast($debt) ?? [],
             'payLine' => $line,
@@ -476,6 +492,15 @@ class DebtShow extends Component
     protected function dayFirstDateFields(): array
     {
         return ['operationDate', 'conditionOn'];
+    }
+
+    public function updatedConditionOn(): void
+    {
+        if (! $this->editingConditions) {
+            return;
+        }
+
+        $this->fillTerm($this->debt());
     }
 
     public function rateHint(): ?string
@@ -512,6 +537,10 @@ class DebtShow extends Component
             return null;
         }
 
+        if ($this->termDiffers($debt)) {
+            return null;
+        }
+
         $first = app(DebtBook::class)->pricedTail($debt, $fixed + $euribor, $this->parsedConditionDate())[0] ?? null;
 
         if ($first === null) {
@@ -527,11 +556,57 @@ class DebtShow extends Component
             : __('Ближайший платёж станет ').$payment.'.'.$ending;
     }
 
+    public function termHint(): ?string
+    {
+        $debt = $this->debt()->load('installments.planLine.transactions');
+
+        if (! $this->canChangeTerm($debt)) {
+            return null;
+        }
+
+        $from = $this->parsedConditionDate();
+        $current = app(DebtBook::class)->remainingTerm($debt, $from);
+        $months = $this->typedTerm();
+        $fixed = Debt::milliFromInput($this->rateFixed);
+        $euribor = trim($this->rateEuribor) === '' ? 0 : Debt::milliFromInput($this->rateEuribor);
+        $rate = $fixed === null || $euribor === null
+            ? (int) $debt->annual_rate_bps
+            : $fixed + $euribor;
+        $fee = Money::toCents(trim($this->feeMonthly) === '' ? '0' : $this->feeMonthly);
+        $preview = $months === null
+            ? null
+            : app(DebtBook::class)->previewTerm($debt, $months, $from, $rate, $fee);
+
+        $lead = __('Сейчас осталось ').$current.' '.$this->paymentWord($current).' '.__('с этой даты.');
+
+        if ($months === null || $months === $current) {
+            $open = $debt->installments
+                ->filter(fn (DebtInstallment $row): bool => ! $row->isPaid() && (int) $row->total_cents > 0 && ($from === null || $row->due_on === null || $row->due_on->toDateString() >= $from->toDateString()))
+                ->sortBy('sequence')
+                ->values();
+            $next = $open->first();
+            $last = $open->last();
+
+            if ($next === null || $last?->due_on === null) {
+                return $lead;
+            }
+
+            return $lead.' '.__('Платёж').' '.money((int) $next->total_cents).'. '.__('Последний платёж').' '.ru_pay_date($last->due_on).'.';
+        }
+
+        if ($preview === null || $preview['last_on'] === null || $preview['payment_cents'] <= 0) {
+            return $lead;
+        }
+
+        return $lead.' '.__('Новый платёж').' '.money($preview['payment_cents']).'. '.__('Последний платёж').' '.ru_pay_date($preview['last_on']).'.';
+    }
+
     private function closeConditions(): void
     {
         $debt = $this->debt();
         $this->fillRates($debt);
         $this->fillFees($debt);
+        $this->termMonths = '';
         $this->conditionOn = '';
         $this->resetErrorBag();
         $this->editingConditions = false;
@@ -665,6 +740,102 @@ class DebtShow extends Component
         $debt->loadMissing('installments.planLine.transactions');
 
         return $debt->installments->contains(fn (DebtInstallment $row): bool => ! $row->isPaid() && (int) $row->total_cents > 0);
+    }
+
+    /**
+     * @return array{changed: bool, months: int}
+     */
+    private function termChange(Debt $debt, CarbonImmutable $effectiveOn): array
+    {
+        if (! $this->canChangeTerm($debt)) {
+            return ['changed' => false, 'months' => 0];
+        }
+
+        $months = $this->typedTerm();
+
+        if ($months === null) {
+            throw ValidationException::withMessages([
+                'termMonths' => __('Укажите срок от 1 до 600 месяцев.'),
+            ]);
+        }
+
+        $current = app(DebtBook::class)->remainingTerm($debt->loadMissing('installments.planLine.transactions'), $effectiveOn);
+
+        return [
+            'changed' => $months !== $current,
+            'months' => $months,
+        ];
+    }
+
+    private function termDiffers(Debt $debt): bool
+    {
+        $months = $this->typedTerm();
+
+        if ($months === null || ! $this->canChangeTerm($debt)) {
+            return false;
+        }
+
+        return $months !== app(DebtBook::class)->remainingTerm($debt, $this->parsedConditionDate());
+    }
+
+    private function paymentWord(int $count): string
+    {
+        $mod10 = $count % 10;
+        $mod100 = $count % 100;
+
+        if ($mod10 === 1 && $mod100 !== 11) {
+            return __('платёж');
+        }
+
+        if ($mod10 >= 2 && $mod10 <= 4 && ($mod100 < 12 || $mod100 > 14)) {
+            return __('платежа');
+        }
+
+        return __('платежей');
+    }
+
+    private function typedTerm(): ?int
+    {
+        if (! preg_match('/^\d+$/', trim($this->termMonths))) {
+            return null;
+        }
+
+        $months = (int) $this->termMonths;
+
+        return $months >= 1 && $months <= 600 ? $months : null;
+    }
+
+    private function termStatus(Debt $debt, string $result, CarbonImmutable $effectiveOn, int $months): ?string
+    {
+        if ($result === 'paid') {
+            return __('Этот долг уже выплачен.');
+        }
+
+        if ($result === 'held') {
+            return __('Срок сохранён. Платежи раньше этой даты и уже начатые оплаты не меняются.');
+        }
+
+        $preview = app(DebtBook::class)->previewTerm($debt, $months, $effectiveOn, (int) $debt->annual_rate_bps);
+        FamilyActivity::tell($debt->household, auth()->user()->name.__(': срок ').$debt->counterparty.__(' теперь ').$months.__(' платежей с ').ru_pay_date($effectiveOn));
+
+        if ($preview === null || $preview['last_on'] === null) {
+            return __('Срок сохранён. Платежи раньше этой даты не меняются.');
+        }
+
+        return __('Срок сохранён. Платежи раньше этой даты не меняются. Новый платёж ').money($preview['payment_cents']).'. '.__('Последний платёж').' '.ru_pay_date($preview['last_on']).'.';
+    }
+
+    private function canChangeTerm(Debt $debt): bool
+    {
+        $debt->loadMissing('installments.planLine.transactions');
+
+        return $debt->installments->contains(fn (DebtInstallment $row): bool => ! $row->isPaid() && (int) $row->total_cents > 0);
+    }
+
+    private function fillTerm(Debt $debt): void
+    {
+        $from = $this->parsedConditionDate() ?? $this->today();
+        $this->termMonths = (string) max(1, app(DebtBook::class)->remainingTerm($debt->loadMissing('installments.planLine.transactions'), $from));
     }
 
     private function canChangeRate(Debt $debt): bool

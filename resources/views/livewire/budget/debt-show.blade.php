@@ -194,15 +194,15 @@
             <p class="mt-2 text-base text-stone-600">{{ __('Прогноз. Точная доля процентов и основной суммы зависит от дня оплаты.') }}</p>
         @endif
         @include('livewire.budget.partials.debt-schedule')
-        @if ($canEditFees || $canChangeRate)
+        @if ($canEditFees || $canChangeRate || $canChangeTerm)
             <div class="mt-4">
                 <button type="button" wire:click="toggleConditions" data-focus-open aria-expanded="{{ $editingConditions ? 'true' : 'false' }}" class="w-full rounded-2xl bg-sky-800 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Изменить условия') }}</button>
                 @if ($editingConditions)
                     <form wire:submit="saveConditions" data-focus-fields class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
                         @if ($canEditFees)
                             <p class="text-base text-stone-600 sm:col-span-2">{{ $debt->usesDailyInterest()
-                                ? __('Дни раньше указанной даты остаются по старой ставке. С этой даты проценты капают по новой ставке. Новая плата тоже начинается в эту дату. Сумма платежа в плане не меняется. Пустое поле значит, что платы нет. Плата за выдачу относится только к первому платежу.')
-                                : __('Платежи с датой раньше указанной остаются как есть. Новая ставка и новая плата начинаются в указанную дату, а не в день платежа. Если дата внутри периода, проценты этого платежа считаются по дням: до даты по старой ставке, с этой даты по новой. Платёж этого периода получает новую плату. Дальше оставшиеся платежи пересчитываются как аннуитет. Дата окончания договора и число платежей не меняются. Пустое поле значит, что платы нет. Плата за выдачу относится только к первому платежу.') }}</p>
+                                ? __('Дни раньше указанной даты остаются по старой ставке. С этой даты проценты капают по новой ставке. Новая плата тоже начинается в эту дату. Одна ставка сумму платежа в плане не меняет. Новый срок пересчитывает плановый платёж, чтобы долг закрылся к новой дате. Пустое поле значит, что платы нет. Плата за выдачу относится только к первому платежу.')
+                                : __('Платежи с датой раньше указанной остаются как есть. Новая ставка, новая плата и новый срок начинаются в указанную дату, а не в день платежа. Если дата внутри периода, проценты этого платежа считаются по дням: до даты по старой ставке, с этой даты по новой. Платёж этого периода получает новую плату. Срок — сколько платежей остаётся с этой даты. Новый платёж считается от остатка основной суммы на этот срок и на ставку этой даты. Пустое поле значит, что платы нет. Плата за выдачу относится только к первому платежу.') }}</p>
                             <label class="block sm:col-span-2">
                                 <span class="text-base text-stone-600">{{ __('Дата смены условий') }}</span>
                                 <x-date-input wire:model.live="conditionOn" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 outline-none focus:border-tide {{ $errors->has('conditionOn') ? 'field-invalid' : '' }}" />
@@ -233,8 +233,18 @@
                                 <p class="text-base text-stone-600 sm:col-span-2">{{ $hint }}</p>
                             @endif
                         @endif
-                        @if ($errors->has('feeMonthly') || $errors->has('feeIssuance') || $errors->has('rateFixed') || $errors->has('rateEuribor'))
-                            <p class="text-base text-rose-700 sm:col-span-2">{{ $errors->first('feeMonthly') ?: $errors->first('feeIssuance') ?: $errors->first('rateFixed') ?: $errors->first('rateEuribor') }}</p>
+                        @if ($canChangeTerm)
+                            <label class="block sm:col-span-2">
+                                <span class="text-base text-stone-600">{{ __('Оставшийся срок, месяцев') }}</span>
+                                <input wire:model.live="termMonths" inputmode="numeric" autocomplete="off" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 outline-none focus:border-tide {{ $errors->has('termMonths') ? 'field-invalid' : '' }}">
+                            </label>
+                            @if ($hint = $this->termHint())
+                                <p class="text-base text-stone-600 sm:col-span-2">{{ $hint }}</p>
+                            @endif
+                            @error('termMonths') <p class="text-base text-rose-700 sm:col-span-2">{{ $message }}</p> @enderror
+                        @endif
+                        @if ($errors->has('feeMonthly') || $errors->has('feeIssuance') || $errors->has('rateFixed') || $errors->has('rateEuribor') || $errors->has('termMonths'))
+                            <p class="text-base text-rose-700 sm:col-span-2">{{ $errors->first('feeMonthly') ?: $errors->first('feeIssuance') ?: $errors->first('rateFixed') ?: $errors->first('rateEuribor') ?: $errors->first('termMonths') }}</p>
                         @endif
                         <button type="submit" class="w-full rounded-2xl bg-emerald-600 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Сохранить') }}</button>
                         <button type="button" wire:click="cancelConditions" class="w-full rounded-2xl bg-rose-600 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Отмена') }}</button>

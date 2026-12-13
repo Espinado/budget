@@ -229,10 +229,16 @@ class Debt extends Model
 
         foreach ($log as $index => $entry) {
             if (is_array($entry) && ($entry['on'] ?? null) === $effectiveOn) {
-                $log[$index] = [
+                $saved = [
                     'on' => $effectiveOn,
                     'annual_rate_bps' => $annualBps,
                 ];
+
+                if (isset($entry['remaining_months'])) {
+                    $saved['remaining_months'] = (int) $entry['remaining_months'];
+                }
+
+                $log[$index] = $saved;
 
                 return $log;
             }
@@ -242,6 +248,25 @@ class Debt extends Model
             'on' => $effectiveOn,
             'annual_rate_bps' => $annualBps,
         ];
+
+        return $log;
+    }
+
+    /**
+     * Term changes share the rate log. A later save on the same date replaces that date
+     * and keeps the rate that date already stored.
+     *
+     * @return list<array{on: string|null, annual_rate_bps: int, remaining_months?: int}>
+     */
+    public function conditionLogAfterChange(string $effectiveOn, int $annualBps, int $remainingMonths): array
+    {
+        $log = $this->rateLogAfterChange($effectiveOn, $annualBps);
+
+        foreach ($log as $index => $entry) {
+            if (is_array($entry) && ($entry['on'] ?? null) === $effectiveOn) {
+                $log[$index]['remaining_months'] = $remainingMonths;
+            }
+        }
 
         return $log;
     }
