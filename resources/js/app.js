@@ -125,8 +125,14 @@ function placeThemeMenu() {
     }
 
     const rect = button.getBoundingClientRect();
+    const inset = 8;
+    const menuWidth = menu.offsetWidth;
+    const desiredRight = Math.round(window.innerWidth - rect.right);
+    const maxRight = Math.max(inset, window.innerWidth - menuWidth - inset);
+    const right = Math.min(Math.max(desiredRight, inset), maxRight);
+
     menu.style.top = `${Math.round(rect.bottom + 6)}px`;
-    menu.style.right = `${Math.round(window.innerWidth - rect.right)}px`;
+    menu.style.right = `${right}px`;
     menu.style.left = 'auto';
 }
 
