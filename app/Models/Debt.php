@@ -148,6 +148,77 @@ class Debt extends Model
         return $this->remainingCents();
     }
 
+    /**
+     * Parts of the amount still to pay if the credit keeps the schedule.
+     * Principal here is the principal inside those payments. It can be a little
+     * smaller than today's principal when the last planned payment does not close the loan.
+     * A daily credit without a schedule shows principal and interest already accrued.
+     *
+     * @return array{principal_cents: int, interest_cents: int, fee_cents: int, other_cents: int, paid_cents: int, accrued_today: bool}
+     */
+    public function remainingPaymentParts(): array
+    {
+        $this->loadMissing('installments.planLine.transactions');
+
+        $parts = [
+            'principal_cents' => 0,
+            'interest_cents' => 0,
+            'fee_cents' => 0,
+            'other_cents' => 0,
+            'paid_cents' => 0,
+            'accrued_today' => false,
+        ];
+
+        if ($this->usesDailyInterest()) {
+            $forecast = app(DailyInterest::class)->forecast($this);
+
+            if ($forecast === []) {
+                $position = app(DailyInterest::class)->position($this);
+
+                return [
+                    'principal_cents' => $position['principal'],
+                    'interest_cents' => $position['accrued'],
+                    'fee_cents' => 0,
+                    'other_cents' => 0,
+                    'paid_cents' => 0,
+                    'accrued_today' => true,
+                ];
+            }
+
+            $paidById = $this->installments->mapWithKeys(
+                fn (DebtInstallment $row): array => [(int) $row->id => $row->paidCents()],
+            );
+
+            foreach ($forecast as $row) {
+                $parts['principal_cents'] += (int) $row['principal_cents'];
+                $parts['interest_cents'] += (int) $row['interest_cents'];
+                $parts['fee_cents'] += (int) $row['fee_cents'];
+                $parts['other_cents'] += (int) $row['other_cents'];
+
+                if (! ($row['closing'] ?? false)) {
+                    $paid = (int) ($paidById[(int) $row['id']] ?? 0);
+                    $parts['paid_cents'] += min($paid, (int) $row['total_cents']);
+                }
+            }
+
+            return $parts;
+        }
+
+        foreach ($this->installments as $row) {
+            if ($row->isPaid() || (int) $row->total_cents <= 0) {
+                continue;
+            }
+
+            $parts['principal_cents'] += (int) $row->principal_cents;
+            $parts['interest_cents'] += (int) $row->interest_cents;
+            $parts['fee_cents'] += (int) $row->fee_cents;
+            $parts['other_cents'] += (int) $row->other_cents;
+            $parts['paid_cents'] += min($row->paidCents(), (int) $row->total_cents);
+        }
+
+        return $parts;
+    }
+
     public function rateLabel(): string
     {
         return self::formatMilli((int) $this->annual_rate_bps).'%';

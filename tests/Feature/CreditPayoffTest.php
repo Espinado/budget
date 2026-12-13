@@ -427,6 +427,11 @@ class CreditPayoffTest extends TestCase
             ->test(DebtShow::class, ['debt' => $debt->fresh()])
             ->assertSee('444,55 €')
             ->assertSee('420,80 €')
+            ->assertSee('9,05 €')
+            ->assertSee('14,70 €')
+            ->assertSee('Проценты по оставшимся платежам')
+            ->assertSee('Плата за обслуживание')
+            ->assertSee('420,80 € + 9,05 € + 14,70 € = 444,55 €')
             ->assertSee('сумма оставшихся платежей')
             ->assertSee('Пояснение: остаток')
             ->assertSee('Это сумма, которую нужно заплатить, если продолжать платить по графику.')
@@ -491,7 +496,13 @@ class CreditPayoffTest extends TestCase
             ->test(DebtShow::class, ['debt' => $debt->fresh()])
             ->assertSee('770,00 €')
             ->assertSee('690,62 €')
+            ->assertSee('690,61 €')
+            ->assertSee('79,39 €')
             ->assertSee('сумма оставшихся платежей')
+            ->assertSee('Проценты по оставшимся платежам')
+            ->assertSee('Основная сумма в оставшихся платежах')
+            ->assertSee('690,61 € + 79,39 € = 770,00 €')
+            ->assertDontSee('0,71 €')
             ->assertDontSee('сумма платежей прогноза')
             ->assertSee('Основная сумма');
 
@@ -616,6 +627,10 @@ class CreditPayoffTest extends TestCase
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
             ->assertSee('основная сумма и начисленные проценты')
+            ->assertSee('Проценты, уже начисленные')
+            ->assertSee('0,71 €')
+            ->assertSee('691,33 €')
+            ->assertSee('690,62 € + 0,71 € = 691,33 €')
             ->assertSee(money($debt->remainingCents()));
     }
 

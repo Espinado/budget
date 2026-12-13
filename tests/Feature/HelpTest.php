@@ -66,6 +66,8 @@ class HelpTest extends TestCase
             ->assertDontSee('На компьютере на бюджете остаётся кнопка «Список покупок».')
             ->assertSee('Операции под строкой плана.')
             ->assertSee('Остаток кредита — сумма ещё не оплаченных платежей, с процентами и платой.')
+            ->assertSee('Проценты по оставшимся платежам — это проценты внутри ещё не оплаченных платежей, если платить в срок, а не проценты, уже начисленные на сегодня.')
+            ->assertSee('Проценты, уже начисленные на сегодня, в этот остаток не входят.')
             ->assertSee('основная сумма долга уменьшается только на основную часть платежа')
             ->assertSee('Строки из раздела долгов копирование не переносит')
             ->assertSee('Запомнить пароль для этого раздела нельзя')
@@ -153,6 +155,8 @@ class HelpTest extends TestCase
             ->assertSee('Ja ieslēgts «Komisija ietilpst kredīta summā», vienreizējā komisija tiek pieskaitīta finansējamajai summai', false)
             ->assertSee('Sadaļā «Mainīt nosacījumus» norāda maiņas datumu', false)
             ->assertSee('Jaunā likme sākas šajā datumā, nevis maksājuma dienā.', false)
-            ->assertSee('Kredītam ar ikdienas procentiem jaunā likme arī sākas šajā dienā.', false);
+            ->assertSee('Kredītam ar ikdienas procentiem jaunā likme arī sākas šajā dienā.', false)
+            ->assertSee('Procenti atlikušajos maksājumos ir procenti vēl nesamaksātajos maksājumos, ja maksā laikā, nevis procenti, kas jau uzkrāti šodien.', false)
+            ->assertSee('Procenti, kas jau uzkrāti šodien, šajā atlikumā neietilpst.', false);
     }
 }
