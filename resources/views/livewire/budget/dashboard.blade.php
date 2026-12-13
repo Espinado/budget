@@ -164,12 +164,10 @@
                     <span class="min-w-0 text-emerald-700">{{ __('Нам должны') }}</span>
                     <span class="shrink-0 whitespace-nowrap text-emerald-700">{{ money($receivableDebts) }}</span>
                 </span>
-                <span class="block text-sm font-normal text-stone-500">{{ __('Личные долги — основная сумма.') }}</span>
                 <span class="flex items-start justify-between gap-3 text-base font-semibold tabular-nums">
                     <span class="min-w-0 text-rose-700">{{ __('Мы должны') }}</span>
                     <span class="shrink-0 whitespace-nowrap text-rose-700">{{ money($payableDebts) }}</span>
                 </span>
-                <span class="block text-sm font-normal text-stone-500">{{ __('Личные долги — основная сумма. Кредиты — сумма оставшихся платежей.') }}</span>
             </a>
         </article>
         <article class="min-w-0 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-stone-900/5 sm:p-4 lg:col-span-2">
