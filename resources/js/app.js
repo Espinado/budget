@@ -68,7 +68,35 @@ function applyTheme(pref = themePreference()) {
 
         const active = button.dataset.themeChoice === pref;
         button.setAttribute('aria-pressed', active ? 'true' : 'false');
+        button.setAttribute('aria-checked', active ? 'true' : 'false');
     });
+
+    const themeButton = document.getElementById('fm-header-theme');
+
+    if (themeButton instanceof HTMLButtonElement) {
+        const label = themeButton.dataset[`themeLabel${pref[0].toUpperCase()}${pref.slice(1)}`] || pref;
+        const text = `${themeButton.dataset.themeLabelPrefix}: ${label}`;
+        themeButton.title = text;
+        themeButton.setAttribute('aria-label', text);
+        themeButton.querySelectorAll('[data-theme-icon]').forEach((icon) => {
+            if (icon instanceof SVGElement) {
+                icon.toggleAttribute('hidden', icon.dataset.themeIcon !== pref);
+            }
+        });
+    }
+}
+
+function closeThemeMenu() {
+    const button = document.getElementById('fm-header-theme');
+    const menu = document.getElementById('fm-theme-menu');
+
+    if (menu instanceof HTMLElement) {
+        menu.hidden = true;
+    }
+
+    if (button instanceof HTMLButtonElement) {
+        button.setAttribute('aria-expanded', 'false');
+    }
 }
 
 function setThemePreference(pref) {
@@ -92,6 +120,29 @@ document.addEventListener('click', (event) => {
 
     if (pref === 'system' || pref === 'light' || pref === 'dark') {
         setThemePreference(pref);
+        closeThemeMenu();
+    }
+});
+
+document.addEventListener('click', (event) => {
+    const button = event.target instanceof Element ? event.target.closest('#fm-header-theme') : null;
+    const menu = document.getElementById('fm-theme-menu');
+
+    if (button instanceof HTMLButtonElement && menu instanceof HTMLElement) {
+        const open = menu.hidden;
+        menu.hidden = !open;
+        button.setAttribute('aria-expanded', open ? 'true' : 'false');
+        return;
+    }
+
+    if (menu instanceof HTMLElement && !menu.hidden && event.target instanceof Element && !event.target.closest('#fm-theme-control')) {
+        closeThemeMenu();
+    }
+});
+
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+        closeThemeMenu();
     }
 });
 

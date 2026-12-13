@@ -18,22 +18,33 @@ class ThemeTest extends TestCase
             ->assertSee("localStorage.getItem('fm-theme')", false)
             ->assertSee('prefers-color-scheme: dark', false)
             ->assertSee('name="theme-color"', false)
-            ->assertSee('#1c1917', false);
+            ->assertSee('#1c1917', false)
+            ->assertSee('id="fm-header-theme"', false)
+            ->assertSee('aria-haspopup="menu"', false);
     }
 
-    public function test_settings_offer_system_light_and_dark_theme(): void
+    public function test_header_theme_menu_is_on_guest_and_signed_in_pages(): void
     {
+        $this->get('/login')
+            ->assertOk()
+            ->assertSee('id="fm-header-help"', false)
+            ->assertSee('id="fm-header-theme"', false)
+            ->assertSee('data-theme-choice="system"', false)
+            ->assertSee('data-theme-choice="light"', false)
+            ->assertSee('data-theme-choice="dark"', false);
+
         $this->seed(DemoBudgetSeeder::class);
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
 
         $this->actingAs($user)
+            ->get('/budget')
+            ->assertOk()
+            ->assertSee('id="fm-header-theme"', false);
+
+        $this->actingAs($user)
             ->get('/settings')
             ->assertOk()
-            ->assertSee('Тема')
-            ->assertSee('Системная')
-            ->assertSee('Светлая')
-            ->assertSee('Тёмная')
-            ->assertSee('data-theme-choice="light"', false)
-            ->assertSee('data-theme-choice="dark"', false);
+            ->assertSee('id="fm-header-theme"', false)
+            ->assertDontSee('id="settings-theme"', false);
     }
 }
