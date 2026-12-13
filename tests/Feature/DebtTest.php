@@ -1467,6 +1467,70 @@ class DebtTest extends TestCase
         $this->assertSame($before, $debt->installments()->where('sequence', 2)->firstOrFail()->only(['principal_before_cents', 'interest_cents', 'total_cents']));
     }
 
+    public function test_early_payoff_quote_keeps_interest_on_the_balance_before_a_later_extra_repayment(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-11 12:00:00', 'Europe/Riga'));
+
+        $household = Household::query()->create([
+            'name' => 'Наша семья',
+            'currency' => 'EUR',
+            'timezone' => 'Europe/Riga',
+            'anchor_day' => 1,
+        ]);
+        $user = User::factory()->create();
+        $household->users()->attach($user->id, ['role' => 'owner']);
+        $category = Category::query()->create([
+            'household_id' => $household->id,
+            'type' => CashflowType::Expense,
+            'name' => 'Кредит',
+            'sort' => 10,
+        ]);
+        $account = Account::query()->create([
+            'household_id' => $household->id,
+            'name' => 'Дебетная карта',
+            'kind' => 'card',
+            'role' => AccountRole::Operating,
+            'balance_cents' => 5_000_000,
+            'sort' => 10,
+        ]);
+        $debt = app(DebtBook::class)->place(
+            $household,
+            $category,
+            'Luminor Bank',
+            '2104/17H21',
+            null,
+            5_174,
+            [
+                ['sequence' => 1, 'due_on' => '2026-12-10', 'principal_before_cents' => 3_711_560, 'principal_cents' => 12_460, 'interest_cents' => 16_003, 'other_cents' => 0, 'fee_cents' => 0, 'total_cents' => 28_463],
+                ['sequence' => 2, 'due_on' => '2027-01-10', 'principal_before_cents' => 3_699_100, 'principal_cents' => 12_514, 'interest_cents' => 15_949, 'other_cents' => 0, 'fee_cents' => 0, 'total_cents' => 28_463],
+                ['sequence' => 3, 'due_on' => '2027-02-10', 'principal_before_cents' => 3_686_586, 'principal_cents' => 12_568, 'interest_cents' => 15_895, 'other_cents' => 0, 'fee_cents' => 0, 'total_cents' => 28_463],
+            ],
+            DebtDirection::Borrow,
+            kind: DebtKind::Bank,
+        );
+        $line = $debt->installments()->where('sequence', 1)->firstOrFail()->planLine;
+        $periods = app(PeriodGenerator::class);
+        $periods->record($household, $category, CashflowType::Expense, 28_463, CarbonImmutable::parse('2026-12-11'), null, $line, $user->id, $account);
+        $periods->record($household, $category, CashflowType::Expense, 100_000, CarbonImmutable::parse('2026-12-12'), null, $line, $user->id, $account);
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-13 12:00:00', 'Europe/Riga'));
+        $debt->refresh()->load('installments.paidTransaction');
+        $payoff = app(EarlyPayoff::class);
+        $quote = $payoff->quote($debt);
+        $beforeExtra = 3_699_100;
+        $afterExtra = $debt->remainingCents();
+        $expected = $payoff->scheduleInterest($beforeExtra, 5_174, 1) + $payoff->scheduleInterest($afterExtra, 5_174, 1);
+
+        $this->assertNotNull($debt->prepay_log);
+        $this->assertLessThan($beforeExtra, $afterExtra);
+        $this->assertSame('2026-12-11', $quote['from']);
+        $this->assertSame(2, $quote['days']);
+        $this->assertSame($afterExtra, $quote['principal_cents']);
+        $this->assertSame($expected, $quote['interest_cents']);
+        $this->assertGreaterThan($payoff->scheduleInterest($afterExtra, 5_174, 2), $quote['interest_cents']);
+        $this->assertSame($afterExtra + $expected, $quote['total_cents']);
+    }
+
     /**
      * @return list<array{sequence: int, due_on: string, principal_before_cents: int, principal_cents: int, interest_cents: int, other_cents: int, fee_cents: int, total_cents: int}>
      */

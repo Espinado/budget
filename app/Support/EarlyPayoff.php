@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Debt;
 use App\Models\DebtInstallment;
+use App\Models\Transaction;
 use Carbon\CarbonImmutable;
 
 /**
@@ -61,7 +62,7 @@ final class EarlyPayoff
         }
 
         $principal = $debt->remainingCents();
-        $interest = $this->scheduleInterest($principal, (int) $debt->annual_rate_bps, $days);
+        $interest = $this->scheduleAccruedInterest($debt, $from, $asOf, $principal);
 
         return [
             'as_of' => $asOf->toDateString(),
@@ -76,6 +77,78 @@ final class EarlyPayoff
             'approximate' => true,
             'daily' => false,
         ];
+    }
+
+    /**
+     * Day interest on the principal that was outstanding. A later extra repayment
+     * reduces principal on its own date, so earlier days keep the higher balance.
+     */
+    private function scheduleAccruedInterest(Debt $debt, CarbonImmutable $from, CarbonImmutable $asOf, int $principalCents): int
+    {
+        $rate = (int) $debt->annual_rate_bps;
+        $cursor = $from;
+        $balance = $principalCents;
+        $interest = 0;
+        $prepays = $this->laterPrepays($debt, $from, $asOf);
+
+        if ($prepays !== []) {
+            $balance = $prepays[0]['principal_before_cents'];
+        }
+
+        foreach ($prepays as $index => $prepay) {
+            $days = $cursor->lessThan($prepay['on']) ? (int) $cursor->diff($prepay['on'])->days : 0;
+            $interest += $this->scheduleInterest($balance, $rate, $days);
+            $balance = $prepays[$index + 1]['principal_before_cents'] ?? $principalCents;
+            $cursor = $prepay['on'];
+        }
+
+        $days = $cursor->lessThan($asOf) ? (int) $cursor->diff($asOf)->days : 0;
+
+        return $interest + $this->scheduleInterest($balance, $rate, $days);
+    }
+
+    /**
+     * @return list<array{on: CarbonImmutable, principal_before_cents: int}>
+     */
+    private function laterPrepays(Debt $debt, CarbonImmutable $from, CarbonImmutable $asOf): array
+    {
+        $prepays = [];
+
+        foreach ($debt->prepay_log ?? [] as $item) {
+            $transactionId = (int) ($item['transaction_id'] ?? 0);
+            $before = $item['rows'][0]['principal_before_cents'] ?? null;
+
+            if ($transactionId < 1 || $before === null) {
+                continue;
+            }
+
+            $transaction = Transaction::query()->find($transactionId);
+
+            if ($transaction === null) {
+                continue;
+            }
+
+            $on = CarbonImmutable::parse($transaction->occurred_on)->startOfDay();
+
+            if (! $on->greaterThan($from) || $on->greaterThan($asOf)) {
+                continue;
+            }
+
+            $prepays[] = [
+                'on' => $on,
+                'id' => $transactionId,
+                'principal_before_cents' => (int) $before,
+            ];
+        }
+
+        usort($prepays, function (array $left, array $right): int {
+            return [$left['on']->toDateString(), $left['id']] <=> [$right['on']->toDateString(), $right['id']];
+        });
+
+        return array_map(fn (array $prepay): array => [
+            'on' => $prepay['on'],
+            'principal_before_cents' => $prepay['principal_before_cents'],
+        ], $prepays);
     }
 
     public function scheduleInterest(int $principalCents, int $annualMilli, int $days): int
