@@ -90,7 +90,7 @@ class Debts extends Component
     }
 
     /**
-     * @return array{ready: bool, note: string, rate_note: string, financed_cents: ?int, down_cents: int, payment_cents: ?int, burden_cents: ?int, last_payment_cents: ?int, total_cents: ?int, overpayment_cents: ?int, payment_differs: bool, room_cents: ?int, fits: ?bool, rows: list<array{sequence: int, due_on: ?string, principal_before_cents: int, principal_cents: int, interest_cents: int, other_cents: int, fee_cents: int, total_cents: int}>}
+     * @return array{ready: bool, note: string, rate_note: string, financed_cents: ?int, down_cents: int, payment_cents: ?int, burden_cents: ?int, last_payment_cents: ?int, total_cents: ?int, overpayment_cents: ?int, charge_rate_milli: ?int, payment_differs: bool, room_cents: ?int, fits: ?bool, rows: list<array{sequence: int, due_on: ?string, principal_before_cents: int, principal_cents: int, interest_cents: int, other_cents: int, fee_cents: int, total_cents: int}>}
      */
     public function calculatorQuote(): array
     {
@@ -105,6 +105,7 @@ class Debts extends Component
             'last_payment_cents' => null,
             'total_cents' => null,
             'overpayment_cents' => null,
+            'charge_rate_milli' => null,
             'payment_differs' => false,
             'room_cents' => null,
             'fits' => null,
@@ -210,6 +211,7 @@ class Debts extends Component
             'last_payment_cents' => $quote['last_payment_cents'],
             'total_cents' => $quote['total_cents'] + $down,
             'overpayment_cents' => $quote['overpayment_cents'],
+            'charge_rate_milli' => $quote['charge_rate_milli'],
             'payment_differs' => $quote['last_payment_cents'] !== $quote['payment_cents'] || $burden !== $quote['payment_cents'],
             'room_cents' => $solvency['room_cents'],
             'fits' => $solvency['fits'],

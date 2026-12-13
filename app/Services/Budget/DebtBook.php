@@ -953,7 +953,7 @@ final class DebtBook
     /**
      * Totals for the same schedule that open() stores. The rows come from draft().
      *
-     * @return array{payment_cents: int, last_payment_cents: int, total_cents: int, overpayment_cents: int, rows: list<array{sequence: int, due_on: ?string, principal_before_cents: int, principal_cents: int, interest_cents: int, other_cents: int, fee_cents: int, total_cents: int}>}|null
+     * @return array{payment_cents: int, last_payment_cents: int, total_cents: int, overpayment_cents: int, charge_rate_milli: ?int, rows: list<array{sequence: int, due_on: ?string, principal_before_cents: int, principal_cents: int, interest_cents: int, other_cents: int, fee_cents: int, total_cents: int}>}|null
      */
     public function quote(int $principalCents, string $mode, int $months, ?CarbonImmutable $dueOn, int $annualBps, CarbonImmutable $from, int $monthlyFeeCents = 0, int $issuanceFeeCents = 0, int $residualCents = 0): ?array
     {
@@ -968,9 +968,11 @@ final class DebtBook
         }
 
         $total = 0;
+        $payments = [];
 
         foreach ($rows as $row) {
             $total += (int) $row['total_cents'];
+            $payments[] = (int) $row['total_cents'];
         }
 
         return [
@@ -978,6 +980,7 @@ final class DebtBook
             'last_payment_cents' => (int) $rows[array_key_last($rows)]['total_cents'],
             'total_cents' => $total,
             'overpayment_cents' => $total - $principalCents,
+            'charge_rate_milli' => app(CreditCalculator::class)->chargeRateMilli($principalCents, $payments),
             'rows' => $rows,
         ];
     }

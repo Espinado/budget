@@ -100,7 +100,25 @@ class DebtCalculatorTest extends TestCase
             ->assertSee(Money::format($scheduleTotal))
             ->assertSee(Money::format($scheduleTotal - 1_000_000))
             ->assertDontSee('Эффективная нагрузка')
-            ->assertSee('Платёж')
+            ->assertSee('Годовая ставка с комиссиями (GPL): 15,43%')
+            ->assertSee('Платёж');
+
+        app()->setLocale('lv');
+
+        Livewire::actingAs($user)
+            ->test(Debts::class)
+            ->set('calcProduct', 'loan')
+            ->set('calcInterest', 'fixed')
+            ->set('calcAmount', '10 000,00')
+            ->set('calcMonths', '12')
+            ->set('calcFixed', '12,90')
+            ->set('calcMonthlyFee', '5,00')
+            ->set('calcIssuanceFee', '25,00')
+            ->assertSee('Gada procentu likme ar komisijām (GPL): 15,43%');
+
+        app()->setLocale('ru');
+
+        $calculator
             ->assertSee(Money::format((int) $rows->first()->principal_cents))
             ->assertSee('Создать долг с этими условиями')
             ->assertDontSee('15.11.2026');
