@@ -105,7 +105,15 @@ function focusThemeMenuItem(item) {
 function themeMenuOpen() {
     const menu = document.getElementById('fm-theme-menu');
 
-    return menu instanceof HTMLElement && menu.matches(':popover-open');
+    if (!(menu instanceof HTMLElement)) {
+        return false;
+    }
+
+    if (typeof menu.showPopover === 'function' && CSS.supports('selector(:popover-open)')) {
+        return menu.matches(':popover-open');
+    }
+
+    return menu.dataset.themeMenuOpen === '1';
 }
 
 function placeThemeMenu() {
@@ -130,11 +138,12 @@ function openThemeMenu() {
         return;
     }
 
-    if (typeof menu.showPopover === 'function') {
+    if (typeof menu.showPopover === 'function' && CSS.supports('selector(:popover-open)')) {
         menu.showPopover();
     } else {
         menu.hidden = false;
         menu.style.display = 'grid';
+        menu.dataset.themeMenuOpen = '1';
     }
 
     placeThemeMenu();
@@ -150,12 +159,13 @@ function closeThemeMenu(restoreFocus = false) {
     const menu = document.getElementById('fm-theme-menu');
 
     if (menu instanceof HTMLElement) {
-        if (typeof menu.hidePopover === 'function' && menu.matches(':popover-open')) {
+        if (typeof menu.hidePopover === 'function' && CSS.supports('selector(:popover-open)') && menu.matches(':popover-open')) {
             menu.hidePopover();
         }
 
         menu.hidden = false;
         menu.style.display = '';
+        delete menu.dataset.themeMenuOpen;
     }
 
     if (button instanceof HTMLButtonElement) {
