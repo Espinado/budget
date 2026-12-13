@@ -209,12 +209,13 @@ class DebtTest extends TestCase
         $component = Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
             ->assertSee('Изменить условия')
-            ->assertDontSee('Новая ставка действует с ближайшего неоплаченного платежа')
+            ->assertDontSee('Платежи с датой раньше указанной остаются как есть')
             ->call('toggleConditions')
-            ->assertSee('Новая ставка действует с ближайшего неоплаченного платежа')
+            ->assertSee('Платежи с датой раньше указанной остаются как есть')
+            ->assertSee('Дата смены условий')
             ->assertSee('data-focus-fields', false)
-            ->assertSee('Дата окончания договора не меняется')
-            ->assertSee('Новая плата входит со следующего месяца')
+            ->assertSee('Дата окончания договора и число платежей не меняются')
+            ->assertSee('С первого платежа в эту дату или позже ставка и плата новые')
             ->assertSet('rateFixed', '12,90')
             ->assertSet('rateEuribor', '0,00')
             ->call('saveConditions')
@@ -625,25 +626,25 @@ class DebtTest extends TestCase
         $debt->refresh();
         $this->assertSame(100, (int) $debt->monthly_fee_cents);
         $this->assertSame(0, (int) $debt->issuance_fee_cents);
-        $this->assertSame(6_490, (int) $rows[0]->total_cents);
-        $this->assertSame(490, (int) $rows[0]->fee_cents);
-        $this->assertSame(1_000, (int) $rows[0]->other_cents);
+        $this->assertSame(5_100, (int) $rows[0]->total_cents);
+        $this->assertSame(100, (int) $rows[0]->fee_cents);
+        $this->assertSame(0, (int) $rows[0]->other_cents);
         $this->assertSame(5_100, (int) $rows[1]->total_cents);
         $this->assertSame(100, (int) $rows[1]->fee_cents);
-        $this->assertSame(6_490, (int) $november->planLines()->where('title', 'Лизинг')->value('amount_cents'));
+        $this->assertSame(5_100, (int) $november->planLines()->where('title', 'Лизинг')->value('amount_cents'));
         $this->assertSame(5_100, (int) $december->planLines()->where('title', 'Лизинг')->value('amount_cents'));
 
         $cash = $household->accounts()->where('name', 'Наличные')->firstOrFail();
         $line = $rows[0]->planLine;
-        app(PeriodGenerator::class)->record($household, $line->category, CashflowType::Expense, 6_490, CarbonImmutable::parse('2026-11-15'), null, $line, $user->id, $cash);
+        app(PeriodGenerator::class)->record($household, $line->category, CashflowType::Expense, 5_100, CarbonImmutable::parse('2026-11-15'), null, $line, $user->id, $cash);
         app(DebtBook::class)->changeFees($debt->fresh(), 200, 0);
 
         $rows[0]->refresh();
         $rows[1]->refresh();
         $this->assertSame(200, (int) $debt->fresh()->monthly_fee_cents);
-        $this->assertSame(6_490, (int) $rows[0]->total_cents);
+        $this->assertSame(5_100, (int) $rows[0]->total_cents);
         $this->assertSame(5_100, (int) $rows[1]->total_cents);
-        $this->assertSame(6_490, (int) $november->planLines()->where('title', 'Лизинг')->value('amount_cents'));
+        $this->assertSame(5_100, (int) $november->planLines()->where('title', 'Лизинг')->value('amount_cents'));
         $this->assertSame(5_100, (int) $december->planLines()->where('title', 'Лизинг')->value('amount_cents'));
 
         Livewire::actingAs($user)
@@ -1173,8 +1174,8 @@ class DebtTest extends TestCase
         $this->assertSame(100, (int) $debt->monthly_fee_cents);
         $this->assertSame(13_803, (int) $november->principal_cents);
         $this->assertSame(758, (int) $november->interest_cents);
-        $this->assertSame(490, (int) $november->fee_cents);
-        $this->assertSame(15_051, (int) $november->total_cents);
+        $this->assertSame(100, (int) $november->fee_cents);
+        $this->assertSame(14_661, (int) $november->total_cents);
         $this->assertSame(13_951, (int) $december->principal_cents);
         $this->assertSame(610, (int) $december->interest_cents);
         $this->assertSame(100, (int) $december->fee_cents);
@@ -1198,8 +1199,8 @@ class DebtTest extends TestCase
         $this->assertSame(200, (int) $debt->monthly_fee_cents);
         $this->assertSame(13_963, (int) $november->principal_cents);
         $this->assertSame(353, (int) $november->interest_cents);
-        $this->assertSame(490, (int) $november->fee_cents);
-        $this->assertSame(14_806, (int) $november->total_cents);
+        $this->assertSame(200, (int) $november->fee_cents);
+        $this->assertSame(14_516, (int) $november->total_cents);
         $this->assertSame(200, (int) $december->fee_cents);
         $this->assertNotSame(606, (int) $december->interest_cents);
         $this->assertSame(5, $debt->installments->count());
