@@ -687,11 +687,7 @@ final class DebtBook
         }
 
         foreach ($preview['rows'] as $piece) {
-            if (! $piece['clear']) {
-                continue;
-            }
-
-            $slot = $debt->installments->firstWhere('id', $piece['id']);
+            $slot = $piece['id'] === null ? null : $debt->installments->firstWhere('id', $piece['id']);
 
             if ($slot !== null && $slot->paidCents() > 0) {
                 return 'held';
@@ -727,8 +723,8 @@ final class DebtBook
         }
 
         $window = $this->termWindow($debt, $effectiveOn)->values();
-        $locked = $this->lockedTermPrefix($window);
-        $slots = $window->slice($locked->count())->values();
+        $locked = $window->filter(fn (DebtInstallment $row): bool => $row->paidCents() > 0)->values();
+        $slots = $window->filter(fn (DebtInstallment $row): bool => $row->paidCents() === 0)->values();
         $active = $slots->filter(fn (DebtInstallment $row): bool => (int) $row->total_cents > 0)->values();
         $rebuildMonths = $remainingMonths - $locked->count();
 
@@ -2144,28 +2140,6 @@ final class DebtBook
     }
 
     /**
-     * Частично оплаченная строка остаётся. Срок считает её одним месяцем,
-     * а новый график начинается со следующей полностью неоплаченной строки.
-     *
-     * @param  Collection<int, DebtInstallment>  $window
-     * @return Collection<int, DebtInstallment>
-     */
-    private function lockedTermPrefix(Collection $window): Collection
-    {
-        $locked = collect();
-
-        foreach ($window as $row) {
-            if ($row->paidCents() <= 0) {
-                break;
-            }
-
-            $locked->push($row);
-        }
-
-        return $locked;
-    }
-
-    /**
      * @param  Collection<int, DebtInstallment>  $slots
      * @param  Collection<int, DebtInstallment>  $active
      * @return list<array{id: ?int, sequence: int, due_on: ?string, principal_before_cents: int, principal_cents: int, interest_cents: int, fee_cents: int, other_cents: int, total_cents: int, clear: bool}>
@@ -2184,6 +2158,12 @@ final class DebtBook
             $cursor = $slot->due_on === null ? $cursor : CarbonImmutable::parse($slot->due_on)->startOfDay();
         }
 
+        $lockedDue = $locked->last()?->due_on === null ? null : CarbonImmutable::parse($locked->last()->due_on)->startOfDay();
+
+        if ($lockedDue !== null && ($cursor === null || $lockedDue->greaterThan($cursor))) {
+            $cursor = $lockedDue;
+        }
+
         while (count($dues) < $remainingMonths) {
             $cursor = $cursor?->addMonthsNoOverflow(1);
             $dues[] = $cursor?->toDateString();
@@ -2197,8 +2177,6 @@ final class DebtBook
 
         if ($debt->usesDailyInterest()) {
             $balance = max(0, (int) $debt->principal_cents);
-        } elseif ($locked->isNotEmpty()) {
-            $balance = max(0, (int) $locked->last()->principal_before_cents - (int) $locked->last()->principal_cents);
         } else {
             $balance = (int) $anchor->principal_before_cents;
         }

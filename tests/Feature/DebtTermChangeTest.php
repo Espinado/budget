@@ -210,6 +210,54 @@ class DebtTermChangeTest extends TestCase
         $this->assertSame(1, $debt->installments()->where('due_on', '>=', '2026-12-13')->where('total_cents', '>', 0)->count());
     }
 
+    public function test_a_later_partial_payment_is_not_rewritten(): void
+    {
+        [$user, $debt] = $this->loan('2026-10-25');
+        $account = $user->currentHousehold()->accounts()->where('role', AccountRole::Operating)->firstOrFail();
+        $line = $debt->installments()->where('sequence', 2)->firstOrFail()->planLine()->firstOrFail();
+        $secondTotal = (int) $debt->installments()->where('sequence', 2)->value('total_cents');
+
+        app(PeriodGenerator::class)->record(
+            $line->period->household,
+            $line->category,
+            CashflowType::Expense,
+            10_000,
+            CarbonImmutable::parse('2026-12-10'),
+            null,
+            $line,
+            $user->id,
+            $account,
+        );
+
+        Livewire::actingAs($user)
+            ->test(DebtShow::class, ['debt' => $debt->fresh(['installments'])])
+            ->call('toggleConditions')
+            ->set('termMonths', '2')
+            ->call('saveConditions')
+            ->assertHasNoErrors();
+
+        $second = $debt->installments()->where('sequence', 2)->firstOrFail();
+        $this->assertSame($secondTotal, (int) $second->total_cents);
+        $this->assertSame(10_000, (int) $line->fresh()->transactions()->sum('amount_cents'));
+        $this->assertGreaterThanOrEqual(10_000, (int) $second->total_cents);
+    }
+
+    public function test_a_rate_change_saves_when_no_payment_remains_on_or_after_the_date(): void
+    {
+        [$user, $debt] = $this->loan('2026-10-25');
+        $this->travelTo(CarbonImmutable::parse('2027-03-01 12:00:00', 'Europe/Riga'));
+
+        Livewire::actingAs($user)
+            ->test(DebtShow::class, ['debt' => $debt->fresh(['installments'])])
+            ->call('toggleConditions')
+            ->set('conditionOn', '01.03.2027')
+            ->set('rateFixed', '5')
+            ->call('saveConditions')
+            ->assertHasNoErrors();
+
+        $this->assertSame(5_000, (int) $debt->fresh()->annual_rate_bps);
+    }
+
     public function test_daily_interest_reprices_the_planned_payment_for_the_new_term(): void
     {
         [$user, $debt] = $this->dailyLoan('2026-11-16');

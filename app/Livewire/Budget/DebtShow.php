@@ -133,10 +133,21 @@ class DebtShow extends Component
         if ($term['changed']) {
             $result = $book->changeTerm($debt->fresh(), $term['months'], $effectiveOn, $rates['fixed'] + $rates['euribor'], $rates['fixed'], $rates['euribor']);
             $debt->refresh();
-            $termStatus = $this->termStatus($debt, $result, $effectiveOn, $term['months']);
 
-            if ($termStatus !== null && $result !== 'same') {
-                $status[] = $termStatus;
+            if (in_array($result, ['held', 'paid'], true)) {
+                $rateResult = $book->changeRate($debt->fresh(), $rates['fixed'] + $rates['euribor'], $rates['fixed'], $rates['euribor'], $effectiveOn);
+                $debt->refresh();
+                $rateStatus = $this->rateStatus($debt, $rateResult, $effectiveOn);
+
+                if ($rateStatus !== null && $rateResult !== 'same') {
+                    $status[] = $rateStatus;
+                }
+            } else {
+                $termStatus = $this->termStatus($debt, $result, $effectiveOn, $term['months']);
+
+                if ($termStatus !== null && $result !== 'same') {
+                    $status[] = $termStatus;
+                }
             }
         } else {
             $result = $book->changeRate($debt->fresh(), $rates['fixed'] + $rates['euribor'], $rates['fixed'], $rates['euribor'], $effectiveOn);
@@ -751,6 +762,12 @@ class DebtShow extends Component
             return ['changed' => false, 'months' => 0];
         }
 
+        $current = app(DebtBook::class)->remainingTerm($debt->loadMissing('installments.planLine.transactions'), $effectiveOn);
+
+        if ($current === 0) {
+            return ['changed' => false, 'months' => 0];
+        }
+
         $months = $this->typedTerm();
 
         if ($months === null) {
@@ -758,8 +775,6 @@ class DebtShow extends Component
                 'termMonths' => __('Укажите срок от 1 до 600 месяцев.'),
             ]);
         }
-
-        $current = app(DebtBook::class)->remainingTerm($debt->loadMissing('installments.planLine.transactions'), $effectiveOn);
 
         return [
             'changed' => $months !== $current,
