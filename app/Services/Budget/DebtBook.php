@@ -457,7 +457,17 @@ final class DebtBook
                 return 'same';
             }
 
-            $debt->update($this->rateParts($parts, $effectiveOn));
+            $saved = $this->rateParts($parts, $effectiveOn);
+
+            if ($effectiveOn === null) {
+                $saved['rate_started_on'] = null;
+                $saved['prior_annual_rate_bps'] = null;
+            } else {
+                $saved['rate_started_on'] = $effectiveOn->toDateString();
+                $saved['prior_annual_rate_bps'] = $debt->annualRateOn($effectiveOn->subDay());
+            }
+
+            $debt->update($saved);
 
             return 'daily';
         }

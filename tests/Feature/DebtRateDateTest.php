@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\DebtDirection;
+use App\Enums\InterestMode;
 use App\Livewire\Budget\Debts;
 use App\Livewire\Budget\DebtShow;
 use App\Models\Debt;
@@ -10,6 +11,7 @@ use App\Models\PlanLine;
 use App\Models\User;
 use App\Services\Budget\DebtBook;
 use App\Support\CreditCalculator;
+use App\Support\DailyInterest;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DemoBudgetSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -161,6 +163,84 @@ class DebtRateDateTest extends TestCase
         $this->assertSame('2026-11-01', $debt->rate_effective_on->toDateString());
     }
 
+    public function test_a_future_date_keeps_daily_interest_on_the_old_rate_until_that_day(): void
+    {
+        [$user, $debt] = $this->dailyLoan('2026-11-15');
+
+        Livewire::actingAs($user)
+            ->test(DebtShow::class, ['debt' => $debt])
+            ->call('toggleConditions')
+            ->set('conditionOn', '18.11.2026')
+            ->set('rateFixed', '24')
+            ->call('saveConditions')
+            ->assertHasNoErrors()
+            ->assertSee('с 18.11.2026')
+            ->assertSee('Проценты капают по новой ставке с 18.11.2026');
+
+        $debt->refresh()->load('installments');
+        $interest = app(DailyInterest::class);
+        $today = $interest->position($debt, CarbonImmutable::parse('2026-11-15'));
+        $before = $interest->position($debt->fresh(), CarbonImmutable::parse('2026-11-17'));
+        $forecast = $interest->forecast($debt, CarbonImmutable::parse('2026-11-15'));
+
+        $this->assertSame('2026-11-18', $debt->rate_started_on->toDateString());
+        $this->assertSame(12_000, (int) $debt->prior_annual_rate_bps);
+        $this->assertSame(24_000, (int) $debt->annual_rate_bps);
+        $this->assertSame(10_000, $today['total']);
+        $this->assertSame(10_006, $before['total']);
+        $this->assertSame(27, $forecast[0]['interest_cents']);
+        $this->assertSame((int) $debt->installments->firstWhere('sequence', 1)->total_cents, (int) $debt->installments()->where('sequence', 1)->value('total_cents'));
+
+        Livewire::actingAs($user)
+            ->test(DebtShow::class, ['debt' => $debt->fresh()])
+            ->call('toggleConditions')
+            ->set('conditionOn', '20.11.2026')
+            ->set('feeMonthly', '1,00')
+            ->call('saveConditions')
+            ->assertHasNoErrors();
+
+        $debt->refresh();
+        $this->assertSame('2026-11-20', $debt->rate_effective_on->toDateString());
+        $this->assertSame('2026-11-18', $debt->rate_started_on->toDateString());
+        $this->assertSame(27, app(DailyInterest::class)->forecast($debt, CarbonImmutable::parse('2026-11-15'))[0]['interest_cents']);
+    }
+
+    public function test_today_starts_the_new_daily_rate_on_that_day(): void
+    {
+        [$user, $debt] = $this->dailyLoan('2026-11-16');
+
+        Livewire::actingAs($user)
+            ->test(DebtShow::class, ['debt' => $debt])
+            ->call('toggleConditions')
+            ->assertSet('conditionOn', '16.11.2026')
+            ->set('rateFixed', '24')
+            ->call('saveConditions')
+            ->assertHasNoErrors();
+
+        $position = app(DailyInterest::class)->position($debt->fresh(), CarbonImmutable::parse('2026-11-16'));
+
+        $this->assertSame('2026-11-16', $debt->fresh()->rate_started_on->toDateString());
+        $this->assertSame(10_007, $position['total']);
+    }
+
+    public function test_a_past_daily_date_reprices_days_that_are_not_yet_accrued(): void
+    {
+        [$user, $debt] = $this->dailyLoan('2026-11-17');
+
+        Livewire::actingAs($user)
+            ->test(DebtShow::class, ['debt' => $debt])
+            ->call('toggleConditions')
+            ->set('conditionOn', '16.11.2026')
+            ->set('rateFixed', '24')
+            ->call('saveConditions')
+            ->assertHasNoErrors();
+
+        $position = app(DailyInterest::class)->position($debt->fresh(), CarbonImmutable::parse('2026-11-17'));
+
+        $this->assertSame(10_014, $position['total']);
+        $this->assertSame('2026-11-16', $debt->fresh()->rate_started_on->toDateString());
+    }
+
     public function test_the_conditions_form_defaults_to_the_next_reset_date_and_speaks_latvian(): void
     {
         $this->seed(DemoBudgetSeeder::class);
@@ -232,6 +312,29 @@ class DebtRateDateTest extends TestCase
         $debt = $book->place($household, $credit, 'Срок', 'DATE-1', null, 6_000, $rows, DebtDirection::Borrow, 6_000, 0, 'fixed');
 
         return [$user, $debt];
+    }
+
+    /**
+     * @return array{0: User, 1: Debt}
+     */
+    private function dailyLoan(string $today): array
+    {
+        $this->seed(DemoBudgetSeeder::class);
+        $this->travelTo(CarbonImmutable::parse($today.' 12:00:00', 'Europe/Riga'));
+        $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
+        $household = $user->currentHousehold();
+        $credit = $household->categories()->where('name', 'Кредит')->firstOrFail();
+        $book = app(DebtBook::class);
+        $rows = $book->draft(10_000, 'parts', 3, CarbonImmutable::parse('2026-11-20'), 12_000, CarbonImmutable::parse('2026-10-25'));
+        $debt = $book->place($household, $credit, 'Дни', 'DAY-DATE', null, 12_000, $rows, DebtDirection::Borrow, 12_000, 0, 'revolving');
+        $debt->update([
+            'interest_mode' => InterestMode::Daily,
+            'principal_cents' => 10_000,
+            'accrued_cents' => 0,
+            'interest_through' => '2026-11-15',
+        ]);
+
+        return [$user, $debt->fresh(['installments'])];
     }
 
     /**

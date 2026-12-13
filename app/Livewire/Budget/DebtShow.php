@@ -488,7 +488,11 @@ class DebtShow extends Component
                 return null;
             }
 
-            return __('Дальше проценты капают по этой ставке. Сумма платежа в плане не меняется.');
+            $from = $this->parsedConditionDate();
+
+            return $from === null
+                ? __('Дальше проценты капают по этой ставке. Сумма платежа в плане не меняется.')
+                : __('с').' '.ru_pay_date($from).' '.__('проценты капают по этой ставке. Сумма платежа в плане не меняется.');
         }
 
         $fixed = Debt::milliFromInput($this->rateFixed);
@@ -608,7 +612,9 @@ class DebtShow extends Component
         if ($result === 'daily') {
             FamilyActivity::tell($debt->household, auth()->user()->name.__(': ставка ').$debt->counterparty.__(' теперь ').$debt->rateLabel().$from);
 
-            return __('Ставка сохранена. Дальше проценты капают по новой ставке.');
+            return $effectiveOn === null
+                ? __('Ставка сохранена. Дальше проценты капают по новой ставке.')
+                : __('Ставка сохранена. Проценты капают по новой ставке с ').ru_pay_date($effectiveOn).'.';
         }
 
         if ($result === 'held') {

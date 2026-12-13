@@ -104,6 +104,7 @@ class HelpTest extends TestCase
             ->assertSee('Дата окончания договора остаётся')
             ->assertSee('В «Изменить условия» указывают дату смены')
             ->assertSee('проценты за месяц не делятся по дням')
+            ->assertSee('У кредита с ежедневными процентами новая ставка начинается в этот день.')
             ->assertSee('Сумма может стать больше или меньше')
             ->assertSee('← К бюджету')
             ->assertSee('На телефоне график карточками, на компьютере — таблица')
@@ -145,6 +146,7 @@ class HelpTest extends TestCase
             ->get('/help')
             ->assertOk()
             ->assertSee('Ja ieslēgts «Komisija ietilpst kredīta summā», vienreizējā komisija tiek pieskaitīta finansējamajai summai', false)
-            ->assertSee('Sadaļā «Mainīt nosacījumus» norāda maiņas datumu', false);
+            ->assertSee('Sadaļā «Mainīt nosacījumus» norāda maiņas datumu', false)
+            ->assertSee('Kredītam ar ikdienas procentiem jaunā likme sākas šajā dienā.', false);
     }
 }

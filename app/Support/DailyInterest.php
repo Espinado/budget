@@ -39,6 +39,24 @@ final class DailyInterest
         return $total;
     }
 
+    private function accruedFor(Debt $debt, int $principalCents, CarbonImmutable $through, CarbonImmutable $asOf): int
+    {
+        $through = $this->day($through);
+        $asOf = $this->day($asOf);
+
+        if ($asOf->lessThanOrEqualTo($through)) {
+            return 0;
+        }
+
+        $total = 0;
+
+        for ($day = $through->addDay(); $day->lessThanOrEqualTo($asOf); $day = $day->addDay()) {
+            $total += $this->dailyCents($principalCents, $debt->annualRateOn($day), $day->daysInMonth);
+        }
+
+        return $total;
+    }
+
     /**
      * @return array{principal: int, accrued: int, total: int}
      */
@@ -47,7 +65,7 @@ final class DailyInterest
         $asOf = $this->asOf($debt, $asOf);
         $principal = max(0, (int) $debt->principal_cents);
         $accrued = max(0, (int) $debt->accrued_cents);
-        $accrued += $this->accruedBetween($principal, (int) $debt->annual_rate_bps, $this->through($debt, $asOf), $asOf);
+        $accrued += $this->accruedFor($debt, $principal, $this->through($debt, $asOf), $asOf);
 
         return [
             'principal' => $principal,
@@ -89,7 +107,6 @@ final class DailyInterest
         $principal = max(0, (int) $debt->principal_cents);
         $accrued = max(0, (int) $debt->accrued_cents);
         $through = $this->through($debt, $asOf);
-        $rate = (int) $debt->annual_rate_bps;
         $rows = [];
 
         $unpaid = $debt->installments
@@ -110,7 +127,7 @@ final class DailyInterest
                 $payOn = $through;
             }
 
-            $interest = $accrued + $this->accruedBetween($principal, $rate, $through, $payOn);
+            $interest = $accrued + $this->accruedFor($debt, $principal, $through, $payOn);
             $charges = (int) $row->fee_cents + (int) $row->other_cents;
             $usual = (int) $row->total_cents;
             $room = max(0, $usual - $charges);

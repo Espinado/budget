@@ -6,12 +6,13 @@ use App\Enums\DebtDirection;
 use App\Enums\DebtKind;
 use App\Enums\InterestMode;
 use App\Support\DailyInterest;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['household_id', 'category_id', 'account_id', 'issued_transaction_id', 'direction', 'kind', 'counterparty', 'contract_number', 'reference', 'annual_rate_bps', 'fixed_rate_bps', 'euribor_rate_bps', 'euribor_tenor_months', 'rate_reset_on', 'rate_effective_on', 'monthly_fee_cents', 'issuance_fee_cents', 'residual_cents', 'schedule', 'opened_on', 'interest_mode', 'principal_cents', 'accrued_cents', 'interest_through', 'prepay_log'])]
+#[Fillable(['household_id', 'category_id', 'account_id', 'issued_transaction_id', 'direction', 'kind', 'counterparty', 'contract_number', 'reference', 'annual_rate_bps', 'fixed_rate_bps', 'euribor_rate_bps', 'euribor_tenor_months', 'rate_reset_on', 'rate_effective_on', 'rate_started_on', 'prior_annual_rate_bps', 'monthly_fee_cents', 'issuance_fee_cents', 'residual_cents', 'schedule', 'opened_on', 'interest_mode', 'principal_cents', 'accrued_cents', 'interest_through', 'prepay_log'])]
 class Debt extends Model
 {
     public function household(): BelongsTo
@@ -152,6 +153,21 @@ class Debt extends Model
         return self::formatMilli((int) $this->annual_rate_bps).'%';
     }
 
+    /**
+     * Daily interest before rate_started_on keeps the previous annual rate.
+     * A later fee change may move rate_effective_on and does not move this start.
+     */
+    public function annualRateOn(CarbonInterface $day): int
+    {
+        if ($this->prior_annual_rate_bps !== null
+            && $this->rate_started_on !== null
+            && $day->toDateString() < $this->rate_started_on->toDateString()) {
+            return (int) $this->prior_annual_rate_bps;
+        }
+
+        return (int) $this->annual_rate_bps;
+    }
+
     public static function formatMilli(int $milli): string
     {
         $milli = max(0, $milli);
@@ -203,6 +219,8 @@ class Debt extends Model
             'euribor_tenor_months' => 'integer',
             'rate_reset_on' => 'date',
             'rate_effective_on' => 'date',
+            'rate_started_on' => 'date',
+            'prior_annual_rate_bps' => 'integer',
             'monthly_fee_cents' => 'integer',
             'issuance_fee_cents' => 'integer',
             'residual_cents' => 'integer',
