@@ -102,6 +102,17 @@ class CreditPayAheadTest extends TestCase
         $this->assertSame(1, Transaction::query()->where('plan_line_id', $creditLine->plan_line_id)->count());
     }
 
+    public function test_an_overdue_line_is_described_as_the_previous_month(): void
+    {
+        [$user, $debt] = $this->overdueCredit();
+
+        Livewire::actingAs($user)
+            ->test(DebtShow::class, ['debt' => $debt])
+            ->assertSee('Ближайший платёж стоит в прошлом месяце.')
+            ->assertDontSee('Ближайший платёж стоит в следующем месяце.')
+            ->assertDontSee('wire:click="startPay" disabled', false);
+    }
+
     public function test_a_schedule_credit_can_pay_the_next_month_line_from_the_credit_page(): void
     {
         [$user, $debt, $account] = $this->scheduleCredit();
