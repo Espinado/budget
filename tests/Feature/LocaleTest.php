@@ -62,6 +62,8 @@ class LocaleTest extends TestCase
             ->assertSee('Izvēle tiek glabāta šajā ierīcē un nemaina ģimenes datus.', false)
             ->assertDontSee('Iestatījumos ir tā pati izvēle', false)
             ->assertSee('Personīgais parāds» vai «Banka / līzings', false)
+            ->assertSee('informatīvs aprēķins, nekas netiek saglabāts', false)
+            ->assertSee('Izveidot parādu ar šiem nosacījumiem', false)
             ->assertSee('Kategorijas', false)
             ->assertSee('Konti', false)
             ->assertSee('Nauda kontos', false)

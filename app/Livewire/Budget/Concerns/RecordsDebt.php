@@ -377,7 +377,7 @@ trait RecordsDebt
         return $this->parseDate($this->newDate);
     }
 
-    private function currentStart(): CarbonImmutable
+    protected function currentStart(): CarbonImmutable
     {
         return app(PeriodGenerator::class)
             ->periodFor($this->household(), CarbonImmutable::now('Europe/Riga'))
@@ -386,12 +386,12 @@ trait RecordsDebt
             ->startOfDay();
     }
 
-    private function parseDate(string $raw): ?CarbonImmutable
+    protected function parseDate(string $raw): ?CarbonImmutable
     {
         return AppDate::parse($raw);
     }
 
-    private function paymentCount(?CarbonImmutable $first, ?CarbonImmutable $end): ?int
+    protected function paymentCount(?CarbonImmutable $first, ?CarbonImmutable $end): ?int
     {
         if ($first === null || $end === null || $end->lt($first)) {
             return null;
@@ -438,7 +438,7 @@ trait RecordsDebt
         return __('платежей');
     }
 
-    private function optionalCents(string $raw, string $field, bool $strict = true): ?int
+    protected function optionalCents(string $raw, string $field, bool $strict = true): ?int
     {
         if (trim($raw) === '') {
             return 0;
