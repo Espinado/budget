@@ -176,7 +176,13 @@ final class CreditCalculator
         $value = (float) $receivedCents;
 
         foreach ($paymentCents as $index => $payment) {
-            $value -= $payment / ((1 + $monthlyRate) ** ($index + 1));
+            $factor = (1 + $monthlyRate) ** ($index + 1);
+
+            if ($factor == 0.0) {
+                return -INF;
+            }
+
+            $value -= $payment / $factor;
         }
 
         return $value;

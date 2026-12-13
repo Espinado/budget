@@ -22,6 +22,20 @@ class CreditChargeRateTest extends TestCase
         $this->assertSame(9_560, $calculator->chargeRateMilli(1_250_000, $payments));
     }
 
+    public function test_a_six_hundred_month_schedule_still_has_a_charge_rate(): void
+    {
+        $calculator = new CreditCalculator;
+        $quote = $calculator->quote(1_000_000, 600, 6_900);
+
+        $this->assertNotNull($quote);
+
+        $payments = array_fill(0, 599, $quote['payment_cents']);
+        $payments[] = $quote['last_payment_cents'];
+
+        $this->assertSame($quote['total_cents'], array_sum($payments));
+        $this->assertIsInt($calculator->chargeRateMilli(1_000_000, $payments));
+    }
+
     public function test_a_zero_rate_repayment_has_a_zero_charge_rate(): void
     {
         $calculator = new CreditCalculator;
