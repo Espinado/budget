@@ -131,15 +131,11 @@ class Debt extends Model
             return __('основная сумма');
         }
 
-        if (! $this->usesDailyInterest()) {
-            return __('сумма оставшихся платежей по графику');
-        }
-
-        if (app(DailyInterest::class)->forecast($this) === []) {
+        if ($this->usesDailyInterest() && app(DailyInterest::class)->forecast($this) === []) {
             return __('основная сумма и начисленные проценты');
         }
 
-        return __('сумма платежей прогноза');
+        return __('сумма оставшихся платежей');
     }
 
     public function principalShownCents(): int

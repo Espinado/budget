@@ -427,7 +427,7 @@ class CreditPayoffTest extends TestCase
             ->test(DebtShow::class, ['debt' => $debt->fresh()])
             ->assertSee('444,55 €')
             ->assertSee('420,80 €')
-            ->assertSee('сумма оставшихся платежей по графику')
+            ->assertSee('сумма оставшихся платежей')
             ->assertSee('Пояснение: остаток')
             ->assertSee('Это сумма, которую нужно заплатить, если продолжать платить по графику.')
             ->call('openEarly')
@@ -453,7 +453,7 @@ class CreditPayoffTest extends TestCase
         Livewire::actingAs($user)
             ->test(Debts::class)
             ->assertSee('434,55 €')
-            ->assertSee('сумма оставшихся платежей по графику');
+            ->assertSee('сумма оставшихся платежей');
     }
 
     public function test_luminor_remainder_sums_the_unpaid_schedule_rows(): void
@@ -467,7 +467,7 @@ class CreditPayoffTest extends TestCase
             ->test(DebtShow::class, ['debt' => $debt->fresh()])
             ->assertSee('37 316,77 €')
             ->assertSee('36 991,00 €')
-            ->assertSee('сумма оставшихся платежей по графику');
+            ->assertSee('сумма оставшихся платежей');
     }
 
     public function test_a_daily_remainder_follows_the_forecast_and_a_partial_payment(): void
@@ -491,7 +491,8 @@ class CreditPayoffTest extends TestCase
             ->test(DebtShow::class, ['debt' => $debt->fresh()])
             ->assertSee('770,00 €')
             ->assertSee('690,62 €')
-            ->assertSee('сумма платежей прогноза')
+            ->assertSee('сумма оставшихся платежей')
+            ->assertDontSee('сумма платежей прогноза')
             ->assertSee('Основная сумма');
 
         $this->recordEarly($user, $debt, $account, '10,00', '13.12.2026');
@@ -503,7 +504,8 @@ class CreditPayoffTest extends TestCase
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
             ->assertSee(money($debt->remainingToPayCents()))
-            ->assertSee('сумма платежей прогноза');
+            ->assertSee('сумма оставшихся платежей')
+            ->assertDontSee('сумма платежей прогноза');
     }
 
     public function test_a_daily_closing_row_does_not_subtract_its_partial_payment_again(): void
@@ -556,10 +558,11 @@ class CreditPayoffTest extends TestCase
             ->test(DebtShow::class, ['debt' => $debt])
             ->assertSee('8,31 €')
             ->assertSee('8,01 €')
-            ->assertSee('сумма платежей прогноза');
+            ->assertSee('сумма оставшихся платежей')
+            ->assertDontSee('сумма платежей прогноза');
     }
 
-    public function test_smscredit_remainder_is_labeled_as_the_forecast_payments(): void
+    public function test_smscredit_remainder_is_labeled_as_the_remaining_payments(): void
     {
         [$user, $debt] = $this->dailyCredit(
             'SMScredit',
@@ -577,7 +580,8 @@ class CreditPayoffTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt->fresh()])
-            ->assertSee('сумма платежей прогноза')
+            ->assertSee('сумма оставшихся платежей')
+            ->assertDontSee('сумма платежей прогноза')
             ->assertSee('955,09 €')
             ->assertSee('531,28 €');
     }
