@@ -31,11 +31,12 @@
             $sumLine = null;
             if ($parts && $sumCents === $debt->shownBalanceCents()) {
                 $sumLine = implode(' + ', array_map(fn (int $cents): string => money($cents), $sumParts));
-                if ((int) ($parts['paid_cents'] ?? 0) > 0) {
-                    $sumLine .= ' − '.money((int) $parts['paid_cents']);
-                }
-                $sumLine .= ' = '.money($debt->shownBalanceCents());
+            if ((int) ($parts['paid_cents'] ?? 0) > 0) {
+                $sumLine .= ' − '.money((int) $parts['paid_cents']);
             }
+            $sumLine .= ' = '.money($debt->shownBalanceCents());
+            $balanceTip = $debt->balanceCaption().'. '.$sumLine.'. '.__('Эти суммы вместе дают остаток. Закрыть кредит сегодня — отдельный расчёт.');
+        }
         @endphp
         <dl class="fm-debt-summary grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-2 text-lg">
             <dt class="min-w-0 text-stone-600" title="{{ $balanceTip }}">
@@ -94,9 +95,6 @@
                 @endif
             @endif
         </dl>
-        @if ($sumLine)
-            <p class="mt-2 text-sm text-stone-600">{{ $sumLine }}</p>
-        @endif
         @if ($debt->balanceCaption() !== __('сумма оставшихся платежей'))
             <p class="mt-2 text-sm text-stone-500">{{ $debt->balanceCaption() }}</p>
         @endif

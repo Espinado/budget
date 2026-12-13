@@ -433,9 +433,10 @@ class CreditPayoffTest extends TestCase
             ->assertSee('Проценты по оставшимся платежам')
             ->assertSee('Плата за обслуживание')
             ->assertSee('420,80 € + 9,05 € + 14,70 € = 444,55 €')
+            ->assertDontSeeHtml('<p class="mt-2 text-sm text-stone-600">420,80 € + 9,05 € + 14,70 € = 444,55 €</p>')
             ->assertSee('сумма оставшихся платежей')
             ->assertSee('Пояснение: остаток')
-            ->assertSee('Это сумма, которую нужно заплатить, если продолжать платить по графику.')
+            ->assertSee('Эти суммы вместе дают остаток.')
             ->call('openEarly')
             ->assertSee('420,80 €');
 
@@ -503,6 +504,8 @@ class CreditPayoffTest extends TestCase
             ->assertSee('Проценты по оставшимся платежам')
             ->assertSee('Основная сумма в платежах')
             ->assertSee('690,61 € + 79,39 € = 770,00 €')
+            ->assertDontSeeHtml('<p class="mt-2 text-sm text-stone-600">690,61 € + 79,39 € = 770,00 €</p>')
+            ->assertSee('Эти суммы вместе дают остаток.')
             ->assertDontSee('0,71 €')
             ->assertDontSee('сумма платежей прогноза');
 
@@ -632,6 +635,8 @@ class CreditPayoffTest extends TestCase
             ->assertSee('0,71 €')
             ->assertSee('691,33 €')
             ->assertSee('690,62 € + 0,71 € = 691,33 €')
+            ->assertDontSeeHtml('<p class="mt-2 text-sm text-stone-600">690,62 € + 0,71 € = 691,33 €</p>')
+            ->assertSee('Эти суммы вместе дают остаток.')
             ->assertDontSee('Основная сумма в платежах')
             ->assertSee(money($debt->remainingCents()));
     }
