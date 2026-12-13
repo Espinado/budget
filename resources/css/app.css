@@ -62,6 +62,18 @@ html.dark {
     --focus: #7dd3fc;
     --chrome: #1c1917;
     --meter-done: #5eead4;
+    --mark-amber-bg: #3a2a12;
+    --mark-amber-fg: #fde68a;
+    --mark-emerald-bg: #163028;
+    --mark-emerald-fg: #9ad7b8;
+    --mark-rose-bg: #3f1d24;
+    --mark-rose-fg: #fecdd3;
+    --mark-lime-bg: #243314;
+    --mark-lime-fg: #d9f99d;
+    --mark-pink-bg: #3a2030;
+    --mark-pink-fg: #f9a8d4;
+    --mark-violet-bg: #2c2340;
+    --mark-violet-fg: #ddd6fe;
 }
 
 /* Help: figure floats left from md; text wraps via flow-root in the blade. */
@@ -1764,6 +1776,55 @@ html.dark .bg-emerald-50 {
 html.dark .bg-amber-50,
 html.dark .bg-orange-50 {
     background-color: #3a2a12;
+}
+
+html.dark .bg-amber-100 {
+    background-color: var(--mark-amber-bg);
+}
+
+html.dark .text-amber-800,
+html.dark .text-amber-900 {
+    color: var(--mark-amber-fg);
+}
+
+html.dark .bg-emerald-100 {
+    background-color: var(--mark-emerald-bg);
+}
+
+html.dark .text-emerald-800 {
+    color: var(--mark-emerald-fg);
+}
+
+html.dark .bg-rose-100 {
+    background-color: var(--mark-rose-bg);
+}
+
+html.dark .text-rose-800 {
+    color: var(--mark-rose-fg);
+}
+
+html.dark .bg-lime-100 {
+    background-color: var(--mark-lime-bg);
+}
+
+html.dark .text-lime-800 {
+    color: var(--mark-lime-fg);
+}
+
+html.dark .bg-pink-100 {
+    background-color: var(--mark-pink-bg);
+}
+
+html.dark .text-pink-800 {
+    color: var(--mark-pink-fg);
+}
+
+html.dark .bg-violet-100 {
+    background-color: var(--mark-violet-bg);
+}
+
+html.dark .text-violet-800 {
+    color: var(--mark-violet-fg);
 }
 
 html.dark .bg-tide-soft,
