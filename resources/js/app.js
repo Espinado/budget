@@ -31,6 +31,78 @@ document.addEventListener('input', (event) => {
     delete field.dataset.moneyNormalizing;
 }, true);
 
+const themeMedia = window.matchMedia('(prefers-color-scheme: dark)');
+
+function themePreference() {
+    try {
+        const stored = localStorage.getItem('fm-theme');
+
+        if (stored === 'light' || stored === 'dark' || stored === 'system') {
+            return stored;
+        }
+    } catch (error) {
+        return 'system';
+    }
+
+    return 'system';
+}
+
+function applyTheme(pref = themePreference()) {
+    const dark = pref === 'dark' || (pref === 'system' && themeMedia.matches);
+    const root = document.documentElement;
+
+    root.classList.toggle('dark', dark);
+    root.dataset.themePref = pref;
+    root.style.colorScheme = dark ? 'dark' : 'light';
+
+    const meta = document.querySelector('meta[name="theme-color"]');
+
+    if (meta) {
+        meta.setAttribute('content', dark ? '#1c1917' : '#0f6e6b');
+    }
+
+    document.querySelectorAll('[data-theme-choice]').forEach((button) => {
+        if (!(button instanceof HTMLButtonElement)) {
+            return;
+        }
+
+        const active = button.dataset.themeChoice === pref;
+        button.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+}
+
+function setThemePreference(pref) {
+    try {
+        localStorage.setItem('fm-theme', pref);
+    } catch (error) {
+        // Preference stays for this page even if storage is blocked.
+    }
+
+    applyTheme(pref);
+}
+
+document.addEventListener('click', (event) => {
+    const button = event.target instanceof Element ? event.target.closest('[data-theme-choice]') : null;
+
+    if (!(button instanceof HTMLButtonElement)) {
+        return;
+    }
+
+    const pref = button.dataset.themeChoice;
+
+    if (pref === 'system' || pref === 'light' || pref === 'dark') {
+        setThemePreference(pref);
+    }
+});
+
+themeMedia.addEventListener('change', () => {
+    if (themePreference() === 'system') {
+        applyTheme('system');
+    }
+});
+
+applyTheme();
+
 const accordionIdleMs = 60_000;
 let accordionIdleTimer = 0;
 

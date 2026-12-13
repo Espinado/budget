@@ -3,6 +3,21 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <script>
+            (function () {
+                var pref = 'system';
+                try {
+                    var stored = localStorage.getItem('fm-theme');
+                    if (stored === 'light' || stored === 'dark' || stored === 'system') {
+                        pref = stored;
+                    }
+                } catch (error) {}
+                var dark = pref === 'dark' || (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                document.documentElement.classList.toggle('dark', dark);
+                document.documentElement.dataset.themePref = pref;
+                document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+            })();
+        </script>
         @if (request()->routeIs('home'))
             <script>
                 if (window.matchMedia('(display-mode: standalone)').matches
@@ -15,6 +30,14 @@
             </script>
         @endif
         <meta name="theme-color" content="#0f6e6b">
+        <script>
+            (function () {
+                var meta = document.querySelector('meta[name="theme-color"]');
+                if (meta) {
+                    meta.setAttribute('content', document.documentElement.classList.contains('dark') ? '#1c1917' : '#0f6e6b');
+                }
+            })();
+        </script>
         <meta name="app-version" content="{{ \App\Support\AppRelease::current() }}">
         @auth
             @php($familyHousehold = auth()->user()->households()->first())
@@ -117,7 +140,7 @@
                 display: flex;
                 margin-top: 0.85rem;
                 padding-top: 0.85rem;
-                border-top: 1px solid rgba(28, 25, 23, 0.18);
+                border-top: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
             }
             .fm-icon-row {
                 display: flex;
@@ -289,7 +312,7 @@
                     const toast = (text) => {
                         const item = document.createElement('p');
                         item.textContent = text;
-                        item.style.cssText = 'margin:0;padding:0.85rem 1rem;border-radius:1rem;background:#fff;color:#1c1917;box-shadow:0 8px 24px rgba(28,25,23,.12);border:1px solid rgba(15,110,107,.35);font-size:1rem;line-height:1.35';
+                        item.className = 'fm-toast';
                         box.appendChild(item);
                         window.setTimeout(() => item.remove(), 8000);
                     };

@@ -11,7 +11,7 @@
     $pageLead = match ($section) {
         'categories' => __('Категории и то, что повторяется каждый период.'),
         'accounts' => __('Расчётные и накопительные счета.'),
-        'settings' => __('Профиль, семья и удаление аккаунта.'),
+        'settings' => __('Профиль, тема, семья и удаление аккаунта.'),
         default => __('Профиль, семья, счета, категории и повторяющиеся строки плана.'),
     };
 @endphp
@@ -24,6 +24,7 @@
         <nav class="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-base">
             @if ($showSettings)
                 <a href="#settings-profile" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Профиль') }}</a>
+                <a href="#settings-theme" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Тема') }}</a>
                 <a href="#settings-family" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Семья') }}</a>
             @endif
             @if ($section === 'settings')
@@ -47,6 +48,16 @@
     @endif
 
     @if ($showSettings)
+    <section id="settings-theme" class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5">
+        <h2 class="text-lg font-medium">{{ __('Тема') }}</h2>
+        <p class="mt-1 text-base text-stone-600">{{ __('Тема хранится на этом устройстве. «Системная» следует настройке телефона или компьютера.') }}</p>
+        <div class="mt-4 grid grid-cols-3 gap-2" role="group" aria-label="{{ __('Тема') }}">
+            <button type="button" class="fm-theme-choice" data-theme-choice="system" aria-pressed="false">{{ __('Системная') }}</button>
+            <button type="button" class="fm-theme-choice" data-theme-choice="light" aria-pressed="false">{{ __('Светлая') }}</button>
+            <button type="button" class="fm-theme-choice" data-theme-choice="dark" aria-pressed="false">{{ __('Тёмная') }}</button>
+        </div>
+    </section>
+
     <section id="settings-profile" class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5">
         <h2 class="text-lg font-medium">{{ __('Профиль') }}</h2>
         <p class="mt-1 text-base text-stone-600">{{ __('Почта для входа: :email. Для смены нужен текущий пароль.', ['email' => auth()->user()->email]) }}</p>

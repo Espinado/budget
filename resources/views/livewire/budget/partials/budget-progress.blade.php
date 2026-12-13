@@ -51,7 +51,7 @@
     </div>
 @endif
 <div class="budget-meter-row">
-    <div class="budget-meter {{ $done ? 'budget-meter-done' : '' }}" aria-hidden="true"><span style="width: {{ $meter }}%"></span></div>
+    <x-meter :percent="$meter" :done="$done" />
     @if ($meterLabel !== null)<span class="budget-meter-percent">{{ $meterLabel }}</span>@endif
 </div>
 @if ($dailyCents !== false)
