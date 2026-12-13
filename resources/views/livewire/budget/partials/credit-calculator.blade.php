@@ -106,6 +106,10 @@
         </div>
     </dl>
 
+    @if ($calculator['ready'] && $calculator['charge_rate_milli'] !== null)
+        <p class="mt-2 text-base text-stone-600">{{ __('Годовая ставка с комиссиями (GPL): :rate%', ['rate' => \App\Models\Debt::formatMilli((int) $calculator['charge_rate_milli'])]) }}</p>
+    @endif
+
     @if ($calculator['ready'] && $calculator['room_cents'] !== null)
         @php
             $leftAfterPayment = (int) $calculator['room_cents'] - (int) $calculator['burden_cents'];

@@ -125,4 +125,66 @@ final class CreditCalculator
 
         return (int) round($balance * $annualMilli / 1_200_000);
     }
+
+    /**
+     * Годовая ставка расходов по денежным потокам, в тысячных долях процента.
+     * Заёмщик получает $receivedCents сейчас и платит суммы графика через месяц и далее.
+     * Ставка округляется до сотых процента, как банковская GPL.
+     *
+     * @param  list<int>  $paymentCents
+     */
+    public function chargeRateMilli(int $receivedCents, array $paymentCents): ?int
+    {
+        if ($receivedCents <= 0 || $paymentCents === []) {
+            return null;
+        }
+
+        $low = -0.99;
+        $high = 1.0;
+        $value = $this->presentValue($receivedCents, $paymentCents, $high);
+
+        while ($value < 0 && $high < 64) {
+            $high *= 2;
+            $value = $this->presentValue($receivedCents, $paymentCents, $high);
+        }
+
+        if ($this->presentValue($receivedCents, $paymentCents, $low) > 0 || $value < 0) {
+            return null;
+        }
+
+        for ($step = 0; $step < 80; $step++) {
+            $middle = ($low + $high) / 2;
+
+            if ($this->presentValue($receivedCents, $paymentCents, $middle) < 0) {
+                $low = $middle;
+            } else {
+                $high = $middle;
+            }
+        }
+
+        $monthly = ($low + $high) / 2;
+        $annualPercent = (((1 + $monthly) ** 12) - 1) * 100;
+
+        return (int) round(round($annualPercent, 2) * 1000);
+    }
+
+    /**
+     * @param  list<int>  $paymentCents
+     */
+    private function presentValue(int $receivedCents, array $paymentCents, float $monthlyRate): float
+    {
+        $value = (float) $receivedCents;
+
+        foreach ($paymentCents as $index => $payment) {
+            $factor = (1 + $monthlyRate) ** ($index + 1);
+
+            if ($factor == 0.0) {
+                return -INF;
+            }
+
+            $value -= $payment / $factor;
+        }
+
+        return $value;
+    }
 }
