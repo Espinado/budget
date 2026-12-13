@@ -92,7 +92,7 @@ class Debts extends Component
     }
 
     /**
-     * @return array{ready: bool, note: string, rate_note: string, financed_cents: ?int, down_cents: int, payment_cents: ?int, burden_cents: ?int, last_payment_cents: ?int, total_cents: ?int, overpayment_cents: ?int, charge_rate_milli: ?int, payment_differs: bool, room_cents: ?int, fits: ?bool, rows: list<array{sequence: int, due_on: ?string, principal_before_cents: int, principal_cents: int, interest_cents: int, other_cents: int, fee_cents: int, total_cents: int}>}
+     * @return array{ready: bool, note: string, rate_note: string, financed_cents: ?int, down_cents: int, payment_cents: ?int, burden_cents: ?int, last_payment_cents: ?int, total_cents: ?int, overpayment_cents: ?int, charge_rate_milli: ?int, payment_differs: bool, rows: list<array{sequence: int, due_on: ?string, principal_before_cents: int, principal_cents: int, interest_cents: int, other_cents: int, fee_cents: int, total_cents: int}>}
      */
     public function calculatorQuote(): array
     {
@@ -109,8 +109,6 @@ class Debts extends Component
             'overpayment_cents' => null,
             'charge_rate_milli' => null,
             'payment_differs' => false,
-            'room_cents' => null,
-            'fits' => null,
             'rows' => [],
         ];
 
@@ -201,7 +199,6 @@ class Debts extends Component
 
         $first = $quote['rows'][0];
         $burden = (int) $first['total_cents'] - (int) $first['other_cents'];
-        $solvency = app(Solvency::class)->assess($this->household(), $burden);
         $rateNote = $this->calcInterest === 'mixed'
             ? __('Ставка').' '.Debt::formatMilli((int) $fixed).'% + EURIBOR '.Debt::formatMilli((int) $euribor).'% = '.Debt::formatMilli($annual).'% '.__('годовых.')
             : __('Ставка').' '.Debt::formatMilli($annual).'% '.__('годовых.');
@@ -219,8 +216,6 @@ class Debts extends Component
             'overpayment_cents' => $quote['overpayment_cents'],
             'charge_rate_milli' => $quote['charge_rate_milli'],
             'payment_differs' => $quote['last_payment_cents'] !== $quote['payment_cents'] || $burden !== $quote['payment_cents'],
-            'room_cents' => $solvency['room_cents'],
-            'fits' => $solvency['fits'],
             'rows' => $quote['rows'],
         ];
     }

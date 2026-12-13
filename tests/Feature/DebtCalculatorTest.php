@@ -2,12 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Enums\CashflowType;
 use App\Livewire\Budget\Debts;
 use App\Models\Debt;
 use App\Models\User;
-use App\Services\Budget\PeriodGenerator;
-use App\Services\Budget\Solvency;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DemoBudgetSeeder;
@@ -42,7 +39,10 @@ class DebtCalculatorTest extends TestCase
             ->assertDontSee('Дата первого платежа')
             ->assertDontSee('Создать долг с этими условиями')
             ->assertDontSee('Эффективная нагрузка')
-            ->assertDontSee('Запас под новый платёж');
+            ->assertDontSee('Запас под новый платёж')
+            ->assertDontSee('Сравнение с запасом после кредитов')
+            ->assertDontSee('Этот кредит закроет')
+            ->assertDontSee('Платёж укладывается в запас после кредитов');
 
         $this->actingAs($user)
             ->withHeader('Accept-Language', 'lv')
@@ -54,7 +54,10 @@ class DebtCalculatorTest extends TestCase
             ->assertSee('Komisija ietilpst kredīta summā', false)
             ->assertDontSee('Esošs līgums', false)
             ->assertDontSee('Faktiskā slodze', false)
-            ->assertDontSee('Rezerve jaunam maksājumam', false);
+            ->assertDontSee('Rezerve jaunam maksājumam', false)
+            ->assertDontSee('Salīdzinājums ar rezervi pēc kredītiem', false)
+            ->assertDontSee('Šis kredīts nosegs', false)
+            ->assertDontSee('Maksājums iekļaujas rezervē pēc kredītiem', false);
     }
 
     public function test_a_loan_quote_matches_the_schedule_created_for_the_same_financed_amount(): void
@@ -372,37 +375,19 @@ class DebtCalculatorTest extends TestCase
             ->assertDontSee('Создать долг с этими условиями');
     }
 
-    public function test_a_ready_quote_shows_whether_the_payment_fits_the_existing_reserve(): void
+    public function test_a_ready_quote_does_not_compare_the_payment_with_the_reserve(): void
     {
-        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
-        $household = $user->currentHousehold();
-        $income = $household->categories()->where('name', 'Доход')->firstOrFail();
-        $cash = $household->accounts()->where('name', 'Наличные')->firstOrFail();
-        $periods = app(PeriodGenerator::class);
-        $periods->record($household, $income, CashflowType::Income, 200_000, CarbonImmutable::parse('2026-09-10'), null, null, $user->id, $cash);
-        $periods->record($household, $income, CashflowType::Income, 99_999, CarbonImmutable::parse('2026-10-05'), null, null, $user->id, $cash);
 
-        $quote = Livewire::actingAs($user)
+        Livewire::actingAs($user)
             ->test(Debts::class)
             ->set('calcAmount', '10 000,00')
-            ->set('calcMonths', '12');
-        $payment = (int) $quote->instance()->calculatorQuote()['burden_cents'];
-        $solvency = app(Solvency::class)->assess($household, $payment);
-        $room = $solvency['room_cents'];
-        $this->assertNotNull($room);
-        $this->assertNotNull($solvency['fits']);
-
-        $quote
-            ->assertDontSee('Запас под новый платёж')
-            ->assertDontSee('Эффективная нагрузка')
-            ->assertSee($solvency['fits'] ? 'Платёж укладывается в запас после кредитов: да.' : 'Платёж укладывается в запас после кредитов: нет.');
-
-        if ($solvency['fits']) {
-            $quote->assertSee('После этого платежа в запасе после кредитов останется '.Money::format($room - $payment).' в месяц.');
-        } else {
-            $quote->assertSee('После этого платежа в запасе после кредитов не останется свободных денег в месяц.');
-        }
+            ->set('calcMonths', '12')
+            ->assertSee('Месячный платёж')
+            ->assertDontSee('Сравнение с запасом после кредитов')
+            ->assertDontSee('Этот кредит закроет')
+            ->assertDontSee('Платёж укладывается в запас после кредитов')
+            ->assertDontSee('После этого платежа в запасе после кредитов');
     }
 }

@@ -57,13 +57,10 @@ class SolvencyTest extends TestCase
         Livewire::actingAs($user)
             ->test(Debts::class)
             ->assertSee('Регулярные взносы по банковским кредитам составляют 6,7 % от среднего дохода за 2 мес.')
-            ->assertSee('Запас после кредитов позволяет новый платёж до 500,00 € в месяц.');
-
-        $fits = app(Solvency::class)->assess($household, 20_000);
-        $this->assertTrue($fits['fits']);
-
-        $tight = app(Solvency::class)->assess($household, 120_000);
-        $this->assertFalse($tight['fits']);
+            ->assertSee('Запас после кредитов позволяет новый платёж до 500,00 € в месяц.')
+            ->assertDontSee('Сравнение с запасом после кредитов')
+            ->assertDontSee('Этот кредит закроет')
+            ->assertDontSee('Платёж укладывается в запас после кредитов');
 
         $creditLine = $periods->addPlanLine($october, $credit, 'Платеж октября', 12_000, CarbonImmutable::parse('2026-10-20'));
         $withCreditPlan = app(Solvency::class)->assess($household);
@@ -210,9 +207,6 @@ class SolvencyTest extends TestCase
         $this->assertNotNull($report['stressed_obligations']);
         $this->assertSame($report['obligations'] - $contract + $shocked, $report['stressed_obligations']);
         $this->assertLessThan($report['room_cents'], $report['stressed_room_cents']);
-        $this->assertTrue(collect($report['replaceable'])->contains(
-            fn (array $row): bool => $row['name'] === 'Плавающий' && $row['principal_cents'] === 120_000,
-        ));
 
         $october = $household->periods()->whereDate('starts_on', '2026-10-01')->firstOrFail();
         $sameName = $periods->addPlanLine($october, $credit, 'Плавающий', 50_000, CarbonImmutable::parse('2026-10-28'));
@@ -223,9 +217,10 @@ class SolvencyTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(Debts::class)
-            ->assertSee('Сравнение с запасом после кредитов')
             ->assertSee('Плавающий')
-            ->assertSee('Если ставка с EURIBOR вырастет на 2 пункта');
+            ->assertSee('Если ставка с EURIBOR вырастет на 2 пункта')
+            ->assertDontSee('Сравнение с запасом после кредитов')
+            ->assertDontSee('Этот кредит закроет');
     }
 
     /**
