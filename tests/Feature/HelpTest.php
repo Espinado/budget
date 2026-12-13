@@ -68,6 +68,8 @@ class HelpTest extends TestCase
             ->assertSee('Остаток кредита — сумма ещё не оплаченных платежей, с процентами и платой.')
             ->assertSee('Проценты по оставшимся платежам — это проценты внутри ещё не оплаченных платежей, если платить в срок, а не проценты, уже начисленные на сегодня.')
             ->assertSee('Проценты, уже начисленные на сегодня, в этот остаток не входят.')
+            ->assertSee('Ниже основная сумма в платежах, проценты по оставшимся платежам и плата, если она есть.')
+            ->assertDontSee('Если последний платёж не закрывает долг целиком, основная сумма в оставшихся платежах показана отдельно.')
             ->assertSee('основная сумма долга уменьшается только на основную часть платежа')
             ->assertSee('Строки из раздела долгов копирование не переносит')
             ->assertSee('Запомнить пароль для этого раздела нельзя')
@@ -157,6 +159,7 @@ class HelpTest extends TestCase
             ->assertSee('Jaunā likme sākas šajā datumā, nevis maksājuma dienā.', false)
             ->assertSee('Kredītam ar ikdienas procentiem jaunā likme arī sākas šajā dienā.', false)
             ->assertSee('Procenti atlikušajos maksājumos ir procenti vēl nesamaksātajos maksājumos, ja maksā laikā, nevis procenti, kas jau uzkrāti šodien.', false)
-            ->assertSee('Procenti, kas jau uzkrāti šodien, šajā atlikumā neietilpst.', false);
+            ->assertSee('Procenti, kas jau uzkrāti šodien, šajā atlikumā neietilpst.', false)
+            ->assertSee('Zemāk ir pamatsumma maksājumos, procenti atlikušajos maksājumos un maksa, ja tā ir.', false);
     }
 }
