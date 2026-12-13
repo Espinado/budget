@@ -20,7 +20,9 @@ class ThemeTest extends TestCase
             ->assertSee('name="theme-color"', false)
             ->assertSee('#1c1917', false)
             ->assertSee('id="fm-header-theme"', false)
-            ->assertSee('aria-haspopup="menu"', false);
+            ->assertSee('aria-haspopup="menu"', false)
+            ->assertSee('popover="manual"', false)
+            ->assertSee('fm-app-chrome', false);
     }
 
     public function test_header_theme_menu_is_on_guest_and_signed_in_pages(): void
@@ -33,7 +35,8 @@ class ThemeTest extends TestCase
             ->assertSee('data-theme-choice="light"', false)
             ->assertSee('data-theme-choice="dark"', false)
             ->assertSee('role="menuitemradio"', false)
-            ->assertSee('tabindex="-1"', false);
+            ->assertSee('tabindex="-1"', false)
+            ->assertSee('popover="manual"', false);
 
         $this->seed(DemoBudgetSeeder::class);
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
