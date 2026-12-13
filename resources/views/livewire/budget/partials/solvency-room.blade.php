@@ -53,35 +53,14 @@
                 return (Number(parts[0]) * 100) + Number(((parts[1] || '') + '00').slice(0, 2));
             }
 
-            function annuity(balance, months, annualMilli) {
-                if (balance <= 0 || months <= 0) return 0;
-                if (annualMilli <= 0) return Math.max(1, Math.round(balance / months));
-                var monthly = annualMilli / 1200000;
-                return Math.max(1, Math.round(balance * monthly / (1 - Math.pow(1 + monthly, -months))));
-            }
-
             function readLoan() {
                 var principal = document.querySelector('[data-calc="principal"]');
-                var months = document.querySelector('[data-calc="months"]');
-                var fixed = document.querySelector('[data-calc="fixed"]');
-                var euribor = document.querySelector('[data-calc="euribor"]');
-                if (!principal || !months) return null;
+                var paymentNode = document.querySelector('[data-calc-payment]');
+                if (!principal || !paymentNode) return null;
                 var amount = parseCents(principal.value);
-                var term = /^\d+$/.test(String(months.value || '').trim()) ? Number(months.value) : null;
-                if (amount === null || term === null || term < 1) return null;
-                var fixedMilli = parseMilli(fixed ? fixed.value : '');
-                var euriborMilli = parseMilli(euribor ? euribor.value : '');
-                return { amount: amount, payment: annuity(amount, term, (fixedMilli || 0) + (euriborMilli || 0)) };
-            }
-
-            function parseMilli(raw) {
-                var value = String(raw || '').trim().replace(/[\s\u00A0]/g, '').replace(/\./g, ',');
-                if (value === '') return 0;
-                if (value.charAt(0) === ',') value = '0' + value;
-                value = value.replace(',', '.');
-                if (!/^\d+(\.\d{1,3})?$/.test(value)) return null;
-                var parts = value.split('.');
-                return (Number(parts[0]) * 1000) + Number(((parts[1] || '') + '000').slice(0, 3));
+                var payment = Number(paymentNode.getAttribute('data-calc-payment'));
+                if (amount === null || !payment) return null;
+                return { amount: amount, payment: payment };
             }
 
             function show() {

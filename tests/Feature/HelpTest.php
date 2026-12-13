@@ -79,6 +79,8 @@ class HelpTest extends TestCase
             ->assertSee('Личные')
             ->assertSee('Банк / лизинг')
             ->assertSee('«Личный долг» или «Банк / лизинг»')
+            ->assertSee('информационный расчёт, ничего не сохраняется')
+            ->assertSee('Создать долг с этими условиями')
             ->assertDontSee('или «Кредит»')
             ->assertSee('в день')
             ->assertSee('дд.мм.гггг')

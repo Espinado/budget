@@ -461,7 +461,12 @@ function installSweetConfirms() {
 
     const rebind = (root) => queueMicrotask(() => bindSweetConfirms(root || document));
 
-    Livewire.hook('morphed', () => rebind(document));
+    Livewire.hook('morphed', () => {
+        rebind(document);
+        if (window.solvencyRoomShow) {
+            window.solvencyRoomShow();
+        }
+    });
     Livewire.hook('morph.added', ({ el }) => rebind(el));
     Livewire.hook('directive.init', ({ el, directive }) => {
         if (directive?.value === 'confirm') {

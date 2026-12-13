@@ -49,6 +49,9 @@ trait NormalizesMoneyInput
                 'newResidual',
                 'newMonthlyFee',
                 'newIssuanceFee',
+                'calcResidual',
+                'calcMonthlyFee',
+                'calcIssuanceFee',
             ], true);
     }
 
