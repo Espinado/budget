@@ -1425,6 +1425,7 @@ class DebtTest extends TestCase
                 ['sequence' => 1, 'due_on' => '2026-12-10', 'principal_before_cents' => 3_711_560, 'principal_cents' => 12_460, 'interest_cents' => 16_003, 'other_cents' => 0, 'fee_cents' => 0, 'total_cents' => 28_463],
                 ['sequence' => 2, 'due_on' => '2027-01-10', 'principal_before_cents' => 3_699_100, 'principal_cents' => 12_514, 'interest_cents' => 15_949, 'other_cents' => 0, 'fee_cents' => 0, 'total_cents' => 28_463],
                 ['sequence' => 3, 'due_on' => '2027-02-10', 'principal_before_cents' => 3_686_586, 'principal_cents' => 12_568, 'interest_cents' => 15_895, 'other_cents' => 0, 'fee_cents' => 0, 'total_cents' => 28_463],
+                ['sequence' => 4, 'due_on' => '2027-03-10', 'principal_before_cents' => 3_674_018, 'principal_cents' => 3_674_018, 'interest_cents' => 0, 'other_cents' => 0, 'fee_cents' => 0, 'total_cents' => 3_674_018],
             ],
             DebtDirection::Borrow,
             kind: DebtKind::Bank,
@@ -1449,7 +1450,7 @@ class DebtTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
-            ->assertSee('Оплачено 1 из 3')
+            ->assertSee('Оплачено 1 из 4')
             ->assertSee('Оплатить')
             ->assertSee('Частями')
             ->assertSee('Досрочно')
@@ -1504,6 +1505,7 @@ class DebtTest extends TestCase
                 ['sequence' => 1, 'due_on' => '2026-12-10', 'principal_before_cents' => 3_711_560, 'principal_cents' => 12_460, 'interest_cents' => 16_003, 'other_cents' => 0, 'fee_cents' => 0, 'total_cents' => 28_463],
                 ['sequence' => 2, 'due_on' => '2027-01-10', 'principal_before_cents' => 3_699_100, 'principal_cents' => 12_514, 'interest_cents' => 15_949, 'other_cents' => 0, 'fee_cents' => 0, 'total_cents' => 28_463],
                 ['sequence' => 3, 'due_on' => '2027-02-10', 'principal_before_cents' => 3_686_586, 'principal_cents' => 12_568, 'interest_cents' => 15_895, 'other_cents' => 0, 'fee_cents' => 0, 'total_cents' => 28_463],
+                ['sequence' => 4, 'due_on' => '2027-03-10', 'principal_before_cents' => 3_674_018, 'principal_cents' => 3_674_018, 'interest_cents' => 0, 'other_cents' => 0, 'fee_cents' => 0, 'total_cents' => 3_674_018],
             ],
             DebtDirection::Borrow,
             kind: DebtKind::Bank,

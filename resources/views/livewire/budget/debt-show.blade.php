@@ -95,13 +95,21 @@
                                 <dt class="text-stone-600">{{ __('Плата текущей строки') }}</dt>
                                 <dd class="text-right tabular-nums">{{ money($early['fee_cents']) }}</dd>
                             @endif
+                            <dt class="text-stone-600">{{ __('Оставшиеся платежи по графику') }}</dt>
+                            <dd class="text-right tabular-nums">{{ money($early['schedule_left_cents']) }}</dd>
                             <dt class="font-medium">{{ __('Итого') }}</dt>
                             <dd class="text-right font-semibold tabular-nums">{{ money($early['total_cents']) }}</dd>
                         </dl>
-                        @if ($early['daily'])
+                        @if ($early['from'] > $early['as_of'])
+                            <p class="mt-2 text-base text-stone-600">{{ __('Последний платёж записан датой') }} {{ ru_pay_date($early['from']) }}, {{ __('это позже сегодняшнего дня. Проценты до этой даты уже входят в тот платёж, поэтому дополнительных дней нет.') }}</p>
+                        @elseif ($early['daily'])
                             <p class="mt-2 text-base text-stone-600">{{ __('Проценты начислены по дням с') }} {{ ru_pay_date($early['from']) }} {{ __('по сегодня,') }} {{ $early['days'] }} {{ __('дн.') }}, {{ __('ставка') }} {{ $early['rate_label'] }}. {{ __('Доля процентов и основной суммы на экране графика берётся из прогноза ежедневных процентов.') }}</p>
                         @else
                             <p class="mt-2 text-base text-stone-600">{{ __('Проценты с') }} {{ ru_pay_date($early['from']) }} {{ __('по сегодня:') }} {{ $early['days'] }} {{ __('дн.') }}, {{ __('ставка') }} {{ $early['rate_label'] }}, {{ __('база') }} {{ $early['day_basis'] }} {{ __('дней. График хранит проценты за месяц, база дней договора не записана, поэтому дни считаются по уже принятой в приложении формуле 360. Ориентировочно, точную сумму подтверждает банк.') }}</p>
+                        @endif
+                        <p class="mt-2 text-base text-stone-600">{{ __('Остаток наверху страницы — оставшаяся основная сумма, а не сумма оставшихся платежей. У кредита с графиком плата входит в платёж и добавляется к закрытию только если дата этой строки уже наступила. Итого не больше суммы оставшихся платежей по графику.') }}</p>
+                        @if ($early['capped'])
+                            <p class="mt-2 text-base text-stone-600">{{ __('Сумма строк была больше оставшихся платежей, поэтому итого ограничено этой суммой.') }}</p>
                         @endif
                         <label class="mt-3 block">
                             <span class="text-base text-stone-600">{{ __('Сумма досрочной оплаты, €') }}</span>
