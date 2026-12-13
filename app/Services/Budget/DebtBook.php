@@ -192,6 +192,97 @@ final class DebtBook
         $installment->update(['paid_transaction_id' => $transaction->id]);
     }
 
+    public function locksSchedule(Transaction $transaction): bool
+    {
+        return $this->debtForPayment($transaction) !== null;
+    }
+
+    public function isLastCreditPayment(Transaction $transaction): bool
+    {
+        $debt = $this->debtForPayment($transaction);
+
+        if ($debt === null) {
+            return false;
+        }
+
+        $last = $this->latestPayment($debt);
+
+        return $last !== null && (int) $last->id === (int) $transaction->id;
+    }
+
+    public function debtForPayment(Transaction $transaction): ?Debt
+    {
+        if ($transaction->plan_line_id !== null) {
+            $installment = DebtInstallment::query()
+                ->where('plan_line_id', $transaction->plan_line_id)
+                ->first();
+
+            if ($installment !== null) {
+                return $installment->debt;
+            }
+        }
+
+        $paid = DebtInstallment::query()
+            ->where('paid_transaction_id', $transaction->id)
+            ->first();
+
+        if ($paid !== null) {
+            return $paid->debt;
+        }
+
+        $debts = Debt::query()
+            ->where('household_id', $transaction->household_id)
+            ->whereNotNull('prepay_log')
+            ->get(['id', 'household_id', 'prepay_log']);
+
+        foreach ($debts as $debt) {
+            foreach ($debt->prepay_log ?? [] as $item) {
+                if ((int) ($item['transaction_id'] ?? 0) === (int) $transaction->id) {
+                    return $debt;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private function latestPayment(Debt $debt): ?Transaction
+    {
+        $ids = [];
+        $lineIds = $debt->installments()->whereNotNull('plan_line_id')->pluck('plan_line_id');
+
+        if ($lineIds->isNotEmpty()) {
+            $ids = Transaction::query()
+                ->whereIn('plan_line_id', $lineIds)
+                ->pluck('id')
+                ->all();
+        }
+
+        foreach ($debt->installments()->whereNotNull('paid_transaction_id')->pluck('paid_transaction_id') as $id) {
+            $ids[] = (int) $id;
+        }
+
+        foreach ($debt->prepay_log ?? [] as $item) {
+            $id = (int) ($item['transaction_id'] ?? 0);
+
+            if ($id > 0) {
+                $ids[] = $id;
+            }
+        }
+
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+
+        if ($ids === []) {
+            return null;
+        }
+
+        return Transaction::query()
+            ->whereIn('id', $ids)
+            ->orderByDesc('occurred_on')
+            ->orderByDesc('id')
+            ->first();
+    }
+
     public function reopen(Transaction $transaction): void
     {
         $installment = $transaction->plan_line_id === null

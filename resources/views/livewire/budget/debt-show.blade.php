@@ -32,11 +32,114 @@
                     {{ __('выплачен') }}
                 @endif
             </dd>
+            <dt class="min-w-0 text-stone-600">{{ __('Платежи') }}</dt>
+            <dd class="text-right tabular-nums whitespace-nowrap">{{ __('Оплачено') }} {{ $progress['paid'] }} {{ __('из') }} {{ $progress['total'] }}</dd>
             @if ($debt->reference)
                 <dt class="min-w-0 text-stone-600">{{ __('Референс платежа') }}</dt>
                 <dd class="text-right whitespace-nowrap">{{ $debt->reference }}</dd>
             @endif
         </dl>
+        @if ($progress['total'] > 0)
+            <div class="mt-3 h-2 overflow-hidden rounded-full bg-stone-100" aria-hidden="true">
+                <span class="block h-full rounded-full bg-sky-800" style="width: {{ (int) round($progress['paid'] * 100 / $progress['total']) }}%"></span>
+            </div>
+        @endif
+        @if ($next)
+            <div class="mt-4 space-y-2">
+                <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    <button type="button" wire:click="startPay" @disabled(! $payReady || ! $payOpen) class="rounded-2xl bg-emerald-600 px-4 py-3 text-base font-medium text-white disabled:bg-stone-300">{{ __('Оплатить') }}</button>
+                    <button type="button" wire:click="openParts" @disabled(! $payReady) class="rounded-2xl bg-sky-800 px-4 py-3 text-base font-medium text-white disabled:bg-stone-300">{{ __('Частями') }}</button>
+                    <button type="button" wire:click="openEarly" class="rounded-2xl bg-sky-800 px-4 py-3 text-base font-medium text-white">{{ __('Досрочно') }}</button>
+                </div>
+                <p class="text-base text-stone-600">{{ __('«Оплатить» списывает весь ближайший платёж после выбора счёта. «Частями» записывает меньшую сумму: строка ждёт, пока сумма дойдёт до платежа. «Досрочно» — это та же запись суммы. Если сумма больше платежа, срок сокращается с конца, ближайшие взносы остаются.') }}</p>
+                @if (! $payReady)
+                    <p class="text-base text-stone-600">{{ __('Этот платёж ещё не в текущем месяце.') }}</p>
+                @elseif (! $payOpen)
+                    <p class="text-base text-stone-600">{{ __('По этой строке уже есть оплата. Дальше сумму можно дописать частями или досрочно.') }}</p>
+                @endif
+                @error('pay') <p class="text-base text-rose-700">{{ $message }}</p> @enderror
+                @if ($paying && $payLine)
+                    @php
+                        $checkingAccounts = $accounts->filter(fn ($account) => $account->role === \App\Enums\AccountRole::Operating)->values();
+                        $chosenAccount = $checkingAccounts->first(fn ($account) => (int) $account->id === (int) ($payAccountId ?? 0));
+                        $payAsk = 'Оплатить «'.$payLine->title.'» полностью, '.money((int) $payLine->amount_cents).($chosenAccount ? ' со счёта '.$chosenAccount->name : '').'?';
+                    @endphp
+                    <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end">
+                        <label class="block min-w-0 flex-1">
+                            <span class="text-base text-stone-600">{{ __('Счёт') }}</span>
+                            <select wire:model.live="payAccountId" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 text-base outline-none focus:border-tide">
+                                <option value="">{{ __('Выберите счёт') }}</option>
+                                @foreach ($checkingAccounts as $account)
+                                    <option value="{{ $account->id }}">{{ $account->name }}</option>
+                                @endforeach
+                            </select>
+                        </label>
+                        <button type="button" wire:click="payLine" @if ($chosenAccount) wire:confirm="{{ $payAsk }}" @endif class="rounded-2xl bg-emerald-600 px-4 py-3 text-base font-medium text-white">{{ __('Оплатить') }}</button>
+                        <button type="button" wire:click="cancelPay" class="rounded-2xl bg-rose-600 px-4 py-3 text-base font-medium text-white">{{ __('Отмена') }}</button>
+                    </div>
+                @endif
+                @if ($payMode === 'parts' && $payLine)
+                    <p class="text-base text-stone-600">{{ __('Запишите часть ближайшего платежа. Строка закроется, когда сумма дойдёт до платежа.') }}</p>
+                    @include('livewire.budget.partials.operation-entry', ['line' => $payLine])
+                @endif
+                @if ($payMode === 'early' && $early)
+                    <div class="rounded-2xl bg-stone-50 p-3">
+                        <p class="text-base font-medium">{{ __('Чтобы закрыть кредит сегодня') }}</p>
+                        <p class="mt-1 text-base text-stone-600">{{ __('Расчёт на') }} {{ ru_pay_date($early['as_of']) }}</p>
+                        <dl class="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 text-base">
+                            <dt class="text-stone-600">{{ __('Остаток тела') }}</dt>
+                            <dd class="text-right tabular-nums">{{ money($early['principal_cents']) }}</dd>
+                            <dt class="text-stone-600">{{ __('Проценты') }}</dt>
+                            <dd class="text-right tabular-nums">{{ money($early['interest_cents']) }}</dd>
+                            @if ($early['fee_cents'] > 0)
+                                <dt class="text-stone-600">{{ __('Плата текущей строки') }}</dt>
+                                <dd class="text-right tabular-nums">{{ money($early['fee_cents']) }}</dd>
+                            @endif
+                            <dt class="font-medium">{{ __('Итого') }}</dt>
+                            <dd class="text-right font-semibold tabular-nums">{{ money($early['total_cents']) }}</dd>
+                        </dl>
+                        @if ($early['daily'])
+                            <p class="mt-2 text-base text-stone-600">{{ __('Проценты начислены по дням с') }} {{ ru_pay_date($early['from']) }} {{ __('по сегодня,') }} {{ $early['days'] }} {{ __('дн.') }}, {{ __('ставка') }} {{ $early['rate_label'] }}. {{ __('Доля процентов и тела на экране графика берётся из прогноза ежедневных процентов.') }}</p>
+                        @else
+                            <p class="mt-2 text-base text-stone-600">{{ __('Проценты с') }} {{ ru_pay_date($early['from']) }} {{ __('по сегодня:') }} {{ $early['days'] }} {{ __('дн.') }}, {{ __('ставка') }} {{ $early['rate_label'] }}, {{ __('база') }} {{ $early['day_basis'] }} {{ __('дней. График хранит проценты за месяц, база дней договора не записана, поэтому дни считаются по уже принятой в приложении формуле 360. Ориентировочно, точную сумму подтверждает банк.') }}</p>
+                        @endif
+                        <label class="mt-3 block">
+                            <span class="text-base text-stone-600">{{ __('Сумма досрочной оплаты, €') }}</span>
+                            <input wire:model.live="operationAmount" data-money inputmode="decimal" autocomplete="off" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 outline-none focus:border-tide">
+                        </label>
+                        @if ($earlyPreview)
+                            <p class="mt-2 text-base text-stone-600">{{ __('После платежа остаток тела станет') }} {{ money($earlyPreview['principal_cents']) }}, {{ __('срок сократится на') }} {{ $earlyPreview['months_shorter'] }} {{ __('мес.') }}</p>
+                        @endif
+                        @if ($payReady && $payLine)
+                            <p class="mt-2 text-base text-stone-600">{{ __('Запись остаётся обычным фактом. Сумма больше платежа сокращает срок с конца.') }}</p>
+                            <form wire:submit="addOperation" class="mt-3 space-y-2">
+                                <label class="block">
+                                    <span class="text-base text-stone-600">{{ __('Дата') }}</span>
+                                    <x-date-input wire:model="operationDate" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 text-base outline-none focus:border-tide" />
+                                </label>
+                                <label class="block">
+                                    <span class="text-base text-stone-600">{{ __('Счёт') }}</span>
+                                    <select wire:model="operationAccountId" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 text-base outline-none focus:border-tide">
+                                        <option value="">{{ __('Выберите счёт') }}</option>
+                                        @foreach ($accounts as $account)
+                                            <option value="{{ $account->id }}">{{ $account->name }}</option>
+                                        @endforeach
+                                    </select>
+                                </label>
+                                @error('operationAmount') <p class="text-base text-rose-700">{{ $message }}</p> @enderror
+                                @error('operationDate') <p class="text-base text-rose-700">{{ $message }}</p> @enderror
+                                @error('operationAccountId') <p class="text-base text-rose-700">{{ $message }}</p> @enderror
+                                <button type="submit" class="w-full rounded-2xl bg-emerald-600 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Добавить') }}</button>
+                                <button type="button" wire:click="cancelOperation" class="w-full rounded-2xl bg-rose-600 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Отмена') }}</button>
+                            </form>
+                        @else
+                            <p class="mt-2 text-base text-stone-600">{{ __('Этот платёж ещё не в текущем месяце.') }}</p>
+                            <button type="button" wire:click="cancelOperation" class="mt-2 rounded-2xl bg-rose-600 px-4 py-3 text-base font-medium text-white">{{ __('Отмена') }}</button>
+                        @endif
+                    </div>
+                @endif
+            </div>
+        @endif
         @if ($dailyPosition)
             <div class="mt-4">
                 <button type="button" wire:click="toggleBalance" class="w-full rounded-2xl bg-sky-800 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Подправить остаток') }}</button>

@@ -13,20 +13,32 @@
     @else
         <ul class="space-y-2">
             @foreach ($rows as $debt)
-                @php $next = $debt->installments->first(fn ($row) => $row->paid_transaction_id === null && (int) $row->total_cents > 0); @endphp
+                @php
+                    $next = $debt->installments->first(fn ($row) => ! $row->isPaid() && (int) $row->total_cents > 0);
+                    $progress = $debt->scheduleProgress();
+                    $width = $progress['total'] > 0 ? (int) round($progress['paid'] * 100 / $progress['total']) : 0;
+                @endphp
                 <li>
-                    <a href="{{ route('debts.show', $debt) }}" class="flex items-center justify-between gap-3 rounded-2xl bg-stone-50 px-3 py-4 hover:bg-stone-100">
-                        <span class="min-w-0">
-                            <span class="block truncate text-lg font-medium">{{ $debt->counterparty }}</span>
-                            <span class="block text-base text-stone-600">
-                                @if ($next)
-                                    {{ $next->due_on ? ru_pay_date($next->due_on) : __('дата не указана') }} · {{ money($next->total_cents) }}
-                                @else
-                                    {{ __('выплачен') }}
-                                @endif
+                    <a href="{{ route('debts.show', $debt) }}" class="block rounded-2xl bg-stone-50 px-3 py-4 hover:bg-stone-100">
+                        <span class="flex items-center justify-between gap-3">
+                            <span class="min-w-0">
+                                <span class="block truncate text-lg font-medium">{{ $debt->counterparty }}</span>
+                                <span class="block text-base text-stone-600">
+                                    @if ($next)
+                                        {{ $next->due_on ? ru_pay_date($next->due_on) : __('дата не указана') }} · {{ money($next->outstandingCents()) }}
+                                    @else
+                                        {{ __('выплачен') }}
+                                    @endif
+                                </span>
                             </span>
+                            <span class="shrink-0 text-lg font-semibold tabular-nums">{{ money($debt->remainingCents()) }}</span>
                         </span>
-                        <span class="shrink-0 text-lg font-semibold tabular-nums">{{ money($debt->remainingCents()) }}</span>
+                        @if ($progress['total'] > 0)
+                            <span class="mt-2 block text-sm text-stone-500">{{ __('Оплачено') }} {{ $progress['paid'] }} {{ __('из') }} {{ $progress['total'] }}</span>
+                            <span class="mt-1 block h-1.5 overflow-hidden rounded-full bg-stone-200" aria-hidden="true">
+                                <span class="block h-full rounded-full bg-sky-800" style="width: {{ $width }}%"></span>
+                            </span>
+                        @endif
                     </a>
                 </li>
             @endforeach

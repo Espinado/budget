@@ -2,24 +2,60 @@
 
 namespace App\Livewire\Budget;
 
+use App\Enums\AccountRole;
+use App\Enums\CashflowType;
 use App\Livewire\Concerns\NormalizesMoneyInput;
+use App\Livewire\Concerns\PresentsDayFirstDates;
+use App\Models\Account;
 use App\Models\Debt;
 use App\Models\DebtInstallment;
 use App\Models\Household;
+use App\Models\PlanLine;
+use App\Models\Transaction;
+use App\Rules\AppDay;
 use App\Services\Budget\DebtBook;
 use App\Services\Budget\FamilyActivity;
+use App\Services\Budget\PeriodGenerator;
+use App\Services\Budget\Solvency;
+use App\Support\AppDate;
 use App\Support\DailyInterest;
+use App\Support\EarlyPayoff;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\On;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
 
 class DebtShow extends Component
 {
     use NormalizesMoneyInput;
+    use PresentsDayFirstDates;
+    use WithFileUploads;
 
     public int $debtId;
+
+    public bool $paying = false;
+
+    public ?int $payAccountId = null;
+
+    public string $payMode = '';
+
+    public string $operationAmount = '';
+
+    public string $operationDate = '';
+
+    public string $operationNote = '';
+
+    public ?int $operationAccountId = null;
+
+    public $operationReceipt = null;
+
+    public string $paymentNonce = '';
 
     public string $rateFixed = '';
 
@@ -182,25 +218,244 @@ class DebtShow extends Component
             : __('Платы сохранены. Ближайший платёж остаётся, со следующего месяца плата новая.'));
     }
 
+    public function startPay(): void
+    {
+        $line = $this->payableLine();
+        $this->resetPaymentForms();
+        $this->paying = true;
+        $this->payAccountId = $line->account_id;
+    }
+
+    public function cancelPay(): void
+    {
+        $this->paying = false;
+        $this->payAccountId = null;
+        $this->resetErrorBag();
+    }
+
+    public function payLine(PeriodGenerator $periods): void
+    {
+        $this->resetErrorBag();
+        $line = $this->payableLine()->load(['category.parent', 'period']);
+
+        if ($line->category->type !== CashflowType::Expense || ! Solvency::tracksCreditPlan($line->category)) {
+            throw ValidationException::withMessages([
+                'pay' => __('Оплатить целиком можно строку кредитной категории.'),
+            ]);
+        }
+
+        if ($line->transactions()->exists()) {
+            $this->paying = false;
+            $this->payAccountId = null;
+
+            return;
+        }
+
+        $cents = (int) $line->amount_cents;
+
+        if ($cents <= 0) {
+            throw ValidationException::withMessages([
+                'pay' => __('У строки нет суммы.'),
+            ]);
+        }
+
+        $date = $this->paymentDate($line, $periods);
+        $this->refuseFactOutsideCurrent($date, 'pay', $periods);
+
+        if (! $this->paying) {
+            $this->startPay();
+
+            return;
+        }
+
+        $account = Account::query()
+            ->where('household_id', $this->household()->id)
+            ->find($this->payAccountId);
+
+        if (! $account instanceof Account || $account->role !== AccountRole::Operating) {
+            throw ValidationException::withMessages([
+                'pay' => __('Выберите расчётный счёт'),
+            ]);
+        }
+
+        DB::transaction(function () use ($periods, $line, $cents, $date, $account): void {
+            PlanLine::query()->whereKey($line->id)->lockForUpdate()->firstOrFail();
+
+            if ($line->transactions()->exists()) {
+                return;
+            }
+
+            $periods->record(
+                $this->household(),
+                $line->category,
+                CashflowType::Expense,
+                $cents,
+                $date,
+                null,
+                $line,
+                auth()->id(),
+                $account,
+            );
+        });
+
+        $this->paying = false;
+        $this->payAccountId = null;
+        session()->flash('status', __('Оплачено полностью: ').money($cents).'.');
+    }
+
+    public function openParts(): void
+    {
+        $this->openAmount('parts');
+    }
+
+    public function openEarly(): void
+    {
+        $debt = $this->debt()->load(['installments.planLine.transactions', 'household']);
+        $quote = app(EarlyPayoff::class)->quote($debt);
+        $this->paying = false;
+        $this->payAccountId = null;
+        $this->payMode = 'early';
+        $this->paymentNonce = (string) Str::uuid();
+        $this->operationDate = $this->today()->toDateString();
+        $this->operationAmount = Money::toInput($quote['total_cents']);
+        $this->reset('operationNote', 'operationReceipt');
+        $this->resetErrorBag();
+
+        $next = $debt->installments->first(fn (DebtInstallment $row): bool => ! $row->isPaid() && (int) $row->total_cents > 0);
+        $this->operationAccountId = $next?->planLine?->account_id;
+    }
+
+    public function cancelOperation(): void
+    {
+        $this->payMode = '';
+        $this->reset('operationAmount', 'operationNote', 'operationReceipt', 'operationDate', 'operationAccountId');
+        $this->resetErrorBag();
+    }
+
+    public function addOperation(PeriodGenerator $periods): void
+    {
+        $this->operationAmount = Money::normalize($this->operationAmount);
+
+        $this->validate([
+            'operationAmount' => ['required', 'regex:/^\d+([.,]\d{1,2})?$/'],
+            'operationDate' => ['required', new AppDay],
+            'operationNote' => ['nullable', 'string', 'max:200'],
+            'operationAccountId' => ['required', 'integer', 'min:1'],
+            'operationReceipt' => ['nullable', 'image', 'max:8192'],
+        ], [
+            'operationAmount.required' => __('Укажите сумму этой операции.'),
+            'operationAmount.regex' => __('Сумма в евро, до двух знаков после запятой.'),
+            'operationDate.required' => __('Укажите дату.'),
+            'operationAccountId.required' => __('Выберите счёт.'),
+            'operationAccountId.min' => __('Выберите счёт.'),
+            'operationReceipt.image' => __('Чек должен быть фотографией.'),
+            'operationReceipt.max' => __('Фото чека больше 8 МБ.'),
+        ]);
+
+        $cents = Money::toCents($this->operationAmount);
+
+        if ($cents === null || $cents <= 0) {
+            throw ValidationException::withMessages([
+                'operationAmount' => __('Сумма должна быть больше нуля.'),
+            ]);
+        }
+
+        $date = $this->typedDay($this->operationDate, 'operationDate');
+        $this->refuseFactOutsideCurrent($date, 'operationDate', $periods);
+        $line = $this->payableLine()->load('category');
+        $account = $this->requireAccount($this->operationAccountId);
+
+        if (Solvency::tracksCreditPlan($line->category) && $account->role !== AccountRole::Operating) {
+            throw ValidationException::withMessages([
+                'operationAccountId' => __('Выберите расчётный счёт.'),
+            ]);
+        }
+
+        $nonce = $this->paymentNonce;
+        $transaction = null;
+
+        DB::transaction(function () use ($periods, $line, $cents, $date, $account, $nonce, &$transaction): void {
+            PlanLine::query()->whereKey($line->id)->lockForUpdate()->firstOrFail();
+
+            if ($nonce === '' || ! Cache::add('debt-pay:'.$nonce, true, 120)) {
+                return;
+            }
+
+            $transaction = $periods->record(
+                $this->household(),
+                $line->category,
+                $line->category->type,
+                $cents,
+                $date,
+                $this->operationNote !== '' ? $this->operationNote : null,
+                $line,
+                auth()->id(),
+                $account,
+            );
+        });
+
+        if ($transaction === null) {
+            $this->payMode = '';
+            $this->paymentNonce = '';
+
+            return;
+        }
+
+        $this->storeReceipt($transaction, $this->operationReceipt);
+
+        $this->payMode = '';
+        $this->paymentNonce = '';
+        $this->reset('operationAmount', 'operationNote', 'operationReceipt');
+        session()->flash('status', __('Записано: ').money($cents).'.');
+    }
+
     #[On('family-pulse')]
     public function refreshFromFamily(): void {}
 
     public function render()
     {
+        $this->presentDayFirstDates();
         $debt = $this->debt()->load('installments.planLine.transactions');
         app(DebtBook::class)->reconcileSchedulePayments($debt);
-        $debt->refresh()->load(['installments.planLine.transactions', 'household']);
+        $debt->refresh()->load(['installments.planLine.transactions', 'installments.paidTransaction', 'household']);
         $next = $debt->installments->first(fn (DebtInstallment $row): bool => ! $row->isPaid() && (int) $row->total_cents > 0);
         $daily = $debt->usesDailyInterest() ? app(DailyInterest::class) : null;
+
+        $line = $next?->planLine;
+        $progress = $debt->scheduleProgress();
+        $early = $this->payMode === 'early' ? app(EarlyPayoff::class)->quote($debt) : null;
+        $earlyPreview = null;
+
+        if ($early !== null) {
+            $typed = Money::toCents(Money::normalize($this->operationAmount));
+            $earlyPreview = $typed === null ? null : app(EarlyPayoff::class)->preview($debt, $typed);
+        }
 
         return view('livewire.budget.debt-show', [
             'debt' => $debt,
             'next' => $next,
+            'progress' => $progress,
             'canChangeRate' => $this->canChangeRate($debt),
             'canEditFees' => $this->canEditFees($debt),
             'dailyPosition' => $daily?->position($debt),
             'forecast' => $daily?->forecast($debt) ?? [],
+            'payLine' => $line,
+            'payReady' => $line !== null && $this->lineIsCurrent($line),
+            'payOpen' => $line !== null && ! $line->transactions()->exists(),
+            'accounts' => $this->household()->accounts()->orderBy('sort')->orderBy('id')->get(),
+            'operationTransactions' => $line?->transactions ?? collect(),
+            'kind' => 'expense',
+            'early' => $early,
+            'earlyPreview' => $earlyPreview,
         ])->title($debt->counterparty.' — Family Money');
+    }
+
+    /**
+     * @return list<string>
+     */
+    protected function dayFirstDateFields(): array
+    {
+        return ['operationDate'];
     }
 
     public function rateHint(): ?string
@@ -392,6 +647,125 @@ class DebtShow extends Component
         }
 
         return $cents;
+    }
+
+    private function openAmount(string $mode): void
+    {
+        $line = $this->payableLine();
+        $this->paying = false;
+        $this->payAccountId = null;
+        $this->payMode = $mode;
+        $this->paymentNonce = (string) Str::uuid();
+        $this->operationDate = $this->today()->toDateString();
+        $this->operationAccountId = $line->account_id;
+        $this->reset('operationAmount', 'operationNote', 'operationReceipt');
+        $this->resetErrorBag();
+    }
+
+    private function resetPaymentForms(): void
+    {
+        $this->payMode = '';
+        $this->reset('operationAmount', 'operationNote', 'operationReceipt');
+        $this->resetErrorBag();
+    }
+
+    private function payableLine(): PlanLine
+    {
+        $debt = $this->debt()->load('installments.planLine.transactions');
+        $next = $debt->installments->first(fn (DebtInstallment $row): bool => ! $row->isPaid() && (int) $row->total_cents > 0);
+        $line = $next?->planLine;
+
+        if ($line === null || ! $this->lineIsCurrent($line)) {
+            throw ValidationException::withMessages([
+                'pay' => __('Этот платёж ещё не в текущем месяце.'),
+            ]);
+        }
+
+        return $line;
+    }
+
+    private function lineIsCurrent(PlanLine $line): bool
+    {
+        $line->loadMissing('period');
+        $today = $this->today();
+        $current = app(PeriodGenerator::class)->periodFor($this->household(), $today);
+
+        return (int) $line->period_id === (int) $current->id;
+    }
+
+    private function paymentDate(PlanLine $line, PeriodGenerator $periods): CarbonImmutable
+    {
+        $today = $this->today();
+
+        if ($line->expected_on === null) {
+            return $today;
+        }
+
+        $expected = CarbonImmutable::parse($line->expected_on)->startOfDay();
+        $current = $periods->periodFor($this->household(), $today);
+        $day = $expected->toDateString();
+
+        if ($day < $current->starts_on->toDateString() || $day > $current->ends_on->toDateString()) {
+            return $today;
+        }
+
+        return $expected;
+    }
+
+    private function refuseFactOutsideCurrent(CarbonImmutable $date, string $key, PeriodGenerator $periods): void
+    {
+        $current = $periods->periodFor($this->household(), $this->today());
+        $day = $date->toDateString();
+
+        if ($day < $current->starts_on->toDateString() || $day > $current->ends_on->toDateString()) {
+            throw ValidationException::withMessages([
+                $key => __('Операцию можно записать только в текущем месяце.'),
+            ]);
+        }
+    }
+
+    private function requireAccount(mixed $accountId): Account
+    {
+        $account = Account::query()
+            ->where('household_id', $this->household()->id)
+            ->find($accountId);
+
+        if (! $account instanceof Account) {
+            throw ValidationException::withMessages([
+                'operationAccountId' => __('Выберите счёт.'),
+            ]);
+        }
+
+        return $account;
+    }
+
+    private function storeReceipt(Transaction $transaction, mixed $receipt): void
+    {
+        if (! $receipt instanceof TemporaryUploadedFile) {
+            return;
+        }
+
+        $transaction->update([
+            'receipt_path' => $receipt->store('receipts', 'public'),
+        ]);
+    }
+
+    private function typedDay(string $raw, string $key): CarbonImmutable
+    {
+        $date = AppDate::parse($raw);
+
+        if ($date === null) {
+            throw ValidationException::withMessages([
+                $key => __('Укажите дату.'),
+            ]);
+        }
+
+        return $date;
+    }
+
+    private function today(): CarbonImmutable
+    {
+        return CarbonImmutable::now($this->household()->timezone ?: 'Europe/Riga')->startOfDay();
     }
 
     private function debt(): Debt

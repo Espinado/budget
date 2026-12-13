@@ -7,7 +7,6 @@ use App\Enums\DebtDirection;
 use App\Enums\InterestMode;
 use App\Livewire\Budget\Dashboard;
 use App\Livewire\Budget\DebtShow;
-use App\Models\Debt;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\Budget\DebtBook;
@@ -84,7 +83,8 @@ class DailyDebtInterestTest extends TestCase
         $day = app(DailyInterest::class)->dailyCents(85_286, 38_400, 30);
         $this->assertSame(85_286 + $day, $debt->fresh()->remainingCents());
 
-        Livewire::actingAs($user)->test(Dashboard::class)->call('deleteTransaction', $payment->id);
+        Livewire::actingAs($user)->test(Dashboard::class)
+            ->call('deleteTransaction', $payment->id);
         $debt->refresh();
         $this->assertSame(88_000, (int) $debt->principal_cents);
         $this->assertSame(2_598, (int) $debt->accrued_cents);
@@ -212,7 +212,13 @@ class DailyDebtInterestTest extends TestCase
         $this->assertSame(5_000, $forecast[0]['total_cents']);
         $this->assertSame(9_000, $forecast[0]['principal_before_cents']);
 
-        Livewire::actingAs($user)->test(Dashboard::class)->call('deleteTransaction', $extra->id);
+        $plannedPayment = Transaction::query()->where('plan_line_id', $line->id)->where('amount_cents', 5_000)->firstOrFail();
+        Livewire::actingAs($user)->test(Dashboard::class)
+            ->call('deleteTransaction', $plannedPayment->id)
+            ->assertSee('Удалить можно только последний платёж по кредиту. Сначала отмените более поздние платежи.');
+
+        Livewire::actingAs($user)->test(Dashboard::class)
+            ->call('deleteTransaction', $extra->id);
         $debt->refresh();
         $last->refresh();
         $this->assertSame(15_000, (int) $debt->principal_cents);

@@ -77,7 +77,8 @@
                                     </div>
                                 @endif
                                 <button type="submit" class="rounded-full bg-sky-800 px-3 py-3 text-base font-medium text-white">{{ __('Сохранить') }}</button>
-                                <button type="button" wire:click="moveTransactionToPlan" wire:confirm="Убрать этот факт и записать сумму в план выбранного месяца? Деньги вернутся на счёт." class="rounded-full bg-amber-50 px-3 py-3 text-base font-medium text-amber-800 ring-1 ring-stone-900/10">{{ __('Перенести в план') }}</button>
+                                @php($creditBook = app(\App\Services\Budget\DebtBook::class))
+                                <button type="button" wire:click="moveTransactionToPlan" wire:confirm="{{ $creditBook->locksSchedule($transaction) ? __('Убрать последний платёж по кредиту? График и план вернутся как до оплаты, сумма вернётся на счёт.') : __('Убрать этот факт и записать сумму в план выбранного месяца? Деньги вернутся на счёт.') }}" class="rounded-full bg-amber-50 px-3 py-3 text-base font-medium text-amber-800 ring-1 ring-stone-900/10">{{ __('Перенести в план') }}</button>
                                 <button type="button" wire:click="cancelEdit" class="rounded-full bg-rose-600 px-3 py-3 text-base font-medium text-white">{{ __('Отмена') }}</button>
                             </form>
                             @error('editAmount') <p class="text-base text-rose-700">{{ $message }}</p> @enderror
@@ -107,9 +108,13 @@
                                 <span class="receipt-label receipt-label-empty">{{ __('Чек') }}</span>
                             @endif
                             @if ($monthCurrent)
-                                <button type="button" wire:click="editTransaction({{ $transaction->id }})" class="text-base font-medium text-sky-800">{{ __('Изменить') }}</button>
-                                @unless ($transaction->receipt_path)
-                                    <button type="button" wire:click="deleteTransaction({{ $transaction->id }})" wire:confirm="{{ __('Удалить операцию :amount? Сумма вернётся на счёт.', ['amount' => money($transaction->amount_cents)]) }}" class="text-base font-medium text-rose-700">{{ __('Удалить') }}</button>
+                                @php($creditBook = app(\App\Services\Budget\DebtBook::class))
+                                @php($creditPayment = $creditBook->locksSchedule($transaction))
+                                @unless ($creditPayment && ! $creditBook->isLastCreditPayment($transaction))
+                                    <button type="button" wire:click="editTransaction({{ $transaction->id }})" class="text-base font-medium text-sky-800">{{ __('Изменить') }}</button>
+                                @endunless
+                                @unless ($transaction->receipt_path || ($creditPayment && ! $creditBook->isLastCreditPayment($transaction)))
+                                    <button type="button" wire:click="deleteTransaction({{ $transaction->id }})" wire:confirm="{{ $creditPayment ? __('Отменить последний платёж по кредиту :amount? График и план вернутся как до оплаты, сумма вернётся на счёт.', ['amount' => money($transaction->amount_cents)]) : __('Удалить операцию :amount? Сумма вернётся на счёт.', ['amount' => money($transaction->amount_cents)]) }}" class="text-base font-medium text-rose-700">{{ __('Удалить') }}</button>
                                 @endunless
                             @endif
                         </span>

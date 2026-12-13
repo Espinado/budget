@@ -12,10 +12,12 @@ use App\Models\Debt;
 use App\Models\Household;
 use App\Models\PlanLine;
 use App\Models\PlanTemplate;
+use App\Models\Transaction;
 use App\Models\Transfer;
 use App\Models\User;
 use App\Notifications\FamilyInviteNotification;
 use App\Rules\AppDay;
+use App\Services\Budget\DebtBook;
 use App\Services\Budget\PeriodCalendar;
 use App\Services\Budget\PeriodGenerator;
 use App\Services\Budget\PeriodSummary;
@@ -788,6 +790,18 @@ class Settings extends Component
 
         if ($usedInTransfer) {
             $this->addError('accountDelete', __('По счёту есть переводы, удалить его нельзя.'));
+
+            return;
+        }
+
+        $book = app(DebtBook::class);
+        $hasCreditPayment = Transaction::query()
+            ->where('account_id', $account->id)
+            ->get()
+            ->contains(fn (Transaction $transaction): bool => $book->locksSchedule($transaction));
+
+        if ($hasCreditPayment) {
+            $this->addError('accountDelete', __('На счёте есть платёж по кредиту, удалить его нельзя.'));
 
             return;
         }
