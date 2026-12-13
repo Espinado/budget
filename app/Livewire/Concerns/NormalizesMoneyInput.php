@@ -49,6 +49,7 @@ trait NormalizesMoneyInput
                 'newResidual',
                 'newMonthlyFee',
                 'newIssuanceFee',
+                'calcDown',
                 'calcResidual',
                 'calcMonthlyFee',
                 'calcIssuanceFee',
