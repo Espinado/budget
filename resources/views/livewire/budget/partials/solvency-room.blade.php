@@ -4,8 +4,8 @@
         data-obligations="{{ (int) $solvency['obligations'] }}"
         data-living="{{ (int) $solvency['living'] }}"
         data-debt="{{ (int) $solvency['debt_cents'] }}">
-        <h2 class="text-lg font-medium">{{ __('Запас под новый кредит') }}</h2>
-        <p class="mt-1 text-base text-stone-600">{{ __('Месячный платёж из калькулятора сравнивается с запасом. Договор, который новый кредит закроет, из платежей и остатка убирается.') }}</p>
+        <h2 class="text-lg font-medium">{{ __('Сравнение с запасом после кредитов') }}</h2
+        <p class="mt-1 text-base text-stone-600">{{ __('Месячный платёж из калькулятора сравнивается с запасом после кредитов. Договор, который новый кредит закроет, из платежей и остатка убирается.') }}</p>
         @if (($solvency['replaceable'] ?? []) !== [])
             <label class="mt-3 block text-base">
                 <span class="text-stone-600">{{ __('Этот кредит закроет') }}</span>
@@ -24,11 +24,13 @@
             var box = document.getElementById('solvency-room');
             if (!box) return;
             var verdict = box.querySelector('[data-solvency-verdict]');
-            var fitsText = @json(__('Новый платёж помещается.'));
-            var overText = @json(__('Новый платёж больше запаса :room.'));
+            var fitsText = @json(__('Платёж укладывается в запас после кредитов: да.'));
+            var leftText = @json(__('После этого платежа в запасе после кредитов останется :left в месяц.'));
+            var overText = @json(__('Платёж укладывается в запас после кредитов: нет.'));
+            var noneAfterText = @json(__('После этого платежа в запасе после кредитов не останется свободных денег в месяц.'));
             var debtText = @json(__('Вместе с оставшимся долгом это :dti годовых дохода из 6.'));
-            var roomText = @json(__('Под новый платёж остаётся :room.'));
-            var noneText = @json(__('Под новый платёж запаса нет.'));
+            var roomText = @json(__('Запас после кредитов позволяет новый платёж до :room в месяц.'));
+            var noneText = @json(__('Запас после кредитов не позволяет новый платёж.'));
 
             function money(cents) {
                 var sign = cents < 0 ? '−' : '';
@@ -84,7 +86,10 @@
                 if (loan && loan.payment > 0) {
                     var nextDebt = debt - dropPrincipal + loan.amount;
                     var tenths = Math.round(nextDebt * 10 / (income * 12));
-                    parts = [loan.payment <= room ? fitsText : overText.replace(':room', money(Math.max(0, room)))];
+                    var left = room - loan.payment;
+                    parts = left >= 0
+                        ? [fitsText, leftText.replace(':left', money(left))]
+                        : [overText, noneAfterText];
                     parts.push(debtText.replace(':dti', dtiLabel(tenths)));
                 }
 
