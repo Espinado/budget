@@ -226,7 +226,7 @@
             ])
         @endif
     @endforeach
-        @if ($open)
+        @if ($open || $single)
             @php $unlinked = $orphanDeals($group->transactions, $group->lines); @endphp
             @if ($unlinked->isNotEmpty())
                 @include('livewire.budget.partials.deals', [

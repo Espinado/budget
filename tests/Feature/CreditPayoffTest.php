@@ -265,6 +265,65 @@ class CreditPayoffTest extends TestCase
         $this->assertSame(0, Transaction::query()->where('amount_cents', 10_000)->count());
     }
 
+    public function test_cancelling_a_daily_close_restores_the_balance_left_by_the_earlier_payment(): void
+    {
+        [$user, $debt, $account] = $this->dailyCredit(
+            'SMScredit',
+            'minimum',
+            43_800,
+            53_128,
+            '2026-11-27',
+            '2026-12-27',
+            3_505,
+        );
+
+        $this->recordEarly($user, $debt, $account, '100,00', '13.12.2026');
+        $afterPartial = (int) $debt->fresh()->principal_cents;
+        $this->assertLessThan(53_128, $afterPartial);
+
+        $quote = app(EarlyPayoff::class)->quote($debt->fresh());
+        $this->recordEarly($user, $debt, $account, number_format($quote['total_cents'] / 100, 2, ',', ''), '13.12.2026');
+        $close = Transaction::query()->where('amount_cents', $quote['total_cents'])->firstOrFail();
+
+        $this->assertSame(0, (int) $debt->fresh()->principal_cents);
+
+        Livewire::actingAs($user)
+            ->test(Dashboard::class)
+            ->call('deleteTransaction', $close->id);
+
+        $this->assertNull(Transaction::query()->find($close->id));
+        $this->assertSame($afterPartial, (int) $debt->fresh()->principal_cents);
+        $this->assertGreaterThan(0, $debt->fresh()->remainingCents());
+    }
+
+    public function test_a_closed_credit_rejects_another_plan_payment(): void
+    {
+        [$user, $debt, $account] = $this->dailyCredit(
+            'SMScredit',
+            'minimum',
+            43_800,
+            53_128,
+            '2026-11-27',
+            '2026-12-27',
+            3_505,
+        );
+        $quote = app(EarlyPayoff::class)->quote($debt->fresh());
+        $this->recordEarly($user, $debt, $account, number_format($quote['total_cents'] / 100, 2, ',', ''), '13.12.2026');
+        $line = $debt->installments()->where('sequence', 1)->firstOrFail()->planLine;
+
+        Livewire::actingAs($user)
+            ->withQueryParams(['period' => $line->period_id])
+            ->test(Dashboard::class)
+            ->call('toggleDetail', $line->id)
+            ->set('operationAmount', '10')
+            ->set('operationDate', '13.12.2026')
+            ->set('operationAccountId', $account->id)
+            ->call('addOperation')
+            ->assertHasErrors(['operationAmount']);
+
+        $this->assertSame(1, Transaction::query()->where('household_id', $debt->household_id)->where('category_id', $debt->category_id)->count());
+    }
+
     public function test_cancelling_the_close_payment_restores_the_schedule(): void
     {
         [$user, $debt, $account] = $this->inbankReadyToClose();

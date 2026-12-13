@@ -52,8 +52,8 @@
                     <button type="button" wire:click="openEarly" class="rounded-2xl bg-sky-800 px-4 py-3 text-base font-medium text-white">{{ __('Досрочно') }}</button>
                 </div>
                 <p class="text-base text-stone-600">{{ __('«Оплатить» списывает весь ближайший платёж после выбора счёта. «Частями» записывает меньшую сумму: строка ждёт, пока сумма дойдёт до платежа. «Досрочно» записывает сумму сегодня. Сумма закрытия закрывает кредит целиком. Если сумма больше платежа, но меньше закрытия, срок сокращается с конца, ближайшие взносы остаются.') }}</p>
-                @if (! $payReady)
-                    <p class="text-base text-stone-600">{{ __('Этот платёж ещё не в текущем месяце.') }}</p>
+                @if ($payAhead)
+                    <p class="text-base text-stone-600">{{ __('Ближайший платёж стоит в следующем месяце. Оплата сегодня записывается в текущем месяце и закрывает эту строку.') }}</p>
                 @elseif (! $payOpen)
                     <p class="text-base text-stone-600">{{ __('По этой строке уже есть оплата. Дальше сумму можно дописать частями или досрочно.') }}</p>
                 @endif
@@ -133,7 +133,7 @@
                                 <button type="button" wire:click="cancelOperation" class="w-full rounded-2xl bg-rose-600 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Отмена') }}</button>
                             </form>
                         @else
-                            <p class="mt-2 text-base text-stone-600">{{ __('Этот платёж ещё не в текущем месяце.') }}</p>
+                            <p class="mt-2 text-base text-stone-600">{{ __('Нет неоплаченного платежа.') }}</p>
                             <button type="button" wire:click="cancelOperation" class="mt-2 rounded-2xl bg-rose-600 px-4 py-3 text-base font-medium text-white">{{ __('Отмена') }}</button>
                         @endif
                     </div>

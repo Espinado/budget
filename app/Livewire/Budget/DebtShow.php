@@ -447,7 +447,8 @@ class DebtShow extends Component
             'dailyPosition' => $daily?->position($debt),
             'forecast' => $daily?->forecast($debt) ?? [],
             'payLine' => $line,
-            'payReady' => $line !== null && $this->lineIsCurrent($line),
+            'payReady' => $line !== null,
+            'payAhead' => $line !== null && ! $this->lineIsCurrent($line),
             'payOpen' => $line !== null && ! $line->transactions()->exists(),
             'accounts' => $this->household()->accounts()->orderBy('sort')->orderBy('id')->get(),
             'operationTransactions' => $line?->transactions ?? collect(),
@@ -683,11 +684,9 @@ class DebtShow extends Component
         $next = $debt->installments->first(fn (DebtInstallment $row): bool => ! $row->isPaid() && (int) $row->total_cents > 0);
         $line = $next?->planLine;
 
-        $earlyOrParts = in_array($this->payMode, ['early', 'parts'], true);
-
-        if ($line === null || (! $this->lineIsCurrent($line) && ! $earlyOrParts)) {
+        if ($line === null) {
             throw ValidationException::withMessages([
-                'pay' => __('Этот платёж ещё не в текущем месяце.'),
+                'pay' => __('Нет неоплаченного платежа.'),
             ]);
         }
 

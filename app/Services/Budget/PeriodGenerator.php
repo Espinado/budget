@@ -340,7 +340,11 @@ final class PeriodGenerator
             if ($debt !== null) {
                 $quote = app(EarlyPayoff::class)->quote($debt, CarbonImmutable::parse($date)->startOfDay());
 
-                if ($cents > $quote['total_cents'] && $quote['total_cents'] > 0) {
+                if ($quote['total_cents'] <= 0) {
+                    throw new InvalidArgumentException(__('Кредит уже закрыт.'));
+                }
+
+                if ($cents > $quote['total_cents']) {
                     throw new InvalidArgumentException(__('Сумма больше, чем нужно, чтобы закрыть кредит. Закрытие стоит ').money($quote['total_cents']).'.');
                 }
             }

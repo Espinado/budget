@@ -1903,7 +1903,13 @@ class Dashboard extends Component
 
         $quote = app(EarlyPayoff::class)->quote($debt, $date);
 
-        if ($quote['total_cents'] > 0 && $cents > $quote['total_cents']) {
+        if ($quote['total_cents'] <= 0) {
+            throw ValidationException::withMessages([
+                $key => __('Кредит уже закрыт.'),
+            ]);
+        }
+
+        if ($cents > $quote['total_cents']) {
             throw ValidationException::withMessages([
                 $key => __('Сумма больше, чем нужно, чтобы закрыть кредит. Закрытие стоит ').money($quote['total_cents']).'.',
             ]);

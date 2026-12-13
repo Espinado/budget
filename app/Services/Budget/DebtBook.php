@@ -306,11 +306,18 @@ final class DebtBook
         $debt = $installment->debt;
 
         if ($debt->usesDailyInterest()) {
+            $closed = $this->closesWith($debt, $transaction);
             $restored = $this->undoPrepay($transaction);
+
+            if ($closed) {
+                $installment->update(['paid_transaction_id' => null]);
+
+                return;
+            }
 
             if ((int) $installment->paid_transaction_id === (int) $transaction->id
                 || (! $restored && (int) $transaction->plan_line_id === (int) $installment->plan_line_id)) {
-                $this->reopenDaily($debt, $installment, $transaction);
+                $this->reopenDaily($debt->fresh(), $installment->fresh(), $transaction);
             } elseif (! $restored) {
                 return;
             }
@@ -1406,6 +1413,17 @@ final class DebtBook
         $debt->update(['prepay_log' => $log]);
     }
 
+    private function closesWith(Debt $debt, Transaction $transaction): bool
+    {
+        foreach ($debt->prepay_log ?? [] as $item) {
+            if ((int) ($item['transaction_id'] ?? 0) === (int) $transaction->id) {
+                return isset($item['closed_row']) && is_array($item['closed_row']);
+            }
+        }
+
+        return false;
+    }
+
     private function prepayCovers(Debt $debt, Transaction $transaction): bool
     {
         foreach ($debt->prepay_log ?? [] as $item) {
@@ -1503,8 +1521,9 @@ final class DebtBook
         }
 
         $settlesThis = DebtInstallment::query()->where('paid_transaction_id', $transaction->id)->exists();
+        $closed = isset($entry['closed_row']) && is_array($entry['closed_row']);
 
-        if (($entry['daily'] ?? false) && ! $settlesThis) {
+        if (($entry['daily'] ?? false) && ($closed || ! $settlesThis)) {
             $debt->update([
                 'principal_cents' => (int) ($entry['principal_cents'] ?? 0),
                 'accrued_cents' => (int) ($entry['accrued_cents'] ?? 0),
