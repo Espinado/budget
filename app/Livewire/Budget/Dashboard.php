@@ -13,6 +13,7 @@ use App\Models\AccountInterestEntry;
 use App\Models\BudgetPeriod;
 use App\Models\Category;
 use App\Models\Debt;
+use App\Models\DebtInstallment;
 use App\Models\Household;
 use App\Models\PlanLine;
 use App\Models\Transaction;
@@ -28,6 +29,7 @@ use App\Services\Budget\Solvency;
 use App\Support\AppDate;
 use App\Support\CategoryIcons;
 use App\Support\CategoryTree;
+use App\Support\EarlyPayoff;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -283,8 +285,9 @@ class Dashboard extends Component
 
         $line = $this->ownedLine((int) $this->operationLineId)->load('category');
         $account = $this->requireAccount($this->operationAccountId, 'operationAccountId');
+        $this->refuseCreditOverpay($line, $cents, $this->typedDay($this->operationDate, 'operationDate'), 'operationAmount');
 
-        if (Solvency::tracksCreditPlan($line->category) && $account->role !== AccountRole::Operating) {
+        if (Solvency::payableCreditLine($line) && $account->role !== AccountRole::Operating) {
             throw ValidationException::withMessages([
                 'operationAccountId' => __('Выберите расчётный счёт.'),
             ]);
@@ -322,7 +325,7 @@ class Dashboard extends Component
         $line = $this->ownedLine($lineId)->load(['category.parent', 'account', 'period']);
         $error = 'pay.'.$line->id;
 
-        if ($line->category->type !== CashflowType::Expense || ! Solvency::tracksCreditPlan($line->category)) {
+        if ($line->category->type !== CashflowType::Expense || ! Solvency::payableCreditLine($line)) {
             throw ValidationException::withMessages([
                 $error => __('Оплатить целиком можно строку кредитной категории.'),
             ]);
@@ -1888,6 +1891,23 @@ class Dashboard extends Component
         }
 
         return $expected;
+    }
+
+    private function refuseCreditOverpay(PlanLine $line, int $cents, CarbonImmutable $date, string $key): void
+    {
+        $debt = DebtInstallment::query()->where('plan_line_id', $line->id)->first()?->debt;
+
+        if ($debt === null) {
+            return;
+        }
+
+        $quote = app(EarlyPayoff::class)->quote($debt, $date);
+
+        if ($quote['total_cents'] > 0 && $cents > $quote['total_cents']) {
+            throw ValidationException::withMessages([
+                $key => __('Сумма больше, чем нужно, чтобы закрыть кредит. Закрытие стоит ').money($quote['total_cents']).'.',
+            ]);
+        }
     }
 
     private function refuseFactOutsideCurrent(CarbonImmutable $date, string $key, PeriodGenerator $periods): void

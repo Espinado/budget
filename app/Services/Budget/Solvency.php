@@ -10,6 +10,7 @@ use App\Models\Category;
 use App\Models\Debt;
 use App\Models\DebtInstallment;
 use App\Models\Household;
+use App\Models\PlanLine;
 use App\Models\Transaction;
 use App\Support\CreditCalculator;
 use Carbon\CarbonImmutable;
@@ -45,6 +46,17 @@ final class Solvency
         $parent = $category->parent;
 
         return $parent !== null && in_array($parent->name, self::PAYABLE_PLAN_CATEGORIES, true);
+    }
+
+    public static function payableCreditLine(PlanLine $line): bool
+    {
+        $line->loadMissing('category.parent');
+
+        if (self::tracksCreditPlan($line->category)) {
+            return true;
+        }
+
+        return DebtInstallment::query()->where('plan_line_id', $line->id)->exists();
     }
 
     /**

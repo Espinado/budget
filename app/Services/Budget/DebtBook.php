@@ -15,6 +15,7 @@ use App\Models\PlanLine;
 use App\Models\Transaction;
 use App\Support\CreditCalculator;
 use App\Support\DailyInterest;
+use App\Support\EarlyPayoff;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -150,6 +151,12 @@ final class DebtBook
         $debt = $installment->debt;
 
         if ($this->prepayCovers($debt, $transaction)) {
+            return;
+        }
+
+        if ($this->closesCredit($debt, $transaction)) {
+            $this->closeCredit($debt, $installment, $transaction);
+
             return;
         }
 
@@ -301,7 +308,8 @@ final class DebtBook
         if ($debt->usesDailyInterest()) {
             $restored = $this->undoPrepay($transaction);
 
-            if ((int) $installment->paid_transaction_id === (int) $transaction->id) {
+            if ((int) $installment->paid_transaction_id === (int) $transaction->id
+                || (! $restored && (int) $transaction->plan_line_id === (int) $installment->plan_line_id)) {
                 $this->reopenDaily($debt, $installment, $transaction);
             } elseif (! $restored) {
                 return;
@@ -1165,11 +1173,16 @@ final class DebtBook
         $charges = (int) $installment->fee_cents + (int) $installment->other_cents;
         $planned = (int) $installment->total_cents;
         $scheduledPrincipal = (int) $installment->principal_cents;
-        $applied = max(0, (int) $transaction->amount_cents - $charges);
+        $previousPaid = max(0, $installment->paidCents() - (int) $transaction->amount_cents);
+        $feeDue = max(0, $charges - $previousPaid);
+        $feePaid = min($feeDue, (int) $transaction->amount_cents);
+        $applied = max(0, (int) $transaction->amount_cents - $feePaid);
         $split = $interest->applyPayment($position['principal'], $position['accrued'], $applied);
         $dailyState = $this->dailyState($debt);
+        $covered = $installment->paidCents() >= $planned;
+        $closed = $split['principal'] === 0 && $split['accrued'] === 0;
 
-        DB::transaction(function () use ($debt, $installment, $transaction, $split, $asOf, $position, $planned, $scheduledPrincipal, $dailyState): void {
+        DB::transaction(function () use ($debt, $installment, $transaction, $split, $asOf, $position, $planned, $scheduledPrincipal, $dailyState, $covered, $closed): void {
             $debt->update([
                 'principal_cents' => $split['principal'],
                 'accrued_cents' => $split['accrued'],
@@ -1179,17 +1192,23 @@ final class DebtBook
                 'principal_before_cents' => $position['principal'],
                 'principal_cents' => $split['principal_paid'],
                 'interest_cents' => $split['interest_paid'],
-                'paid_transaction_id' => $transaction->id,
+                'paid_transaction_id' => ($covered || $closed) ? $transaction->id : null,
             ]);
 
-            if ((int) $transaction->amount_cents <= $planned) {
+            if (! $covered && ! $closed) {
                 return;
             }
 
-            $extraPrincipal = min(
-                max(0, $split['principal_paid'] - $scheduledPrincipal),
-                (int) $transaction->amount_cents - $planned,
-            );
+            if ((int) $transaction->amount_cents <= $planned && ! $closed) {
+                return;
+            }
+
+            $extraPrincipal = $closed
+                ? (int) $debt->installments()->where('sequence', '>', $installment->sequence)->sum('principal_cents')
+                : min(
+                    max(0, $split['principal_paid'] - $scheduledPrincipal),
+                    max(0, $installment->paidCents() - $planned),
+                );
             $this->absorbExtraPrincipal($debt, (int) $installment->sequence, $extraPrincipal, $transaction, true, $dailyState);
         });
     }
@@ -1246,6 +1265,72 @@ final class DebtBook
      *
      * @param  array{principal_cents: int, accrued_cents: int, interest_through: ?string}|null  $dailyState
      */
+    private function closesCredit(Debt $debt, Transaction $transaction): bool
+    {
+        $quote = app(EarlyPayoff::class)->quote(
+            $debt->loadMissing(['installments.planLine.transactions', 'household']),
+            CarbonImmutable::parse($transaction->occurred_on)->startOfDay(),
+            $transaction,
+        );
+
+        return $quote['total_cents'] > 0 && (int) $transaction->amount_cents >= $quote['total_cents'];
+    }
+
+    private function closeCredit(Debt $debt, DebtInstallment $installment, Transaction $transaction): void
+    {
+        $asOf = CarbonImmutable::parse($transaction->occurred_on)->startOfDay();
+        $quote = app(EarlyPayoff::class)->quote($debt, $asOf, $transaction);
+        $daily = $debt->usesDailyInterest();
+        $dailyState = $daily ? $this->dailyState($debt) : null;
+        $futurePrincipal = (int) $debt->installments()->where('sequence', '>', $installment->sequence)->sum('principal_cents');
+
+        $closedRow = [
+            'id' => (int) $installment->id,
+            'plan_line_id' => $installment->plan_line_id !== null ? (int) $installment->plan_line_id : null,
+            'principal_before_cents' => (int) $installment->principal_before_cents,
+            'principal_cents' => (int) $installment->principal_cents,
+            'interest_cents' => (int) $installment->interest_cents,
+            'other_cents' => (int) $installment->other_cents,
+            'fee_cents' => (int) $installment->fee_cents,
+            'total_cents' => (int) $installment->total_cents,
+        ];
+
+        DB::transaction(function () use ($debt, $installment, $transaction, $asOf, $quote, $daily, $dailyState, $futurePrincipal, $closedRow): void {
+            if ($daily) {
+                $debt->update([
+                    'principal_cents' => 0,
+                    'accrued_cents' => 0,
+                    'interest_through' => $asOf->toDateString(),
+                ]);
+            }
+
+            $installment->update([
+                'principal_cents' => $quote['principal_cents'],
+                'interest_cents' => $quote['interest_cents'],
+                'fee_cents' => $quote['fee_cents'],
+                'total_cents' => $quote['total_cents'],
+                'paid_transaction_id' => $transaction->id,
+            ]);
+
+            $this->absorbExtraPrincipal(
+                $debt,
+                (int) $installment->sequence,
+                max($futurePrincipal, $quote['principal_cents']),
+                $transaction,
+                $daily,
+                $dailyState,
+            );
+
+            $debt->refresh();
+            $log = $debt->prepay_log ?? [];
+
+            if ($log !== []) {
+                $log[array_key_last($log)]['closed_row'] = $closedRow;
+                $debt->update(['prepay_log' => $log]);
+            }
+        });
+    }
+
     private function absorbExtraPrincipal(Debt $debt, int $afterSequence, int $extra, Transaction $transaction, bool $daily, ?array $dailyState = null): void
     {
         if ($this->prepayCovers($debt, $transaction)) {
@@ -1362,6 +1447,30 @@ final class DebtBook
 
         if ($entry === null) {
             return false;
+        }
+
+        if (isset($entry['closed_row']) && is_array($entry['closed_row'])) {
+            $closed = $entry['closed_row'];
+            $closedRow = DebtInstallment::query()->find($closed['id'] ?? 0);
+
+            if ($closedRow !== null) {
+                $closedPlanLine = $closed['plan_line_id'] ?? $closedRow->plan_line_id;
+
+                if ($closedPlanLine) {
+                    PlanLine::query()
+                        ->whereKey($closedPlanLine)
+                        ->update(['amount_cents' => (int) $closed['total_cents']]);
+                }
+
+                $closedRow->update([
+                    'principal_before_cents' => (int) $closed['principal_before_cents'],
+                    'principal_cents' => (int) $closed['principal_cents'],
+                    'interest_cents' => (int) $closed['interest_cents'],
+                    'other_cents' => (int) $closed['other_cents'],
+                    'fee_cents' => (int) $closed['fee_cents'],
+                    'total_cents' => (int) $closed['total_cents'],
+                ]);
+            }
         }
 
         foreach ($entry['rows'] ?? [] as $snap) {

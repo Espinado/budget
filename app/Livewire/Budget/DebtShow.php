@@ -238,7 +238,7 @@ class DebtShow extends Component
         $this->resetErrorBag();
         $line = $this->payableLine()->load(['category.parent', 'period']);
 
-        if ($line->category->type !== CashflowType::Expense || ! Solvency::tracksCreditPlan($line->category)) {
+        if ($line->category->type !== CashflowType::Expense || ! Solvency::payableCreditLine($line)) {
             throw ValidationException::withMessages([
                 'pay' => __('Оплатить целиком можно строку кредитной категории.'),
             ]);
@@ -364,8 +364,15 @@ class DebtShow extends Component
         $this->refuseFactOutsideCurrent($date, 'operationDate', $periods);
         $line = $this->payableLine()->load('category');
         $account = $this->requireAccount($this->operationAccountId);
+        $quote = app(EarlyPayoff::class)->quote($this->debt()->load(['installments.planLine.transactions', 'household']), $date);
 
-        if (Solvency::tracksCreditPlan($line->category) && $account->role !== AccountRole::Operating) {
+        if ($cents > $quote['total_cents']) {
+            throw ValidationException::withMessages([
+                'operationAmount' => __('Сумма больше, чем нужно, чтобы закрыть кредит. Закрытие стоит ').money($quote['total_cents']).'.',
+            ]);
+        }
+
+        if (Solvency::payableCreditLine($line) && $account->role !== AccountRole::Operating) {
             throw ValidationException::withMessages([
                 'operationAccountId' => __('Выберите расчётный счёт.'),
             ]);
@@ -651,6 +658,7 @@ class DebtShow extends Component
 
     private function openAmount(string $mode): void
     {
+        $this->payMode = $mode;
         $line = $this->payableLine();
         $this->paying = false;
         $this->payAccountId = null;
@@ -675,7 +683,9 @@ class DebtShow extends Component
         $next = $debt->installments->first(fn (DebtInstallment $row): bool => ! $row->isPaid() && (int) $row->total_cents > 0);
         $line = $next?->planLine;
 
-        if ($line === null || ! $this->lineIsCurrent($line)) {
+        $earlyOrParts = in_array($this->payMode, ['early', 'parts'], true);
+
+        if ($line === null || (! $this->lineIsCurrent($line) && ! $earlyOrParts)) {
             throw ValidationException::withMessages([
                 'pay' => __('Этот платёж ещё не в текущем месяце.'),
             ]);
