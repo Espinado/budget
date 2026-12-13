@@ -23,11 +23,13 @@
                 'title' => __('Нам должны'),
                 'tone' => 'owe-us',
                 'rows' => $personalOwing,
+                'balanceNote' => __('основная сумма'),
             ])
             @include('livewire.budget.partials.debt-accordion', [
                 'title' => __('Мы должны'),
                 'tone' => 'we-owe',
                 'rows' => $personalOwed,
+                'balanceNote' => __('основная сумма'),
             ])
         </div>
     </section>
@@ -39,11 +41,13 @@
                 'title' => __('Нам должны'),
                 'tone' => 'owe-us',
                 'rows' => $bankOwing,
+                'balanceNote' => __('сумма оставшихся платежей'),
             ])
             @include('livewire.budget.partials.debt-accordion', [
                 'title' => __('Мы должны'),
                 'tone' => 'we-owe',
                 'rows' => $bankOwed,
+                'balanceNote' => __('сумма оставшихся платежей'),
             ])
         </div>
     </section>

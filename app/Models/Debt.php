@@ -69,6 +69,88 @@ class Debt extends Model
         return $next === null ? 0 : (int) $next->principal_before_cents;
     }
 
+    /**
+     * Amount still to pay if the credit keeps the schedule. Schedule credits sum unpaid installments,
+     * including a partial payment. Daily credits sum the same forecast that builds the visible schedule.
+     */
+    public function remainingToPayCents(): int
+    {
+        $this->loadMissing('installments.planLine.transactions');
+
+        if ($this->usesDailyInterest()) {
+            $forecast = app(DailyInterest::class)->forecast($this);
+
+            if ($forecast === []) {
+                return app(DailyInterest::class)->position($this)['total'];
+            }
+
+            $paidById = $this->installments->mapWithKeys(
+                fn (DebtInstallment $row): array => [(int) $row->id => $row->paidCents()],
+            );
+            $left = 0;
+
+            foreach ($forecast as $row) {
+                $owed = (int) $row['total_cents'];
+
+                // A closing forecast row already states what is still owed after recorded payments.
+                if (! ($row['closing'] ?? false)) {
+                    $owed -= (int) ($paidById[(int) $row['id']] ?? 0);
+                }
+
+                $left += max(0, $owed);
+            }
+
+            return $left;
+        }
+
+        $left = 0;
+
+        foreach ($this->installments as $row) {
+            if ($row->isPaid() || (int) $row->total_cents <= 0) {
+                continue;
+            }
+
+            $left += $row->outstandingCents();
+        }
+
+        return $left;
+    }
+
+    public function shownBalanceCents(): int
+    {
+        if ($this->kind === DebtKind::Bank) {
+            return $this->remainingToPayCents();
+        }
+
+        return $this->remainingCents();
+    }
+
+    public function balanceCaption(): string
+    {
+        if ($this->kind !== DebtKind::Bank) {
+            return __('основная сумма');
+        }
+
+        if (! $this->usesDailyInterest()) {
+            return __('сумма оставшихся платежей по графику');
+        }
+
+        if (app(DailyInterest::class)->forecast($this) === []) {
+            return __('основная сумма и начисленные проценты');
+        }
+
+        return __('сумма платежей прогноза');
+    }
+
+    public function principalShownCents(): int
+    {
+        if ($this->usesDailyInterest()) {
+            return max(0, (int) $this->principal_cents);
+        }
+
+        return $this->remainingCents();
+    }
+
     public function rateLabel(): string
     {
         return self::formatMilli((int) $this->annual_rate_bps).'%';

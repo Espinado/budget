@@ -30,7 +30,9 @@ final class EarlyPayoff
      *     principal_cents: int,
      *     interest_cents: int,
      *     fee_cents: int,
+     *     schedule_left_cents: int,
      *     total_cents: int,
+     *     capped: bool,
      *     approximate: bool,
      *     daily: bool
      * }
@@ -41,10 +43,12 @@ final class EarlyPayoff
         $asOf = $this->asOf($debt, $asOf);
         $from = $this->from($debt, $asOf);
         $days = $from->lessThan($asOf) ? (int) $from->diff($asOf)->days : 0;
-        $fee = $this->unpaidFee($debt, $ignore);
+        $fee = $this->unpaidFee($debt, $asOf, $ignore);
+        $scheduleLeft = $this->scheduleLeft($debt, $ignore);
 
         if ($debt->usesDailyInterest()) {
             $position = app(DailyInterest::class)->position($debt, $asOf);
+            $raw = $position['principal'] + $position['accrued'] + $fee;
 
             return [
                 'as_of' => $asOf->toDateString(),
@@ -55,7 +59,9 @@ final class EarlyPayoff
                 'principal_cents' => $position['principal'],
                 'interest_cents' => $position['accrued'],
                 'fee_cents' => $fee,
-                'total_cents' => $position['principal'] + $position['accrued'] + $fee,
+                'schedule_left_cents' => $scheduleLeft,
+                'total_cents' => $this->cappedTotal($raw, $scheduleLeft, $position['principal']),
+                'capped' => $this->capsTotal($raw, $scheduleLeft, $position['principal']),
                 'approximate' => false,
                 'daily' => true,
             ];
@@ -63,6 +69,7 @@ final class EarlyPayoff
 
         $principal = $this->remainingPrincipal($debt, $ignore);
         $interest = $this->scheduleAccruedInterest($debt, $from, $asOf, $principal);
+        $raw = $principal + $interest + $fee;
 
         return [
             'as_of' => $asOf->toDateString(),
@@ -73,7 +80,9 @@ final class EarlyPayoff
             'principal_cents' => $principal,
             'interest_cents' => $interest,
             'fee_cents' => $fee,
-            'total_cents' => $principal + $interest + $fee,
+            'schedule_left_cents' => $scheduleLeft,
+            'total_cents' => $this->cappedTotal($raw, $scheduleLeft, $principal),
+            'capped' => $this->capsTotal($raw, $scheduleLeft, $principal),
             'approximate' => true,
             'daily' => false,
         ];
@@ -300,7 +309,11 @@ final class EarlyPayoff
             ->count();
     }
 
-    private function unpaidFee(Debt $debt, ?Transaction $ignore = null): int
+    /**
+     * The monthly fee belongs to its installment. Before that installment's date
+     * the fee is not yet due, so a close quote does not add it.
+     */
+    private function unpaidFee(Debt $debt, CarbonImmutable $asOf, ?Transaction $ignore = null): int
     {
         $next = $this->next($debt, $ignore);
 
@@ -308,9 +321,50 @@ final class EarlyPayoff
             return 0;
         }
 
+        $scheduleFeeNotYetDue = ! $debt->usesDailyInterest()
+            && $next->due_on !== null
+            && CarbonImmutable::parse($next->due_on)->startOfDay()->greaterThan($asOf);
+
+        if ($scheduleFeeNotYetDue) {
+            return 0;
+        }
+
         $charges = (int) $next->fee_cents + (int) $next->other_cents;
 
         return max(0, $charges - $this->paidCents($next, $ignore));
+    }
+
+    private function scheduleLeft(Debt $debt, ?Transaction $ignore = null): int
+    {
+        $left = 0;
+
+        foreach ($debt->installments as $row) {
+            if ((int) $row->total_cents <= 0 || $this->covered($row, $ignore)) {
+                continue;
+            }
+
+            $left += max(0, (int) $row->total_cents - $this->paidCents($row, $ignore));
+        }
+
+        return $left;
+    }
+
+    /**
+     * Cap only when the remaining payments still cover the principal.
+     * A shorter schedule sum would otherwise look like a full payoff and drop the rest of the principal.
+     */
+    private function cappedTotal(int $raw, int $scheduleLeft, int $principalCents): int
+    {
+        if ($this->capsTotal($raw, $scheduleLeft, $principalCents)) {
+            return $scheduleLeft;
+        }
+
+        return $raw;
+    }
+
+    private function capsTotal(int $raw, int $scheduleLeft, int $principalCents): bool
+    {
+        return $scheduleLeft > 0 && $raw > $scheduleLeft && $scheduleLeft >= $principalCents;
     }
 
     private function next(Debt $debt, ?Transaction $ignore = null): ?DebtInstallment

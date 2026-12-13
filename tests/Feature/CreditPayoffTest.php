@@ -8,6 +8,7 @@ use App\Enums\DebtDirection;
 use App\Enums\DebtKind;
 use App\Enums\InterestMode;
 use App\Livewire\Budget\Dashboard;
+use App\Livewire\Budget\Debts;
 use App\Livewire\Budget\DebtShow;
 use App\Models\Account;
 use App\Models\Category;
@@ -18,6 +19,7 @@ use App\Models\Transaction;
 use App\Models\User;
 use App\Services\Budget\DebtBook;
 use App\Services\Budget\PeriodGenerator;
+use App\Support\DailyInterest;
 use App\Support\EarlyPayoff;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -33,20 +35,82 @@ class CreditPayoffTest extends TestCase
         [$user, $debt, $account] = $this->inbankReadyToClose();
         $quote = app(EarlyPayoff::class)->quote($debt->fresh()->load('installments.planLine.transactions'));
 
+        $this->assertSame('2026-12-15', $quote['from']);
+        $this->assertSame('2026-12-13', $quote['as_of']);
         $this->assertSame(42_080, $quote['principal_cents']);
         $this->assertSame(0, $quote['days']);
         $this->assertSame(0, $quote['interest_cents']);
-        $this->assertSame(490, $quote['fee_cents']);
-        $this->assertSame(42_570, $quote['total_cents']);
+        $this->assertSame(0, $quote['fee_cents']);
+        $this->assertSame(44_455, $quote['schedule_left_cents']);
+        $this->assertSame(42_080, $quote['total_cents']);
+        $this->assertFalse($quote['capped']);
+        $this->assertLessThanOrEqual($quote['schedule_left_cents'], $quote['total_cents']);
 
-        $this->recordEarly($user, $debt, $account, '425,70', '13.12.2026');
+        Livewire::actingAs($user)
+            ->test(DebtShow::class, ['debt' => $debt->fresh()])
+            ->call('openEarly')
+            ->assertSee('420,80 €')
+            ->assertSee('444,55 €')
+            ->assertDontSee('425,70 €')
+            ->assertDontSee('Плата текущей строки')
+            ->assertSee('это позже сегодняшнего дня');
+
+        $this->recordEarly($user, $debt, $account, '420,80', '13.12.2026');
 
         $debt->refresh();
         $this->assertSame(0, $debt->remainingCents());
         $this->assertSame(0, $debt->installments()->where('total_cents', '>', 0)->whereNull('paid_transaction_id')->count());
-        $this->assertSame(1, Transaction::query()->where('amount_cents', 42_570)->count());
+        $this->assertSame(1, Transaction::query()->where('amount_cents', 42_080)->count());
         $this->assertSame(2, PlanLine::query()->where('title', 'Inbank')->count());
-        $this->assertSame(1, PlanLine::query()->where('title', 'Inbank')->whereHas('transactions', fn ($query) => $query->where('amount_cents', 42_570))->count());
+        $this->assertSame(1, PlanLine::query()->where('title', 'Inbank')->whereHas('transactions', fn ($query) => $query->where('amount_cents', 42_080))->count());
+    }
+
+    public function test_inbank_close_amount_includes_the_january_fee_on_that_payment_date(): void
+    {
+        [$user, $debt] = $this->inbankReadyToClose();
+        $this->travelTo(CarbonImmutable::parse('2027-01-15 12:00:00', 'Europe/Riga'));
+        $quote = app(EarlyPayoff::class)->quote($debt->fresh()->load('installments.planLine.transactions', 'household'));
+
+        $this->assertSame(31, $quote['days']);
+        $this->assertSame(467, $quote['interest_cents']);
+        $this->assertSame(490, $quote['fee_cents']);
+        $this->assertSame(43_037, $quote['total_cents']);
+        $this->assertLessThanOrEqual($quote['schedule_left_cents'], $quote['total_cents']);
+    }
+
+    public function test_close_amount_does_not_exceed_the_remaining_schedule_payments(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-13 12:00:00', 'Europe/Riga'));
+        [$user, $household, $category, $account] = $this->household();
+        $debt = app(DebtBook::class)->place(
+            $household,
+            $category,
+            'Короткий график',
+            null,
+            null,
+            12_900,
+            [
+                ['sequence' => 1, 'due_on' => '2026-12-10', 'principal_before_cents' => 10_000, 'principal_cents' => 1_000, 'interest_cents' => 0, 'other_cents' => 0, 'fee_cents' => 0, 'total_cents' => 1_000],
+                ['sequence' => 2, 'due_on' => '2027-01-10', 'principal_before_cents' => 9_000, 'principal_cents' => 1_000, 'interest_cents' => 0, 'other_cents' => 0, 'fee_cents' => 0, 'total_cents' => 1_000],
+                ['sequence' => 3, 'due_on' => '2027-02-10', 'principal_before_cents' => 8_000, 'principal_cents' => 1_000, 'interest_cents' => 0, 'other_cents' => 0, 'fee_cents' => 0, 'total_cents' => 1_000],
+            ],
+            DebtDirection::Borrow,
+            kind: DebtKind::Bank,
+        );
+        $line = $debt->installments()->where('sequence', 1)->firstOrFail()->planLine;
+        app(PeriodGenerator::class)->record($household, $category, CashflowType::Expense, 1_000, CarbonImmutable::parse('2026-12-10'), null, $line, $user->id, $account);
+        $quote = app(EarlyPayoff::class)->quote($debt->fresh()->load('installments.planLine.transactions', 'household'));
+
+        $this->assertSame(9_000, $quote['principal_cents']);
+        $this->assertSame(2_000, $quote['schedule_left_cents']);
+        $this->assertFalse($quote['capped']);
+        $this->assertSame(9_010, $quote['total_cents']);
+
+        $this->recordEarly($user, $debt->fresh(), $account, '20,00', '13.12.2026');
+
+        $debt->refresh();
+        $this->assertGreaterThan(0, $debt->remainingCents());
+        $this->assertGreaterThan(0, $debt->installments()->where('total_cents', '>', 0)->whereNull('paid_transaction_id')->count());
     }
 
     public function test_creditea_close_amount_zeros_principal_and_removes_later_plan_rows(): void
@@ -65,6 +129,8 @@ class CreditPayoffTest extends TestCase
         $this->assertSame(69_062, $quote['principal_cents']);
         $this->assertSame(71, $quote['interest_cents']);
         $this->assertSame(69_133, $quote['total_cents']);
+        $this->assertGreaterThan($quote['total_cents'], $quote['schedule_left_cents']);
+        $this->assertFalse($quote['capped']);
 
         $this->recordEarly($user, $debt, $account, '691,33', '13.12.2026');
 
@@ -93,6 +159,8 @@ class CreditPayoffTest extends TestCase
         $this->assertSame(53_128, $quote['principal_cents']);
         $this->assertSame(1_014, $quote['interest_cents']);
         $this->assertSame(54_142, $quote['total_cents']);
+        $this->assertGreaterThan($quote['total_cents'], $quote['schedule_left_cents']);
+        $this->assertFalse($quote['capped']);
 
         $this->recordEarly($user, $debt, $account, '541,42', '13.12.2026');
 
@@ -138,7 +206,10 @@ class CreditPayoffTest extends TestCase
 
         $this->assertSame(3_699_100, $quote['principal_cents']);
         $this->assertSame(1_063, $quote['interest_cents']);
+        $this->assertSame(0, $quote['fee_cents']);
         $this->assertSame(3_700_163, $quote['total_cents']);
+        $this->assertGreaterThan($quote['total_cents'], $quote['schedule_left_cents']);
+        $this->assertFalse($quote['capped']);
 
         $this->recordEarly($user, $debt, $account, '37001,63', '13.12.2026');
 
@@ -326,12 +397,12 @@ class CreditPayoffTest extends TestCase
 
     public function test_cancelling_the_close_payment_restores_the_schedule(): void
     {
-        [$user, $debt, $account] = $this->inbankReadyToClose();
+        [$user, $debt, $account] = $this->inbankReadyToClose('2026-12-13');
         $cashBefore = (int) $account->fresh()->balance_cents;
         $openBefore = $debt->installments()->where('total_cents', '>', 0)->count();
 
-        $this->recordEarly($user, $debt, $account, '425,70', '13.12.2026');
-        $payment = Transaction::query()->where('amount_cents', 42_570)->firstOrFail();
+        $this->recordEarly($user, $debt, $account, '420,80', '13.12.2026');
+        $payment = Transaction::query()->where('amount_cents', 42_080)->firstOrFail();
 
         Livewire::actingAs($user)
             ->test(Dashboard::class)
@@ -343,6 +414,205 @@ class CreditPayoffTest extends TestCase
         $this->assertSame($openBefore, $debt->installments()->where('total_cents', '>', 0)->count());
         $this->assertSame($cashBefore, (int) $account->fresh()->balance_cents);
         $this->assertSame(15_403, (int) $debt->installments()->where('sequence', 2)->value('total_cents'));
+    }
+
+    public function test_inbank_remainder_is_the_unpaid_schedule_payments(): void
+    {
+        [$user, $debt] = $this->inbankReadyToClose();
+
+        $this->assertSame(44_455, $debt->fresh()->remainingToPayCents());
+        $this->assertSame(42_080, $debt->fresh()->principalShownCents());
+
+        Livewire::actingAs($user)
+            ->test(DebtShow::class, ['debt' => $debt->fresh()])
+            ->assertSee('444,55 €')
+            ->assertSee('420,80 €')
+            ->assertSee('сумма оставшихся платежей по графику')
+            ->assertSee('Пояснение: остаток')
+            ->assertSee('Это сумма, которую нужно заплатить, если продолжать платить по графику.')
+            ->call('openEarly')
+            ->assertSee('420,80 €');
+
+        $line = $debt->installments()->where('sequence', 2)->firstOrFail()->planLine;
+        app(PeriodGenerator::class)->record(
+            $debt->household,
+            $debt->category,
+            CashflowType::Expense,
+            1_000,
+            CarbonImmutable::parse('2026-12-13'),
+            null,
+            $line,
+            $user->id,
+            Account::query()->where('household_id', $debt->household_id)->firstOrFail(),
+        );
+
+        $debt->refresh();
+        $this->assertSame(43_455, $debt->remainingToPayCents());
+        $this->assertSame(42_080, $debt->remainingCents());
+
+        Livewire::actingAs($user)
+            ->test(Debts::class)
+            ->assertSee('434,55 €')
+            ->assertSee('сумма оставшихся платежей по графику');
+    }
+
+    public function test_luminor_remainder_sums_the_unpaid_schedule_rows(): void
+    {
+        [$user, $debt] = $this->luminor();
+
+        $this->assertSame(3_731_677, $debt->fresh()->remainingToPayCents());
+        $this->assertSame(3_699_100, $debt->fresh()->principalShownCents());
+
+        Livewire::actingAs($user)
+            ->test(DebtShow::class, ['debt' => $debt->fresh()])
+            ->assertSee('37 316,77 €')
+            ->assertSee('36 991,00 €')
+            ->assertSee('сумма оставшихся платежей по графику');
+    }
+
+    public function test_a_daily_remainder_follows_the_forecast_and_a_partial_payment(): void
+    {
+        [$user, $debt, $account] = $this->dailyCredit(
+            'Creditea',
+            'revolving',
+            38_400,
+            69_062,
+            '2026-12-12',
+            '2027-01-12',
+            5_312,
+        );
+        $before = $debt->fresh()->remainingToPayCents();
+
+        $this->assertSame(77_000, $before);
+        $this->assertSame(69_062, $debt->fresh()->principalShownCents());
+        $this->assertSame(69_133, $debt->fresh()->remainingCents());
+
+        Livewire::actingAs($user)
+            ->test(DebtShow::class, ['debt' => $debt->fresh()])
+            ->assertSee('770,00 €')
+            ->assertSee('690,62 €')
+            ->assertSee('сумма платежей прогноза')
+            ->assertSee('Основная сумма');
+
+        $this->recordEarly($user, $debt, $account, '10,00', '13.12.2026');
+
+        $debt->refresh();
+        $this->assertLessThan($before, $debt->remainingToPayCents());
+        $this->assertGreaterThan(0, $debt->remainingToPayCents());
+
+        Livewire::actingAs($user)
+            ->test(DebtShow::class, ['debt' => $debt])
+            ->assertSee(money($debt->remainingToPayCents()))
+            ->assertSee('сумма платежей прогноза');
+    }
+
+    public function test_a_daily_closing_row_does_not_subtract_its_partial_payment_again(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-13 12:00:00', 'Europe/Riga'));
+        [$user, $household, $category, $account] = $this->household();
+        $debt = app(DebtBook::class)->place(
+            $household,
+            $category,
+            'Creditea',
+            null,
+            null,
+            38_400,
+            [[
+                'sequence' => 1,
+                'due_on' => '2027-01-12',
+                'principal_before_cents' => 1_000,
+                'principal_cents' => 1_000,
+                'interest_cents' => 0,
+                'other_cents' => 0,
+                'fee_cents' => 0,
+                'total_cents' => 1_500,
+            ]],
+            DebtDirection::Borrow,
+            38_400,
+            0,
+            'revolving',
+            CarbonImmutable::parse('2026-12-12'),
+            kind: DebtKind::Bank,
+        );
+        $debt->update([
+            'interest_mode' => InterestMode::Daily,
+            'principal_cents' => 1_000,
+            'accrued_cents' => 0,
+            'interest_through' => '2026-12-12',
+        ]);
+
+        $this->recordEarly($user, $debt->fresh(), $account, '2,00', '13.12.2026');
+
+        $debt->refresh()->load('installments.planLine.transactions');
+        $forecast = app(DailyInterest::class)->forecast($debt);
+
+        $this->assertTrue($forecast[0]['closing']);
+        $this->assertNull($debt->installments->first()?->paid_transaction_id);
+        $this->assertSame(200, $debt->installments->first()?->paidCents());
+        $this->assertSame(831, $debt->remainingToPayCents());
+        $this->assertSame(801, $debt->principalShownCents());
+
+        Livewire::actingAs($user)
+            ->test(DebtShow::class, ['debt' => $debt])
+            ->assertSee('8,31 €')
+            ->assertSee('8,01 €')
+            ->assertSee('сумма платежей прогноза');
+    }
+
+    public function test_smscredit_remainder_is_labeled_as_the_forecast_payments(): void
+    {
+        [$user, $debt] = $this->dailyCredit(
+            'SMScredit',
+            'minimum',
+            43_800,
+            53_128,
+            '2026-11-27',
+            '2026-12-27',
+            3_505,
+        );
+
+        $this->assertSame(95_509, $debt->fresh()->remainingToPayCents());
+        $this->assertSame(53_128, $debt->fresh()->principalShownCents());
+        $this->assertSame(54_142, $debt->fresh()->remainingCents());
+
+        Livewire::actingAs($user)
+            ->test(DebtShow::class, ['debt' => $debt->fresh()])
+            ->assertSee('сумма платежей прогноза')
+            ->assertSee('955,09 €')
+            ->assertSee('531,28 €');
+    }
+
+    public function test_a_daily_credit_without_a_schedule_keeps_principal_and_accrued_interest(): void
+    {
+        [$user, $debt] = $this->dailyCredit(
+            'Creditea',
+            'revolving',
+            38_400,
+            69_062,
+            '2026-12-12',
+            '2027-01-12',
+            5_312,
+        );
+        $payment = Transaction::query()->create([
+            'household_id' => $debt->household_id,
+            'period_id' => app(PeriodGenerator::class)->periodFor($debt->household, CarbonImmutable::parse('2026-12-13'))->id,
+            'category_id' => $debt->category_id,
+            'account_id' => Account::query()->where('household_id', $debt->household_id)->value('id'),
+            'type' => CashflowType::Expense,
+            'amount_cents' => 1,
+            'occurred_on' => '2026-12-12',
+            'created_by' => $user->id,
+        ]);
+        $debt->installments()->update(['paid_transaction_id' => $payment->id]);
+        $debt->refresh();
+
+        $this->assertSame($debt->remainingCents(), $debt->remainingToPayCents());
+        $this->assertSame('основная сумма и начисленные проценты', $debt->balanceCaption());
+
+        Livewire::actingAs($user)
+            ->test(DebtShow::class, ['debt' => $debt])
+            ->assertSee('основная сумма и начисленные проценты')
+            ->assertSee(money($debt->remainingCents()));
     }
 
     public function test_the_credit_page_names_the_principal_as_the_main_amount(): void
@@ -369,7 +639,7 @@ class CreditPayoffTest extends TestCase
     /**
      * @return array{0: User, 1: Debt, 2: Account}
      */
-    private function inbankReadyToClose(): array
+    private function inbankReadyToClose(string $paidOn = '2026-12-15'): array
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-13 12:00:00', 'Europe/Riga'));
         [$user, $household, $category, $account] = $this->household();
@@ -390,7 +660,7 @@ class CreditPayoffTest extends TestCase
             kind: DebtKind::Bank,
         );
         $line = $debt->installments()->where('sequence', 1)->firstOrFail()->planLine;
-        app(PeriodGenerator::class)->record($household, $category, CashflowType::Expense, 15_403, CarbonImmutable::parse('2026-12-13'), null, $line, $user->id, $account);
+        app(PeriodGenerator::class)->record($household, $category, CashflowType::Expense, 15_403, CarbonImmutable::parse($paidOn), null, $line, $user->id, $account);
 
         return [$user, $debt->fresh(), $account];
     }

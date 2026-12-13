@@ -31,7 +31,10 @@
                                     @endif
                                 </span>
                             </span>
-                            <span class="shrink-0 text-lg font-semibold tabular-nums">{{ money($debt->remainingCents()) }}</span>
+                            <span class="shrink-0 text-right">
+                                <span class="block text-lg font-semibold tabular-nums">{{ money($debt->shownBalanceCents()) }}</span>
+                                <span class="block text-sm font-normal text-stone-500">{{ $debt->balanceCaption() }}</span>
+                            </span>
                         </span>
                         @if ($progress['total'] > 0)
                             <span class="mt-2 block text-sm text-stone-500">{{ __('Оплачено') }} {{ $progress['paid'] }} {{ __('из') }} {{ $progress['total'] }}</span>

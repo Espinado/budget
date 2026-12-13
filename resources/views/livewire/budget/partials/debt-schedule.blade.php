@@ -74,7 +74,7 @@
             <thead>
                 <tr class="border-b border-stone-200 text-left text-stone-600" style="position: sticky; top: 0; background: #fff; z-index: 1">
                     <th class="px-2 py-2 font-medium">{{ __('Дата') }}</th>
-                    <th class="px-2 py-2 text-right font-medium">{{ __('Остаток') }}</th>
+                    <th class="px-2 py-2 text-right font-medium">{{ __('Основная сумма до платежа') }}</th>
                     <th class="px-2 py-2 text-right font-medium">{{ __('Основная сумма') }}</th>
                     <th class="px-2 py-2 text-right font-medium">{{ __('Проценты') }}</th>
                     <th class="px-2 py-2 text-right font-medium">{{ __('Плата') }}</th>
