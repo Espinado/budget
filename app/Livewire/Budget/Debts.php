@@ -90,7 +90,7 @@ class Debts extends Component
     }
 
     /**
-     * @return array{ready: bool, note: string, rate_note: string, financed_cents: ?int, down_cents: int, payment_cents: ?int, burden_cents: ?int, burden_tenths: ?int, last_payment_cents: ?int, total_cents: ?int, overpayment_cents: ?int, payment_differs: bool, room_cents: ?int, fits: ?bool, rows: list<array{sequence: int, due_on: ?string, principal_before_cents: int, principal_cents: int, interest_cents: int, other_cents: int, fee_cents: int, total_cents: int}>}
+     * @return array{ready: bool, note: string, rate_note: string, financed_cents: ?int, down_cents: int, payment_cents: ?int, burden_cents: ?int, last_payment_cents: ?int, total_cents: ?int, overpayment_cents: ?int, payment_differs: bool, room_cents: ?int, fits: ?bool, rows: list<array{sequence: int, due_on: ?string, principal_before_cents: int, principal_cents: int, interest_cents: int, other_cents: int, fee_cents: int, total_cents: int}>}
      */
     public function calculatorQuote(): array
     {
@@ -102,7 +102,6 @@ class Debts extends Component
             'down_cents' => 0,
             'payment_cents' => null,
             'burden_cents' => null,
-            'burden_tenths' => null,
             'last_payment_cents' => null,
             'total_cents' => null,
             'overpayment_cents' => null,
@@ -196,7 +195,6 @@ class Debts extends Component
         $first = $quote['rows'][0];
         $burden = (int) $first['total_cents'] - (int) $first['other_cents'];
         $solvency = app(Solvency::class)->assess($this->household(), $burden);
-        $income = $solvency['income'];
         $rateNote = $this->calcInterest === 'mixed'
             ? __('Ставка').' '.Debt::formatMilli((int) $fixed).'% + EURIBOR '.Debt::formatMilli((int) $euribor).'% = '.Debt::formatMilli($annual).'% '.__('годовых.')
             : __('Ставка').' '.Debt::formatMilli($annual).'% '.__('годовых.');
@@ -209,7 +207,6 @@ class Debts extends Component
             'down_cents' => $down,
             'payment_cents' => $quote['payment_cents'],
             'burden_cents' => $burden,
-            'burden_tenths' => $income !== null && $income > 0 ? (int) round($burden * 1000 / $income) : null,
             'last_payment_cents' => $quote['last_payment_cents'],
             'total_cents' => $quote['total_cents'] + $down,
             'overpayment_cents' => $quote['overpayment_cents'],

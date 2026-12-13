@@ -104,28 +104,19 @@
             <dt class="text-stone-700">{{ __('Переплата') }}</dt>
             <dd class="shrink-0 font-semibold tabular-nums text-ink">{{ $calculator['ready'] ? money((int) $calculator['overpayment_cents']) : '—' }}</dd>
         </div>
-        <div class="flex items-start justify-between gap-3">
-            <dt class="text-stone-700">{{ __('Эффективная нагрузка') }}</dt>
-            <dd class="shrink-0 text-right font-semibold tabular-nums text-ink">
-                @if ($calculator['ready'])
-                    {{ money((int) $calculator['burden_cents']) }}
-                    @if ($calculator['burden_tenths'] !== null)
-                        <span class="block text-base font-normal text-stone-600">{{ __('от среднего дохода') }} {{ intdiv((int) $calculator['burden_tenths'], 10) }},{{ ((int) $calculator['burden_tenths']) % 10 }} %</span>
-                    @endif
-                @else
-                    —
-                @endif
-            </dd>
-        </div>
     </dl>
 
     @if ($calculator['ready'] && $calculator['room_cents'] !== null)
+        @php
+            $leftAfterPayment = (int) $calculator['room_cents'] - (int) $calculator['burden_cents'];
+        @endphp
         <p class="mt-3 text-base text-stone-700">
-            {{ __('Запас под новый платёж') }}: {{ money((int) $calculator['room_cents']) }}.
             @if ($calculator['fits'] === true)
-                {{ __('Этот платёж помещается в запас.') }}
+                {{ __('Платёж укладывается в запас после кредитов: да.') }}
+                {{ __('После этого платежа в запасе после кредитов останется :left в месяц.', ['left' => money(max(0, $leftAfterPayment))]) }}
             @elseif ($calculator['fits'] === false)
-                {{ __('Этот платёж больше запаса.') }}
+                {{ __('Платёж укладывается в запас после кредитов: нет.') }}
+                {{ __('После этого платежа в запасе после кредитов не останется свободных денег в месяц.') }}
             @endif
         </p>
     @endif

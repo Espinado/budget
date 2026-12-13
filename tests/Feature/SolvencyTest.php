@@ -4,14 +4,16 @@ namespace Tests\Feature;
 
 use App\Enums\CashflowType;
 use App\Enums\DebtDirection;
-use App\Support\CreditCalculator;
 use App\Livewire\Budget\Debts;
+use App\Models\Account;
+use App\Models\Category;
 use App\Models\Household;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\Budget\DebtBook;
 use App\Services\Budget\PeriodGenerator;
 use App\Services\Budget\Solvency;
+use App\Support\CreditCalculator;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DemoBudgetSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -55,7 +57,7 @@ class SolvencyTest extends TestCase
         Livewire::actingAs($user)
             ->test(Debts::class)
             ->assertSee('Регулярные взносы по банковским кредитам составляют 6,7 % от среднего дохода за 2 мес.')
-            ->assertSee('Под новый платёж остаётся 500,00 €.');
+            ->assertSee('Запас после кредитов позволяет новый платёж до 500,00 € в месяц.');
 
         $fits = app(Solvency::class)->assess($household, 20_000);
         $this->assertTrue($fits['fits']);
@@ -221,13 +223,13 @@ class SolvencyTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(Debts::class)
-            ->assertSee('Запас под новый кредит')
+            ->assertSee('Сравнение с запасом после кредитов')
             ->assertSee('Плавающий')
             ->assertSee('Если ставка с EURIBOR вырастет на 2 пункта');
     }
 
     /**
-     * @return array{0: User, 1: Household, 2: PeriodGenerator, 3: \App\Models\Category, 4: \App\Models\Category, 5: \App\Models\Category, 6: \App\Models\Account}
+     * @return array{0: User, 1: Household, 2: PeriodGenerator, 3: Category, 4: Category, 5: Category, 6: Account}
      */
     private function octoberHousehold(): array
     {

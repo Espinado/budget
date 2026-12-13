@@ -39,7 +39,9 @@ class DebtCalculatorTest extends TestCase
             ->assertDontSee('Дата следующего платежа')
             ->assertDontSee('Дата окончания из банка')
             ->assertDontSee('Дата первого платежа')
-            ->assertDontSee('Создать долг с этими условиями');
+            ->assertDontSee('Создать долг с этими условиями')
+            ->assertDontSee('Эффективная нагрузка')
+            ->assertDontSee('Запас под новый платёж');
 
         $this->actingAs($user)
             ->withHeader('Accept-Language', 'lv')
@@ -48,7 +50,9 @@ class DebtCalculatorTest extends TestCase
             ->assertSee('Kredīta kalkulators', false)
             ->assertSee('Informatīvs aprēķins, nekas netiek saglabāts', false)
             ->assertSee('Pirmā iemaksa', false)
-            ->assertDontSee('Esošs līgums', false);
+            ->assertDontSee('Esošs līgums', false)
+            ->assertDontSee('Faktiskā slodze', false)
+            ->assertDontSee('Rezerve jaunam maksājumam', false);
     }
 
     public function test_a_loan_quote_matches_the_schedule_created_for_the_same_financed_amount(): void
@@ -95,7 +99,7 @@ class DebtCalculatorTest extends TestCase
             ->assertSee(Money::format($first))
             ->assertSee(Money::format($scheduleTotal))
             ->assertSee(Money::format($scheduleTotal - 1_000_000))
-            ->assertSee('Эффективная нагрузка')
+            ->assertDontSee('Эффективная нагрузка')
             ->assertSee('Платёж')
             ->assertSee(Money::format((int) $rows->first()->principal_cents))
             ->assertSee('Создать долг с этими условиями')
@@ -245,7 +249,7 @@ class DebtCalculatorTest extends TestCase
             ->set('calcAmount', '10 000,00')
             ->set('calcMonths', '12')
             ->assertSee('Создать долг с этими условиями')
-            ->assertSee('Эффективная нагрузка')
+            ->assertDontSee('Эффективная нагрузка')
             ->assertDontSee('Дата выглядит неверно.')
             ->assertDontSee('Дата в прошлом месяце недоступна.');
     }
@@ -294,15 +298,25 @@ class DebtCalculatorTest extends TestCase
         $periods->record($household, $income, CashflowType::Income, 200_000, CarbonImmutable::parse('2026-09-10'), null, null, $user->id, $cash);
         $periods->record($household, $income, CashflowType::Income, 99_999, CarbonImmutable::parse('2026-10-05'), null, null, $user->id, $cash);
 
-        $room = app(Solvency::class)->assess($household)['room_cents'];
-        $this->assertNotNull($room);
-
-        Livewire::actingAs($user)
+        $quote = Livewire::actingAs($user)
             ->test(Debts::class)
             ->set('calcAmount', '10 000,00')
-            ->set('calcMonths', '12')
-            ->assertSee('Запас под новый платёж')
-            ->assertSee(Money::format($room))
-            ->assertSee('от среднего дохода');
+            ->set('calcMonths', '12');
+        $payment = (int) $quote->instance()->calculatorQuote()['burden_cents'];
+        $solvency = app(Solvency::class)->assess($household, $payment);
+        $room = $solvency['room_cents'];
+        $this->assertNotNull($room);
+        $this->assertNotNull($solvency['fits']);
+
+        $quote
+            ->assertDontSee('Запас под новый платёж')
+            ->assertDontSee('Эффективная нагрузка')
+            ->assertSee($solvency['fits'] ? 'Платёж укладывается в запас после кредитов: да.' : 'Платёж укладывается в запас после кредитов: нет.');
+
+        if ($solvency['fits']) {
+            $quote->assertSee('После этого платежа в запасе после кредитов останется '.Money::format($room - $payment).' в месяц.');
+        } else {
+            $quote->assertSee('После этого платежа в запасе после кредитов не останется свободных денег в месяц.');
+        }
     }
 }
