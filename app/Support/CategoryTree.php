@@ -122,7 +122,12 @@ final class CategoryTree
         return $rows;
     }
 
-    private static function compareNames(string $left, string $right): int
+    /**
+     * Case-insensitive name order for the current UI locale.
+     * Latvian keeps ā, č, ē, ģ, ī, ķ, ļ, ņ, š, ū and ž next to their base letters.
+     * Russian UI places Cyrillic names before Latin names; Latvian UI places Latin names before Cyrillic names.
+     */
+    public static function compareNames(string $left, string $right): int
     {
         $result = self::collator()->compare($left, $right);
 
