@@ -1011,6 +1011,12 @@ class Dashboard extends Component
             return;
         }
 
+        if ($this->creditPaymentIsNotLast($transaction)) {
+            session()->flash('status', __('Удалить можно только последний платёж по кредиту. Сначала отмените более поздние платежи.'));
+
+            return;
+        }
+
         $this->showEntry = false;
         $this->showPlan = false;
         $this->editingLineId = null;
@@ -1077,15 +1083,34 @@ class Dashboard extends Component
             ]);
         }
 
+        if ($this->creditPaymentIsNotLast($transaction)) {
+            throw ValidationException::withMessages([
+                'planMonth' => __('Удалить можно только последний платёж по кредиту. Сначала отмените более поздние платежи.'),
+            ]);
+        }
+
         $transaction->loadMissing('category');
         $moved = money((int) $transaction->amount_cents).', '.($transaction->category->name ?? __('без категории'));
-        $periods->moveFactToPlan($transaction, $month);
-        $this->tellFamily(__('операция ').$moved.__(' перенесена в план ').ru_month($month));
+        $creditPayment = app(DebtBook::class)->locksSchedule($transaction);
+
+        if ($creditPayment) {
+            app(DebtBook::class)->reopen($transaction);
+            $transaction->account?->apply($transaction->type, -$transaction->amount_cents);
+            $transaction->delete();
+        } else {
+            $periods->moveFactToPlan($transaction, $month);
+        }
+
+        $this->tellFamily($creditPayment
+            ? __('отменён последний платёж по кредиту ').$moved
+            : __('операция ').$moved.__(' перенесена в план ').ru_month($month));
         $this->detailCategoryId = null;
         $this->detailLineId = null;
         $this->dealsLineId = null;
         $this->resetEditTransaction();
-        session()->flash('status', __('Факт убран. Сумма записана в план ').ru_month($month).__('. Деньги вернулись на счёт.'));
+        session()->flash('status', $creditPayment
+            ? __('Последний платёж по кредиту убран. График и план вернулись как до оплаты. Деньги вернулись на счёт.')
+            : __('Факт убран. Сумма записана в план ').ru_month($month).__('. Деньги вернулись на счёт.'));
     }
 
     public function saveEditedTransaction(PeriodGenerator $periods): void
@@ -1121,6 +1146,12 @@ class Dashboard extends Component
         if ($this->periodHasEnded($transaction->period)) {
             throw ValidationException::withMessages([
                 'editDate' => __('Прошлый месяц уже закрыт. Менять его нельзя.'),
+            ]);
+        }
+
+        if ($this->creditPaymentIsNotLast($transaction)) {
+            throw ValidationException::withMessages([
+                'editAmount' => __('Удалить можно только последний платёж по кредиту. Сначала отмените более поздние платежи.'),
             ]);
         }
 
@@ -1419,9 +1450,7 @@ class Dashboard extends Component
             return;
         }
 
-        $book = app(DebtBook::class);
-
-        if ($book->locksSchedule($transaction) && ! $book->isLastCreditPayment($transaction)) {
+        if ($this->creditPaymentIsNotLast($transaction)) {
             session()->flash('status', __('Удалить можно только последний платёж по кредиту. Сначала отмените более поздние платежи.'));
 
             return;
@@ -1442,6 +1471,13 @@ class Dashboard extends Component
     /**
      * @return array{income: list<string>, expense: list<string>}
      */
+    private function creditPaymentIsNotLast(Transaction $transaction): bool
+    {
+        $book = app(DebtBook::class);
+
+        return $book->locksSchedule($transaction) && ! $book->isLastCreditPayment($transaction);
+    }
+
     private function noteSuggestions(BudgetPeriod $period): array
     {
         $suggestions = ['income' => [], 'expense' => []];

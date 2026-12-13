@@ -7,6 +7,7 @@ use App\Enums\DebtDirection;
 use App\Enums\InterestMode;
 use App\Livewire\Budget\Dashboard;
 use App\Livewire\Budget\DebtShow;
+use App\Livewire\Budget\Settings;
 use App\Models\Account;
 use App\Models\BudgetPeriod;
 use App\Models\Debt;
@@ -301,6 +302,123 @@ class CreditPlanPaymentTest extends TestCase
 
         $this->payFull($user, $debt->fresh(), $account);
 
+        $this->assertSame(1, Transaction::query()->where('plan_line_id', $line->id)->count());
+    }
+
+    public function test_an_earlier_credit_payment_cannot_be_edited(): void
+    {
+        [$user, $debt, $line, $account, $period] = $this->schedule();
+        $this->payAmount($user, $debt, $account, '10,00');
+        $this->payAmount($user, $debt, $account, '10,00');
+        $first = Transaction::query()->where('plan_line_id', $line->id)->orderBy('id')->firstOrFail();
+        $remaining = $debt->fresh()->remainingCents();
+
+        Livewire::actingAs($user)
+            ->withQueryParams(['period' => $period->id])
+            ->test(Dashboard::class)
+            ->call('toggleCategory', $line->category_id)
+            ->call('toggleDeals', $line->id)
+            ->assertDontSee('wire:click="editTransaction('.$first->id.')"', false)
+            ->call('editTransaction', $first->id)
+            ->assertSee('Удалить можно только последний платёж по кредиту. Сначала отмените более поздние платежи.')
+            ->assertSet('editingTransactionId', null);
+
+        Livewire::actingAs($user)
+            ->test(Dashboard::class)
+            ->set('editingTransactionId', $first->id)
+            ->set('editAmount', '5,00')
+            ->set('editCategoryId', $line->category_id)
+            ->set('editAccountId', $account->id)
+            ->set('editDate', '15.11.2026')
+            ->call('saveEditedTransaction')
+            ->assertHasErrors('editAmount');
+
+        $this->assertSame(1_000, (int) $first->fresh()->amount_cents);
+        $this->assertSame($remaining, $debt->fresh()->remainingCents());
+        $this->assertSame(2, Transaction::query()->where('plan_line_id', $line->id)->count());
+    }
+
+    public function test_the_last_credit_payment_can_still_be_edited(): void
+    {
+        [$user, $debt, $line, $account] = $this->schedule();
+        $this->payAmount($user, $debt, $account, '10,00');
+        $payment = Transaction::query()->where('plan_line_id', $line->id)->firstOrFail();
+
+        Livewire::actingAs($user)
+            ->test(Dashboard::class)
+            ->call('editTransaction', $payment->id)
+            ->assertSet('editingTransactionId', $payment->id)
+            ->set('editAmount', '12,00')
+            ->set('editCategoryId', $line->category_id)
+            ->set('editAccountId', $account->id)
+            ->set('editDate', '15.11.2026')
+            ->call('saveEditedTransaction')
+            ->assertHasNoErrors();
+
+        $this->assertSame(1_200, (int) $payment->fresh()->amount_cents);
+        $this->assertSame(1, Transaction::query()->where('plan_line_id', $line->id)->count());
+        $this->assertNull($debt->installments()->where('sequence', 1)->value('paid_transaction_id'));
+    }
+
+    public function test_moving_an_earlier_credit_payment_to_the_plan_is_refused(): void
+    {
+        [$user, $debt, $line, $account] = $this->schedule();
+        $this->payAmount($user, $debt, $account, '10,00');
+        $this->payAmount($user, $debt, $account, '10,00');
+        $first = Transaction::query()->where('plan_line_id', $line->id)->orderBy('id')->firstOrFail();
+        $remaining = $debt->fresh()->remainingCents();
+        $cash = (int) $account->fresh()->balance_cents;
+
+        Livewire::actingAs($user)
+            ->test(Dashboard::class)
+            ->set('editingTransactionId', $first->id)
+            ->set('planMonth', '2026-12')
+            ->call('moveTransactionToPlan')
+            ->assertHasErrors('planMonth');
+
+        $this->assertNotNull($first->fresh());
+        $this->assertSame(2, Transaction::query()->where('plan_line_id', $line->id)->count());
+        $this->assertSame($remaining, $debt->fresh()->remainingCents());
+        $this->assertSame($cash, (int) $account->fresh()->balance_cents);
+    }
+
+    public function test_moving_the_last_credit_payment_to_the_plan_reopens_the_schedule(): void
+    {
+        [$user, $debt, $line, $account] = $this->schedule();
+        $remainingBefore = $debt->fresh()->remainingCents();
+        $cashBefore = (int) $account->fresh()->balance_cents;
+        $linesBefore = PlanLine::query()->count();
+        $this->payFull($user, $debt, $account);
+        $payment = Transaction::query()->where('plan_line_id', $line->id)->firstOrFail();
+
+        Livewire::actingAs($user)
+            ->test(Dashboard::class)
+            ->call('editTransaction', $payment->id)
+            ->set('planMonth', '2026-12')
+            ->call('moveTransactionToPlan')
+            ->assertHasNoErrors();
+
+        $this->assertNull(Transaction::query()->find($payment->id));
+        $this->assertSame($remainingBefore, $debt->fresh()->remainingCents());
+        $this->assertSame($cashBefore, (int) $account->fresh()->balance_cents);
+        $this->assertNull($debt->installments()->where('sequence', 1)->value('paid_transaction_id'));
+        $this->assertSame((int) $line->amount_cents, (int) $line->fresh()->amount_cents);
+        $this->assertSame($linesBefore, PlanLine::query()->count());
+        $this->assertSame(0, Transaction::query()->where('plan_line_id', $line->id)->count());
+    }
+
+    public function test_an_account_with_a_credit_payment_cannot_be_deleted(): void
+    {
+        [$user, $debt, $line, $account] = $this->schedule();
+        $this->payFull($user, $debt, $account);
+        $account->update(['balance_cents' => 0]);
+
+        Livewire::actingAs($user)
+            ->test(Settings::class)
+            ->call('deleteAccount', $account->id)
+            ->assertSee('На счёте есть платёж по кредиту, удалить его нельзя.');
+
+        $this->assertNotNull($account->fresh());
         $this->assertSame(1, Transaction::query()->where('plan_line_id', $line->id)->count());
     }
 
