@@ -26,7 +26,7 @@
             <path d="M21 14.5A8.5 8.5 0 1 1 9.5 3 7 7 0 0 0 21 14.5z"></path>
         </svg>
     </button>
-    <div id="fm-theme-menu" class="fm-theme-menu" role="menu" aria-label="{{ __('Цветовая тема') }}" hidden>
+    <div id="fm-theme-menu" class="fm-theme-menu" role="menu" popover="manual" aria-label="{{ __('Цветовая тема') }}">
         <button type="button" role="menuitemradio" tabindex="-1" class="fm-theme-choice" data-theme-choice="system" aria-checked="false" aria-pressed="false">{{ __('Системная') }}</button>
         <button type="button" role="menuitemradio" tabindex="-1" class="fm-theme-choice" data-theme-choice="light" aria-checked="false" aria-pressed="false">{{ __('Светлая') }}</button>
         <button type="button" role="menuitemradio" tabindex="-1" class="fm-theme-choice" data-theme-choice="dark" aria-checked="false" aria-pressed="false">{{ __('Тёмная') }}</button>

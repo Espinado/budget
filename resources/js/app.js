@@ -102,6 +102,26 @@ function focusThemeMenuItem(item) {
     }
 }
 
+function themeMenuOpen() {
+    const menu = document.getElementById('fm-theme-menu');
+
+    return menu instanceof HTMLElement && menu.matches(':popover-open');
+}
+
+function placeThemeMenu() {
+    const button = document.getElementById('fm-header-theme');
+    const menu = document.getElementById('fm-theme-menu');
+
+    if (!(button instanceof HTMLButtonElement) || !(menu instanceof HTMLElement)) {
+        return;
+    }
+
+    const rect = button.getBoundingClientRect();
+    menu.style.top = `${Math.round(rect.bottom + 6)}px`;
+    menu.style.right = `${Math.round(window.innerWidth - rect.right)}px`;
+    menu.style.left = 'auto';
+}
+
 function openThemeMenu() {
     const button = document.getElementById('fm-header-theme');
     const menu = document.getElementById('fm-theme-menu');
@@ -110,7 +130,14 @@ function openThemeMenu() {
         return;
     }
 
-    menu.hidden = false;
+    if (typeof menu.showPopover === 'function') {
+        menu.showPopover();
+    } else {
+        menu.hidden = false;
+        menu.style.display = 'grid';
+    }
+
+    placeThemeMenu();
     button.setAttribute('aria-expanded', 'true');
 
     const items = themeMenuItems();
@@ -123,7 +150,12 @@ function closeThemeMenu(restoreFocus = false) {
     const menu = document.getElementById('fm-theme-menu');
 
     if (menu instanceof HTMLElement) {
-        menu.hidden = true;
+        if (typeof menu.hidePopover === 'function' && menu.matches(':popover-open')) {
+            menu.hidePopover();
+        }
+
+        menu.hidden = false;
+        menu.style.display = '';
     }
 
     if (button instanceof HTMLButtonElement) {
@@ -177,16 +209,16 @@ document.addEventListener('click', (event) => {
     const menu = document.getElementById('fm-theme-menu');
 
     if (button instanceof HTMLButtonElement && menu instanceof HTMLElement) {
-        if (menu.hidden) {
-            openThemeMenu();
-        } else {
+        if (themeMenuOpen()) {
             closeThemeMenu(true);
+        } else {
+            openThemeMenu();
         }
 
         return;
     }
 
-    if (menu instanceof HTMLElement && !menu.hidden && event.target instanceof Element && !event.target.closest('#fm-theme-control')) {
+    if (themeMenuOpen() && event.target instanceof Element && !event.target.closest('#fm-theme-control') && !event.target.closest('#fm-theme-menu')) {
         closeThemeMenu();
     }
 });
@@ -194,7 +226,7 @@ document.addEventListener('click', (event) => {
 document.addEventListener('keydown', (event) => {
     const menu = document.getElementById('fm-theme-menu');
     const button = document.getElementById('fm-header-theme');
-    const open = menu instanceof HTMLElement && !menu.hidden;
+    const open = themeMenuOpen();
     const onTrigger = event.target === button;
     const inMenu = event.target instanceof Element && event.target.closest('#fm-theme-menu');
 
@@ -241,6 +273,18 @@ themeMedia.addEventListener('change', () => {
         applyTheme('system');
     }
 });
+
+window.addEventListener('resize', () => {
+    if (themeMenuOpen()) {
+        placeThemeMenu();
+    }
+});
+
+window.addEventListener('scroll', () => {
+    if (themeMenuOpen()) {
+        placeThemeMenu();
+    }
+}, true);
 
 applyTheme();
 
