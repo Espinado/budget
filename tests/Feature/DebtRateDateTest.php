@@ -396,7 +396,7 @@ class DebtRateDateTest extends TestCase
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
             ->call('toggleConditions')
-            ->assertSee('Новая ставка и новая плата начинаются в указанную дату, а не в день платежа')
+            ->assertSee('Новая ставка, новая плата и новый срок начинаются в указанную дату, а не в день платежа')
             ->set('conditionOn', '10.02.2027')
             ->set('rateEuribor', '2,794')
             ->call('saveConditions')

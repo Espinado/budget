@@ -635,6 +635,136 @@ final class DebtBook
     }
 
     /**
+     * Сколько неоплаченных платежей остаётся с даты смены.
+     * Оплаченные строки и платежи раньше этой даты в срок не входят.
+     */
+    public function remainingTerm(Debt $debt, ?CarbonImmutable $effectiveOn = null): int
+    {
+        return $this->termWindow($debt, $effectiveOn)
+            ->filter(fn (DebtInstallment $row): bool => (int) $row->total_cents > 0)
+            ->count();
+    }
+
+    /**
+     * Новый срок — число оставшихся платежей с даты смены.
+     * Аннуитет пересчитывается от остатка основной суммы на этот срок и на ставку этой даты.
+     * У лизинга выкуп остаётся отдельным последним платежом, если срок больше одного месяца.
+     * Минимальный график держит свою формулу, последний платёж закрывает остаток.
+     * Ежедневные проценты: плановый платёж тоже считается аннуитетом от основной суммы,
+     * иначе короткий срок не закрыл бы долг, а длинный оставил бы прежний платёж.
+     * Платежи раньше даты и уже оплаченные строки не меняются. Лишние неоплаченные строки
+     * обнуляются на месте, новые месяцы добавляются без второй строки плана.
+     *
+     * @return 'updated'|'same'|'held'|'paid'
+     */
+    public function changeTerm(
+        Debt $debt,
+        int $remainingMonths,
+        CarbonImmutable $effectiveOn,
+        int $annualBps,
+        int $fixedBps,
+        int $euriborBps,
+    ): string {
+        $remainingMonths = max(1, min(600, $remainingMonths));
+        $annualBps = max(0, $annualBps);
+        $debt->loadMissing(['installments.planLine.transactions', 'household', 'category']);
+
+        $preview = $this->previewTerm($debt, $remainingMonths, $effectiveOn, $annualBps);
+
+        if ($preview === null) {
+            return 'paid';
+        }
+
+        if ($preview['rows'] === []) {
+            return 'held';
+        }
+
+        if ($this->remainingTerm($debt, $effectiveOn) === $remainingMonths
+            && $annualBps === (int) $debt->annual_rate_bps
+            && (int) $debt->fixed_rate_bps === $fixedBps
+            && (int) $debt->euribor_rate_bps === $euriborBps) {
+            return 'same';
+        }
+
+        foreach ($preview['rows'] as $piece) {
+            $slot = $piece['id'] === null ? null : $debt->installments->firstWhere('id', $piece['id']);
+
+            if ($slot !== null && $slot->paidCents() > 0) {
+                return 'held';
+            }
+        }
+
+        $this->writeTermRows($debt, $preview['rows']);
+
+        $debt->update([
+            'annual_rate_bps' => $annualBps,
+            'fixed_rate_bps' => max(0, $fixedBps),
+            'euribor_rate_bps' => max(0, $euriborBps),
+            'rate_effective_on' => $effectiveOn->toDateString(),
+            'rate_started_on' => $effectiveOn->toDateString(),
+            'prior_annual_rate_bps' => $debt->annualRateOn($effectiveOn->subDay()),
+            'rate_log' => $debt->conditionLogAfterChange($effectiveOn->toDateString(), $annualBps, $remainingMonths),
+        ]);
+
+        return 'updated';
+    }
+
+    /**
+     * @return array{months: int, payment_cents: int, last_on: ?string, rows: list<array<string, mixed>>}|null
+     */
+    public function previewTerm(Debt $debt, int $remainingMonths, ?CarbonImmutable $effectiveOn, int $annualBps, ?int $monthlyFeeCents = null): ?array
+    {
+        $remainingMonths = max(1, min(600, $remainingMonths));
+        $debt->loadMissing('installments.planLine.transactions');
+        $open = $debt->installments->filter(fn (DebtInstallment $row): bool => ! $row->isPaid() && (int) $row->total_cents > 0);
+
+        if ($open->isEmpty()) {
+            return null;
+        }
+
+        $window = $this->termWindow($debt, $effectiveOn)->values();
+        $locked = $window->filter(fn (DebtInstallment $row): bool => $row->paidCents() > 0)->values();
+        $slots = $window->filter(fn (DebtInstallment $row): bool => $row->paidCents() === 0)->values();
+        $active = $slots->filter(fn (DebtInstallment $row): bool => (int) $row->total_cents > 0)->values();
+        $rebuildMonths = $remainingMonths - $locked->count();
+
+        if ($locked->isEmpty() && $active->isEmpty()) {
+            return [
+                'months' => 0,
+                'payment_cents' => 0,
+                'last_on' => null,
+                'rows' => [],
+            ];
+        }
+
+        if ($rebuildMonths < 1 || ($locked->isEmpty() && $active->isEmpty())) {
+            return [
+                'months' => $remainingMonths,
+                'payment_cents' => 0,
+                'last_on' => null,
+                'rows' => [],
+            ];
+        }
+
+        $fee = $monthlyFeeCents ?? (int) $debt->monthly_fee_cents;
+        $rows = $this->buildTermRows($debt, $slots, $active, $locked, $rebuildMonths, max(0, $annualBps), $effectiveOn, max(0, $fee));
+        $kept = array_values(array_filter($rows, fn (array $row): bool => ! $row['clear']));
+        $firstOpen = $locked->first() ?? null;
+        $last = $kept === [] ? $locked->last() : null;
+        $lastOn = $last?->due_on?->toDateString() ?? ($kept === [] ? null : $kept[array_key_last($kept)]['due_on']);
+        $payment = $firstOpen !== null
+            ? (int) $firstOpen->total_cents
+            : (int) ($kept[0]['total_cents'] ?? 0);
+
+        return [
+            'months' => $remainingMonths,
+            'payment_cents' => $payment,
+            'last_on' => $lastOn,
+            'rows' => $rows,
+        ];
+    }
+
+    /**
      * @return list<array{id: int, due_on: ?string, principal_before_cents: int, principal_cents: int, interest_cents: int, fee_cents: int, total_cents: int, other_cents?: int}>|null
      */
     public function pricedTail(Debt $debt, int $annualBps, ?CarbonImmutable $effectiveOn = null): ?array
@@ -1975,6 +2105,357 @@ final class DebtBook
             'fee_cents' => 0,
             'total_cents' => 0,
         ]);
+    }
+
+    /**
+     * Неоплаченные строки с даты смены, включая обнулённые хвосты, которые можно занять снова.
+     *
+     * @return Collection<int, DebtInstallment>
+     */
+    private function termWindow(Debt $debt, ?CarbonImmutable $effectiveOn): Collection
+    {
+        $debt->loadMissing('installments.planLine.transactions');
+
+        return $debt->installments
+            ->filter(function (DebtInstallment $row) use ($effectiveOn): bool {
+                if ($row->paid_transaction_id !== null) {
+                    return false;
+                }
+
+                if ((int) $row->total_cents > 0 && $row->paidCents() >= (int) $row->total_cents) {
+                    return false;
+                }
+
+                if ($effectiveOn !== null && $row->due_on !== null && $row->due_on->toDateString() < $effectiveOn->toDateString()) {
+                    return false;
+                }
+
+                return (int) $row->total_cents > 0 || ($row->paidCents() === 0 && $row->plan_line_id === null);
+            })
+            ->sortBy([
+                ['sequence', 'asc'],
+                ['id', 'asc'],
+            ])
+            ->values();
+    }
+
+    /**
+     * @param  Collection<int, DebtInstallment>  $slots
+     * @param  Collection<int, DebtInstallment>  $active
+     * @return list<array{id: ?int, sequence: int, due_on: ?string, principal_before_cents: int, principal_cents: int, interest_cents: int, fee_cents: int, other_cents: int, total_cents: int, clear: bool}>
+     */
+    private function buildTermRows(Debt $debt, Collection $slots, Collection $active, Collection $locked, int $remainingMonths, int $annualBps, ?CarbonImmutable $effectiveOn, int $fee): array
+    {
+        $dues = [];
+        $cursor = $locked->last()?->due_on === null ? null : CarbonImmutable::parse($locked->last()->due_on)->startOfDay();
+
+        foreach ($slots as $slot) {
+            if (count($dues) >= $remainingMonths) {
+                break;
+            }
+
+            $dues[] = $slot->due_on?->toDateString();
+            $cursor = $slot->due_on === null ? $cursor : CarbonImmutable::parse($slot->due_on)->startOfDay();
+        }
+
+        $lockedDue = $locked->last()?->due_on === null ? null : CarbonImmutable::parse($locked->last()->due_on)->startOfDay();
+
+        if ($lockedDue !== null && ($cursor === null || $lockedDue->greaterThan($cursor))) {
+            $cursor = $lockedDue;
+        }
+
+        while (count($dues) < $remainingMonths) {
+            $cursor = $cursor?->addMonthsNoOverflow(1);
+            $dues[] = $cursor?->toDateString();
+        }
+
+        $anchor = $active->first() ?? $slots->first();
+
+        if ($anchor === null) {
+            return [];
+        }
+
+        if ($debt->usesDailyInterest()) {
+            $balance = max(0, (int) $debt->principal_cents);
+        } else {
+            $balance = (int) $anchor->principal_before_cents;
+        }
+
+        $draft = $debt->usesDailyInterest()
+            ? $this->dailyTermDraft($balance, $remainingMonths, $annualBps, $fee)
+            : $this->scheduleTermDraft($debt, $anchor, $balance, $remainingMonths, $annualBps, $effectiveOn, $fee, $dues);
+
+        $rows = [];
+        $nextSequence = (int) $debt->installments->max('sequence') + 1;
+
+        foreach ($draft as $index => $piece) {
+            $slot = $slots->get($index);
+            $rows[] = [
+                'id' => $slot?->id,
+                'sequence' => $slot !== null ? (int) $slot->sequence : $nextSequence++,
+                'due_on' => $dues[$index] ?? null,
+                'principal_before_cents' => $piece['principal_before_cents'],
+                'principal_cents' => $piece['principal_cents'],
+                'interest_cents' => $piece['interest_cents'],
+                'fee_cents' => $piece['fee_cents'],
+                'other_cents' => $piece['other_cents'],
+                'total_cents' => $piece['total_cents'],
+                'clear' => false,
+            ];
+        }
+
+        foreach ($slots->slice($remainingMonths) as $slot) {
+            if ((int) $slot->total_cents <= 0 && $slot->plan_line_id === null) {
+                continue;
+            }
+
+            $rows[] = [
+                'id' => $slot->id,
+                'sequence' => (int) $slot->sequence,
+                'due_on' => $slot->due_on?->toDateString(),
+                'principal_before_cents' => 0,
+                'principal_cents' => 0,
+                'interest_cents' => 0,
+                'fee_cents' => 0,
+                'other_cents' => 0,
+                'total_cents' => 0,
+                'clear' => true,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param  list<?string>  $dues
+     * @return list<array{principal_before_cents: int, principal_cents: int, interest_cents: int, fee_cents: int, other_cents: int, total_cents: int}>
+     */
+    private function scheduleTermDraft(Debt $debt, DebtInstallment $anchor, int $balance, int $remainingMonths, int $annualBps, ?CarbonImmutable $effectiveOn, int $fee, array $dues): array
+    {
+        if ($debt->schedule === 'minimum') {
+            return $this->minimumTermDraft($debt, $anchor, $balance, $remainingMonths, $annualBps, $effectiveOn, $fee, $dues);
+        }
+
+        $calculator = app(CreditCalculator::class);
+        $residual = min(max(0, (int) $debt->residual_cents), max(0, $balance));
+        $buyout = $residual > 0 && $remainingMonths > 1;
+        $amortizing = $buyout ? $remainingMonths - 1 : $remainingMonths;
+        $payment = $calculator->annuity($balance - ($buyout ? $residual : 0), $amortizing, $annualBps)
+            + $calculator->interest($buyout ? $residual : 0, $annualBps);
+        $rows = [];
+        $previousDue = $this->termWindowStart($debt, $anchor);
+        $lumpDays = $remainingMonths === 1 ? $this->lumpDays($debt, $anchor) : null;
+
+        for ($index = 0; $index < $remainingMonths; $index++) {
+            $dueOn = $dues[$index] ?? null;
+            $issuance = (int) $anchor->sequence === 1 && $index === 0 ? (int) $debt->issuance_fee_cents : 0;
+
+            if ($balance <= 0) {
+                break;
+            }
+
+            if ($buyout && $index === $remainingMonths - 1) {
+                $rows[] = [
+                    'principal_before_cents' => $balance,
+                    'principal_cents' => $balance,
+                    'interest_cents' => 0,
+                    'fee_cents' => $fee,
+                    'other_cents' => 0,
+                    'total_cents' => $balance + $fee,
+                ];
+                $balance = 0;
+
+                continue;
+            }
+
+            $due = $dueOn === null ? null : CarbonImmutable::parse($dueOn)->startOfDay();
+            $interest = $index === 0
+                ? $this->termOpeningInterest($debt, $anchor, $balance, $annualBps, $effectiveOn, $lumpDays)
+                : $calculator->interest($balance, $annualBps);
+            $floor = $buyout ? $residual : 0;
+            $room = max(0, $balance - $floor);
+
+            if ($index === $amortizing - 1) {
+                $principal = $room;
+                $dueAmount = $principal + $interest;
+            } else {
+                $slice = $payment - $interest;
+                $principal = $slice > 0 ? min($room, $slice) : 0;
+                $dueAmount = $principal + $interest;
+            }
+
+            $rows[] = [
+                'principal_before_cents' => $balance,
+                'principal_cents' => $principal,
+                'interest_cents' => $interest,
+                'fee_cents' => $fee,
+                'other_cents' => $issuance,
+                'total_cents' => $dueAmount + $fee + $issuance,
+            ];
+            $balance -= $principal;
+            $previousDue = $due ?? $previousDue;
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param  list<?string>  $dues
+     * @return list<array{principal_before_cents: int, principal_cents: int, interest_cents: int, fee_cents: int, other_cents: int, total_cents: int}>
+     */
+    private function minimumTermDraft(Debt $debt, DebtInstallment $anchor, int $balance, int $remainingMonths, int $annualBps, ?CarbonImmutable $effectiveOn, int $fee, array $dues): array
+    {
+        $previous = $this->minimumCursor($debt, $anchor) ?? $this->termWindowStart($debt, $anchor);
+        $rows = [];
+
+        for ($index = 0; $index < $remainingMonths && $balance > 0; $index++) {
+            $dueOn = $dues[$index] ?? null;
+
+            if ($dueOn === null || $previous === null) {
+                break;
+            }
+
+            $due = CarbonImmutable::parse($dueOn)->startOfDay();
+            $splitInterest = $index === 0 ? $this->splitInterest($debt, $anchor, $annualBps, $effectiveOn) : null;
+            $split = $splitInterest !== null
+                ? $this->minimumSplitInterest($balance, $splitInterest)
+                : $this->minimumSplit($balance, $annualBps, (int) $previous->diff($due)->days);
+
+            if ($index === $remainingMonths - 1 && $split['principal'] < $balance) {
+                $split = [
+                    'principal' => $balance,
+                    'interest' => $split['interest'],
+                    'total' => $balance + $split['interest'],
+                ];
+            }
+
+            $rows[] = [
+                'principal_before_cents' => $balance,
+                'principal_cents' => $split['principal'],
+                'interest_cents' => $split['interest'],
+                'fee_cents' => $fee,
+                'other_cents' => 0,
+                'total_cents' => $split['total'] + $fee,
+            ];
+            $balance -= $split['principal'];
+            $previous = $due;
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @return list<array{principal_before_cents: int, principal_cents: int, interest_cents: int, fee_cents: int, other_cents: int, total_cents: int}>
+     */
+    private function dailyTermDraft(int $balance, int $remainingMonths, int $annualBps, int $fee): array
+    {
+        $payment = app(CreditCalculator::class)->annuity($balance, $remainingMonths, $annualBps);
+        $rows = [];
+
+        for ($index = 0; $index < $remainingMonths; $index++) {
+            $rows[] = [
+                'principal_before_cents' => $balance,
+                'principal_cents' => 0,
+                'interest_cents' => 0,
+                'fee_cents' => $fee,
+                'other_cents' => 0,
+                'total_cents' => $payment + $fee,
+            ];
+        }
+
+        return $rows;
+    }
+
+    private function termOpeningInterest(Debt $debt, DebtInstallment $anchor, int $balance, int $annualBps, ?CarbonImmutable $effectiveOn, ?int $lumpDays): int
+    {
+        $split = $this->splitInterest($debt, $anchor, $annualBps, $effectiveOn);
+
+        if ($split !== null) {
+            return $split;
+        }
+
+        if ($lumpDays !== null) {
+            return $annualBps === 0 || $lumpDays === 0 ? 0 : (int) round($balance * $annualBps * $lumpDays / 36_000_000);
+        }
+
+        return app(CreditCalculator::class)->interest($balance, $annualBps);
+    }
+
+    private function termWindowStart(Debt $debt, DebtInstallment $anchor): ?CarbonImmutable
+    {
+        return $this->interestWindowStart($debt, $anchor);
+    }
+
+    /**
+     * @param  list<array{id: ?int, sequence: int, due_on: ?string, principal_before_cents: int, principal_cents: int, interest_cents: int, fee_cents: int, other_cents: int, total_cents: int, clear: bool}>  $rows
+     */
+    private function writeTermRows(Debt $debt, array $rows): void
+    {
+        $debt->loadMissing(['household', 'category', 'installments']);
+
+        foreach ($rows as $piece) {
+            if ($piece['clear']) {
+                $slot = $debt->installments->firstWhere('id', $piece['id']);
+
+                if ($slot !== null) {
+                    $this->clearInstallment($slot);
+                }
+
+                continue;
+            }
+
+            $fields = [
+                'due_on' => $piece['due_on'],
+                'principal_before_cents' => $piece['principal_before_cents'],
+                'principal_cents' => $piece['principal_cents'],
+                'interest_cents' => $piece['interest_cents'],
+                'fee_cents' => $piece['fee_cents'],
+                'other_cents' => $piece['other_cents'],
+                'total_cents' => $piece['total_cents'],
+            ];
+
+            if ($piece['id'] !== null) {
+                $slot = DebtInstallment::query()->find($piece['id']);
+
+                if ($slot === null) {
+                    continue;
+                }
+
+                $slot->update($fields);
+                $this->syncTermPlanLine($debt, $slot->fresh());
+
+                continue;
+            }
+
+            $created = $debt->installments()->create($fields + ['sequence' => $piece['sequence']]);
+            $this->syncTermPlanLine($debt, $created);
+        }
+    }
+
+    private function syncTermPlanLine(Debt $debt, DebtInstallment $row): void
+    {
+        if ($row->due_on === null || (int) $row->total_cents <= 0) {
+            return;
+        }
+
+        $due = CarbonImmutable::parse($row->due_on)->startOfDay();
+
+        if ($row->plan_line_id !== null) {
+            PlanLine::query()
+                ->whereKey($row->plan_line_id)
+                ->whereDoesntHave('transactions')
+                ->update(['amount_cents' => (int) $row->total_cents]);
+
+            return;
+        }
+
+        if (! $this->showsOnPlan($debt->household, $due)) {
+            return;
+        }
+
+        $period = $this->periods->periodFor($debt->household, $due);
+        $line = $this->periods->addPlanLine($period, $debt->category, $debt->counterparty, (int) $row->total_cents, $due);
+        $row->update(['plan_line_id' => $line->id]);
     }
 
     /**
