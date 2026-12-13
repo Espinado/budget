@@ -1620,8 +1620,8 @@ class Dashboard extends Component
             'serverNow' => $now->getTimestamp(),
             'walletBalances' => $walletBalances,
             'accounts' => $accounts,
-            'incomeGroups' => $this->ofType($groups, CashflowType::Income),
-            'expenseGroups' => $this->ofType($groups, CashflowType::Expense),
+            'incomeGroups' => $this->alphabeticalGroups($this->ofType($groups, CashflowType::Income)),
+            'expenseGroups' => $this->alphabeticalGroups($this->ofType($groups, CashflowType::Expense)),
             'progress' => $calendar->progress($period->starts_on, $period->ends_on, $today),
             'spendableDays' => $calendar->spendableDays($period->starts_on, $period->ends_on, $today),
             'receivableDebts' => (int) $debts->filter(fn (Debt $debt): bool => $debt->direction === DebtDirection::Lend)->sum(fn (Debt $debt): int => $debt->shownBalanceCents()),
@@ -2083,6 +2083,24 @@ class Dashboard extends Component
     {
         return $groups
             ->filter(fn ($group) => $group->category->type === $type)
+            ->values();
+    }
+
+    /**
+     * Plan sections list category groups by name. Stored category sort stays for the catalog.
+     * Plan lines inside a group keep the order PeriodSummary already applied.
+     *
+     * @param  Collection<int, CategorySnapshot>  $groups
+     * @return Collection<int, CategorySnapshot>
+     */
+    private function alphabeticalGroups(Collection $groups): Collection
+    {
+        return $groups
+            ->sort(function (CategorySnapshot $left, CategorySnapshot $right): int {
+                $byName = CategoryTree::compareNames($left->category->name, $right->category->name);
+
+                return $byName !== 0 ? $byName : ((int) $left->category->id <=> (int) $right->category->id);
+            })
             ->values();
     }
 }
