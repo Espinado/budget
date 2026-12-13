@@ -90,7 +90,14 @@ class Debt extends Model
             $left = 0;
 
             foreach ($forecast as $row) {
-                $left += max(0, (int) $row['total_cents'] - (int) ($paidById[(int) $row['id']] ?? 0));
+                $owed = (int) $row['total_cents'];
+
+                // A closing forecast row already states what is still owed after recorded payments.
+                if (! ($row['closing'] ?? false)) {
+                    $owed -= (int) ($paidById[(int) $row['id']] ?? 0);
+                }
+
+                $left += max(0, $owed);
             }
 
             return $left;

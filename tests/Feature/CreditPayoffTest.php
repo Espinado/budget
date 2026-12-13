@@ -19,6 +19,7 @@ use App\Models\Transaction;
 use App\Models\User;
 use App\Services\Budget\DebtBook;
 use App\Services\Budget\PeriodGenerator;
+use App\Support\DailyInterest;
 use App\Support\EarlyPayoff;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -502,6 +503,59 @@ class CreditPayoffTest extends TestCase
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
             ->assertSee(money($debt->remainingToPayCents()))
+            ->assertSee('сумма платежей прогноза');
+    }
+
+    public function test_a_daily_closing_row_does_not_subtract_its_partial_payment_again(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-13 12:00:00', 'Europe/Riga'));
+        [$user, $household, $category, $account] = $this->household();
+        $debt = app(DebtBook::class)->place(
+            $household,
+            $category,
+            'Creditea',
+            null,
+            null,
+            38_400,
+            [[
+                'sequence' => 1,
+                'due_on' => '2027-01-12',
+                'principal_before_cents' => 1_000,
+                'principal_cents' => 1_000,
+                'interest_cents' => 0,
+                'other_cents' => 0,
+                'fee_cents' => 0,
+                'total_cents' => 1_500,
+            ]],
+            DebtDirection::Borrow,
+            38_400,
+            0,
+            'revolving',
+            CarbonImmutable::parse('2026-12-12'),
+            kind: DebtKind::Bank,
+        );
+        $debt->update([
+            'interest_mode' => InterestMode::Daily,
+            'principal_cents' => 1_000,
+            'accrued_cents' => 0,
+            'interest_through' => '2026-12-12',
+        ]);
+
+        $this->recordEarly($user, $debt->fresh(), $account, '2,00', '13.12.2026');
+
+        $debt->refresh()->load('installments.planLine.transactions');
+        $forecast = app(DailyInterest::class)->forecast($debt);
+
+        $this->assertTrue($forecast[0]['closing']);
+        $this->assertNull($debt->installments->first()?->paid_transaction_id);
+        $this->assertSame(200, $debt->installments->first()?->paidCents());
+        $this->assertSame(831, $debt->remainingToPayCents());
+        $this->assertSame(801, $debt->principalShownCents());
+
+        Livewire::actingAs($user)
+            ->test(DebtShow::class, ['debt' => $debt])
+            ->assertSee('8,31 €')
+            ->assertSee('8,01 €')
             ->assertSee('сумма платежей прогноза');
     }
 

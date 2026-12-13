@@ -127,6 +127,7 @@ final class DailyInterest
                 'fee_cents' => (int) $row->fee_cents,
                 'other_cents' => (int) $row->other_cents,
                 'total_cents' => $closing ? $principal + $interest + $charges : $usual,
+                'closing' => $closing,
             ];
 
             $principal -= $principalPaid;
