@@ -69,6 +69,9 @@ class HelpTest extends TestCase
             ->assertSee('Проценты по оставшимся платежам — это проценты внутри ещё не оплаченных платежей, если платить в срок, а не проценты, уже начисленные на сегодня.')
             ->assertSee('Проценты, уже начисленные на сегодня, в этот остаток не входят.')
             ->assertSee('Ниже основная сумма в платежах, проценты по оставшимся платежам и плата, если она есть.')
+            ->assertSee('Значок «i» у остатка показывает, как эти суммы складываются, с числами.')
+            ->assertSee('Значок «i» у остатка показывает эти суммы вместе, с числами.')
+            ->assertDontSee('Эти строки складываются в остаток.')
             ->assertDontSee('Если последний платёж не закрывает долг целиком, основная сумма в оставшихся платежах показана отдельно.')
             ->assertSee('основная сумма долга уменьшается только на основную часть платежа')
             ->assertSee('Строки из раздела долгов копирование не переносит')
@@ -160,6 +163,8 @@ class HelpTest extends TestCase
             ->assertSee('Kredītam ar ikdienas procentiem jaunā likme arī sākas šajā dienā.', false)
             ->assertSee('Procenti atlikušajos maksājumos ir procenti vēl nesamaksātajos maksājumos, ja maksā laikā, nevis procenti, kas jau uzkrāti šodien.', false)
             ->assertSee('Procenti, kas jau uzkrāti šodien, šajā atlikumā neietilpst.', false)
-            ->assertSee('Zemāk ir pamatsumma maksājumos, procenti atlikušajos maksājumos un maksa, ja tā ir.', false);
+            ->assertSee('Zemāk ir pamatsumma maksājumos, procenti atlikušajos maksājumos un maksa, ja tā ir.', false)
+            ->assertSee('Zīme «i» pie atlikuma rāda, kā šīs summas saskaitās, ar skaitļiem.', false)
+            ->assertSee('Zīme «i» pie atlikuma rāda šīs summas kopā, ar skaitļiem.', false);
     }
 }
