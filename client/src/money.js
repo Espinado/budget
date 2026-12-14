@@ -53,7 +53,7 @@ export function monthSpan(key) {
     const number = String(date.getDate()).padStart(2, '0')
     const month = String(date.getMonth() + 1).padStart(2, '0')
 
-    return `${number}.${month}.${date.getFullYear()}`
+    return formatDay(`${date.getFullYear()}-${month}-${number}`)
   }
   const today = new Date()
   const current = todayKey()
