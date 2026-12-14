@@ -1,6 +1,8 @@
 <?php
 
+use App\Support\AppDate;
 use App\Support\Money;
+use Illuminate\Support\Carbon;
 
 function money(int $cents): string
 {
@@ -62,9 +64,9 @@ function ru_days(int $count): string
 
 function app_date(mixed $date, bool $withYear = false): string
 {
-    // dd.mm.YYYY for every locale. Year is always included so list rows share
+    // dd/mm/YYYY for every locale. Year is always included so list rows share
     // one width; $withYear is kept for existing callers.
-    return \App\Support\AppDate::format($date);
+    return AppDate::format($date);
 }
 
 /** @deprecated Use app_date() */
@@ -75,7 +77,7 @@ function ru_date(mixed $date, bool $withYear = false): string
 
 function app_pay_date(mixed $date): string
 {
-    return \Illuminate\Support\Carbon::parse($date)->format('d.m.Y');
+    return AppDate::format($date);
 }
 
 /** @deprecated Use app_pay_date() */
@@ -86,7 +88,7 @@ function ru_pay_date(mixed $date): string
 
 function app_month(mixed $date): string
 {
-    $label = \Illuminate\Support\Carbon::parse($date)
+    $label = Carbon::parse($date)
         ->locale(app()->getLocale())
         ->isoFormat('MMMM YYYY');
 

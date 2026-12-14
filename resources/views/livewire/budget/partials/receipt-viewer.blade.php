@@ -4,7 +4,7 @@
         <button type="button" onclick="this.closest('dialog').close()" class="rounded-full px-3 py-2 text-base font-medium text-stone-700">{{ __('Закрыть') }}</button>
     </div>
     <div class="receipt-stage">
-        <img src="{{ $receiptUrl }}" alt="Чек от {{ $transaction->occurred_on->format('d.m.Y') }}" draggable="false">
+        <img src="{{ $receiptUrl }}" alt="Чек от {{ app_date($transaction->occurred_on) }}" draggable="false">
     </div>
     <div class="receipt-zoom">
         <button type="button" data-receipt-zoom="out" aria-label="{{ __('Уменьшить') }}">−</button>

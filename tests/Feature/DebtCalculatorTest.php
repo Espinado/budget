@@ -130,7 +130,7 @@ class DebtCalculatorTest extends TestCase
         $calculator
             ->assertSee(Money::format((int) $rows->first()->principal_cents))
             ->assertSee('Создать долг с этими условиями')
-            ->assertDontSee('15.11.2026');
+            ->assertDontSee('15/11/2026');
 
         if ($last !== $burden) {
             $calculator->assertSee(Money::format($last));

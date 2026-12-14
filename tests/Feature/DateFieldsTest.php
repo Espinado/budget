@@ -58,7 +58,8 @@ class DateFieldsTest extends TestCase
             ->assertSet('quickDate', '')
             ->call('openQuick', 'expense')
             ->assertSet('quickDate', '2026-12-14')
-            ->assertSee('type="date"', false)
+            ->assertSee('data-date-field', false)
+            ->assertDontSee('type="date"', false)
             ->call('closeQuick')
             ->call('openTransfer')
             ->assertSet('transferDate', '2026-12-14')
@@ -70,8 +71,9 @@ class DateFieldsTest extends TestCase
             ->call('editTransaction', $transaction->id)
             ->assertSet('editDate', $transaction->occurred_on->toDateString());
 
-        $this->assertStringContainsString('type="date"', $page->html());
-        $this->assertStringNotContainsString('placeholder="дд.мм.гггг"', $page->html());
+        $this->assertStringContainsString('data-date-field', $page->html());
+        $this->assertStringNotContainsString('type="date"', $page->html());
+        $this->assertStringContainsString('placeholder="дд/мм/гггг"', $page->html());
     }
 
     public function test_month_end_keeps_the_calendar_day_in_riga(): void
@@ -88,7 +90,8 @@ class DateFieldsTest extends TestCase
             ->test(Dashboard::class)
             ->call('openQuick', 'income')
             ->assertSet('quickDate', '2026-02-01')
-            ->assertSee('type="date"', false);
+            ->assertSee('data-date-field', false)
+            ->assertDontSee('type="date"', false);
     }
 
     public function test_debt_dates_default_or_stay_empty_when_the_form_opens(): void
@@ -101,13 +104,15 @@ class DateFieldsTest extends TestCase
             ->assertSet('newDate', '')
             ->assertSet('newEnd', '')
             ->assertSet('newReset', '')
-            ->assertSee('type="date"', false);
+            ->assertSee('data-date-field', false)
+            ->assertDontSee('type="date"', false);
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
             ->call('toggleConditions')
             ->assertSet('conditionOn', '2026-10-25')
-            ->assertSee('type="date"', false)
+            ->assertSee('data-date-field', false)
+            ->assertDontSee('type="date"', false)
             ->call('openEarly')
             ->assertSet('operationDate', '2026-10-25')
             ->call('openParts')
@@ -128,7 +133,8 @@ class DateFieldsTest extends TestCase
         }
 
         if ($page->get('templateCategoryIds') !== []) {
-            $page->assertSee('type="date"', false);
+            $page->assertSee('data-date-field', false);
+            $page->assertDontSee('type="date"', false);
         }
     }
 
@@ -146,7 +152,8 @@ class DateFieldsTest extends TestCase
             ->call('setRange', 'custom')
             ->assertSet('from', '2026-10-01')
             ->assertSet('to', '2026-10-31')
-            ->assertSee('type="date"', false);
+            ->assertSee('data-date-field', false)
+            ->assertDontSee('type="date"', false);
     }
 
     public function test_property_expense_opens_on_today_and_an_edited_contract_keeps_its_dates(): void
@@ -168,7 +175,8 @@ class DateFieldsTest extends TestCase
             ->test(PropertyObjectForm::class, ['propertyObject' => $object])
             ->call('openExpense')
             ->assertSet('expenseDate', '2026-11-25')
-            ->assertSee('type="date"', false)
+            ->assertSee('data-date-field', false)
+            ->assertDontSee('type="date"', false)
             ->call('openContract')
             ->assertSet('contractParts.0.date', '2026-11-25');
     }
@@ -189,7 +197,7 @@ class DateFieldsTest extends TestCase
             ->set('quickCategoryId', $cigarettes->id)
             ->set('quickAccountId', $cash->id)
             ->set('quickAmount', '4,50')
-            ->set('quickDate', '18.10.2026')
+            ->set('quickDate', '18/10/2026')
             ->call('saveQuick')
             ->assertHasNoErrors();
 

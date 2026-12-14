@@ -1103,7 +1103,7 @@ class BudgetPeriodTest extends TestCase
             ->assertSet('operationAmount', '')
             ->assertSeeHtml('placeholder="7,99"')
             ->call('toggleDeals', $line->id)
-            ->assertSee('11.11.2026')
+            ->assertSee('11/11/2026')
             ->assertDontSee('11 ноября');
     }
 

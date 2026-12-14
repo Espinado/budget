@@ -93,7 +93,8 @@ class HelpTest extends TestCase
             ->assertSee('Создать долг с этими условиями')
             ->assertDontSee('или «Кредит»')
             ->assertSee('в день')
-            ->assertSee('дд.мм.гггг')
+            ->assertSee('дд/мм/гггг')
+            ->assertDontSee('дд.мм.гггг')
             ->assertSee('Объекты')
             ->assertSee('Под категорией')
             ->assertSee('Сам родитель')
@@ -175,6 +176,8 @@ class HelpTest extends TestCase
             ->assertSee('kāds jauns maksājums vēl iekļaujas kredītspējā', false)
             ->assertSee('Galvenes labajā pusē ir jautājuma zīme.', false)
             ->assertSee('Galvenes kreisajā pusē ir Family Money logotips un nosaukums.', false)
-            ->assertSee('Nospiežot grupu struktūrā, plāns ritina pie šīs izdevumu grupas.', false);
+            ->assertSee('Nospiežot grupu struktūrā, plāns ritina pie šīs izdevumu grupas.', false)
+            ->assertSee('dd/mm/gggg', false)
+            ->assertDontSee('dd.mm.gggg', false);
     }
 }

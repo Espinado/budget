@@ -53,7 +53,7 @@ export function monthSpan(key) {
     const number = String(date.getDate()).padStart(2, '0')
     const month = String(date.getMonth() + 1).padStart(2, '0')
 
-    return `${number}.${month}.${date.getFullYear()}`
+    return formatDay(`${date.getFullYear()}-${month}-${number}`)
   }
   const today = new Date()
   const current = todayKey()
@@ -130,15 +130,15 @@ export function monthsBetween(from, to) {
 export function formatDay(value) {
   const match = String(value ?? '').match(/^(\d{4})-(\d{2})-(\d{2})$/)
 
-  return match ? `${match[3]}.${match[2]}.${match[1]}` : ''
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : ''
 }
 
 export function parseDay(value) {
   const text = String(value ?? '').trim()
-  const dotted = text.match(/^(\d{2})\.(\d{2})\.(\d{4})$/)
+  const dayFirst = text.match(/^(\d{2})[/.](\d{2})[/.](\d{4})$/)
 
-  if (dotted) {
-    return realIso(Number(dotted[3]), Number(dotted[2]), Number(dotted[1]), dotted[3], dotted[2], dotted[1])
+  if (dayFirst) {
+    return realIso(Number(dayFirst[3]), Number(dayFirst[2]), Number(dayFirst[1]), dayFirst[3], dayFirst[2], dayFirst[1])
   }
 
   const iso = text.match(/^(\d{4})-(\d{2})-(\d{2})$/)

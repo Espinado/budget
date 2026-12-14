@@ -34,11 +34,11 @@ class DebtTermChangeTest extends TestCase
             ->assertSet('termMonths', '4')
             ->assertSee('Оставшийся срок, месяцев')
             ->assertSee('Сейчас осталось 4 платежа с этой даты.')
-            ->assertSee('Последний платёж 10.02.2027')
+            ->assertSee('Последний платёж 10/02/2027')
             ->set('termMonths', '2')
             ->assertSee('Новый платёж')
             ->assertSee(money($payment))
-            ->assertSee('Последний платёж 10.12.2026');
+            ->assertSee('Последний платёж 10/12/2026');
     }
 
     public function test_a_shorter_annuity_reprices_from_the_outstanding_principal(): void

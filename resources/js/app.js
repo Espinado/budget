@@ -1,5 +1,6 @@
 import Swal from 'sweetalert2';
 import 'sweetalert2/dist/sweetalert2.min.css';
+import { installDateFields } from './date-fields.js';
 
 document.addEventListener('input', (event) => {
     const field = event.target;
@@ -1283,4 +1284,10 @@ if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', jumpToStructureHash);
 } else {
     jumpToStructureHash();
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', installDateFields);
+} else {
+    installDateFields();
 }
