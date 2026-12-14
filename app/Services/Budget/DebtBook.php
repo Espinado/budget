@@ -1789,10 +1789,21 @@ final class DebtBook
         });
 
         $kept = [];
+        $effects = [];
+        $snapshots = [];
 
         foreach ($debt->fresh()->prepay_log ?? [] as $item) {
             $id = (int) ($item['transaction_id'] ?? 0);
             $replayed = collect($later)->contains(fn (Transaction $transaction): bool => (int) $transaction->id === $id);
+            $effect = $item['effect'] ?? null;
+
+            if ($replayed && ($item['rows'] ?? []) !== []) {
+                $snapshots[$id] = $item['rows'];
+            }
+
+            if ($replayed && ($item['rows'] ?? []) !== [] && ($effect === EarlyPayoff::EFFECT_PAYMENT || $effect === EarlyPayoff::EFFECT_TERM)) {
+                $effects[$id] = $effect;
+            }
 
             if (! $replayed) {
                 $kept[] = $item;
@@ -1804,10 +1815,65 @@ final class DebtBook
         foreach ($later as $transaction) {
             $line = PlanLine::query()->find($transaction->plan_line_id);
 
-            if ($line !== null) {
-                $this->settle($line, $transaction->fresh(), (int) $except->id);
+            if ($line === null) {
+                continue;
+            }
+
+            foreach ($snapshots[(int) $transaction->id] ?? [] as $snap) {
+                $row = DebtInstallment::query()->find($snap['id'] ?? 0);
+
+                if ($row === null) {
+                    continue;
+                }
+
+                $row->update([
+                    'principal_before_cents' => (int) $snap['principal_before_cents'],
+                    'principal_cents' => (int) $snap['principal_cents'],
+                    'interest_cents' => (int) $snap['interest_cents'],
+                    'other_cents' => (int) $snap['other_cents'],
+                    'fee_cents' => (int) $snap['fee_cents'],
+                    'total_cents' => (int) $snap['total_cents'],
+                ]);
+
+                if ($row->plan_line_id !== null) {
+                    PlanLine::query()
+                        ->whereKey($row->plan_line_id)
+                        ->whereDoesntHave('transactions')
+                        ->update(['amount_cents' => (int) $snap['total_cents']]);
+                }
+            }
+
+            $this->settle($line, $transaction->fresh(), (int) $except->id);
+            $effect = $effects[(int) $transaction->id] ?? null;
+
+            if ($effect === null) {
+                continue;
+            }
+
+            $credit = $debt->fresh(['installments.planLine.transactions', 'household']);
+            app(EarlyPayoff::class)->rememberEffect($credit, $effect);
+            $this->applyEarlyRemainder($credit, $transaction->fresh(), $effect);
+        }
+    }
+
+    /**
+     * The schedule choice saved with an early payment that rewrote later rows.
+     */
+    public function storedEarlyEffect(Debt $debt, Transaction $transaction): ?string
+    {
+        foreach ($debt->prepay_log ?? [] as $item) {
+            $effect = $item['effect'] ?? null;
+
+            if ((int) ($item['transaction_id'] ?? 0) !== (int) $transaction->id || ($item['rows'] ?? []) === []) {
+                continue;
+            }
+
+            if ($effect === EarlyPayoff::EFFECT_PAYMENT || $effect === EarlyPayoff::EFFECT_TERM) {
+                return $effect;
             }
         }
+
+        return null;
     }
 
     private function reopenDaily(Debt $debt, DebtInstallment $installment, Transaction $transaction): void
@@ -2191,6 +2257,107 @@ final class DebtBook
         $line = $this->periods->addPlanLine($period, $debt->category, $debt->counterparty, (int) $snap['total_cents'], $due);
 
         return (int) $line->id;
+    }
+
+    /**
+     * Forecast rows after a partial early payment, without saving.
+     * Daily credits use the same day interest as the card forecast.
+     * A schedule credit keeps its stored rows until the current payment is covered.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function previewEarlyForecast(Debt $debt, int $paymentCents, CarbonImmutable $asOf, string $effect): array
+    {
+        $debt->loadMissing(['installments.planLine.transactions', 'household']);
+        $payoff = app(EarlyPayoff::class);
+        $quote = $payoff->quote($debt, $asOf);
+
+        if ($paymentCents <= 0 || ($quote['total_cents'] > 0 && $paymentCents >= $quote['total_cents'])) {
+            return [];
+        }
+
+        if (! $debt->usesDailyInterest()) {
+            return $this->previewScheduleForecast($debt, $paymentCents, $asOf, $effect);
+        }
+
+        $copy = $this->debtAfterEarlyPayment($debt, $paymentCents, $asOf, $quote);
+
+        if ($effect === EarlyPayoff::EFFECT_PAYMENT) {
+            $next = $debt->installments->first(fn (DebtInstallment $row): bool => ! $row->isPaid() && (int) $row->total_cents > 0);
+            $covered = $next !== null && $next->paidCents() + $paymentCents >= (int) $next->total_cents;
+            $this->recastDailyCopy($copy, $asOf, ! $covered);
+        }
+
+        return app(DailyInterest::class)->forecast($copy, $asOf);
+    }
+
+    /**
+     * Save the chosen early-payment schedule when the current row stayed open.
+     * A covered overpayment is already rewritten by the settlement that recorded the extra principal.
+     */
+    public function applyEarlyRemainder(Debt $debt, Transaction $transaction, string $effect): void
+    {
+        if (! $debt->usesDailyInterest()) {
+            return;
+        }
+
+        $debt->loadMissing(['installments.planLine.transactions', 'household']);
+
+        if ((int) $debt->principal_cents <= 0 && (int) $debt->accrued_cents <= 0) {
+            return;
+        }
+
+        foreach ($debt->prepay_log ?? [] as $item) {
+            if ((int) ($item['transaction_id'] ?? 0) === (int) $transaction->id && ($item['rows'] ?? []) !== []) {
+                return;
+            }
+        }
+
+        $next = $debt->installments->first(fn (DebtInstallment $row): bool => ! $row->isPaid() && (int) $row->total_cents > 0);
+
+        if ($next === null || $next->isPaid()) {
+            return;
+        }
+
+        $effect = $effect === EarlyPayoff::EFFECT_PAYMENT ? EarlyPayoff::EFFECT_PAYMENT : EarlyPayoff::EFFECT_TERM;
+        $asOf = CarbonImmutable::parse($transaction->occurred_on)->startOfDay();
+        $snapshot = [];
+
+        foreach ($debt->installments as $row) {
+            if ($row->isPaid() || (int) $row->total_cents <= 0) {
+                continue;
+            }
+
+            $snapshot[] = [
+                'id' => (int) $row->id,
+                'plan_line_id' => $row->plan_line_id !== null ? (int) $row->plan_line_id : null,
+                'principal_before_cents' => (int) $row->principal_before_cents,
+                'principal_cents' => (int) $row->principal_cents,
+                'interest_cents' => (int) $row->interest_cents,
+                'other_cents' => (int) $row->other_cents,
+                'fee_cents' => (int) $row->fee_cents,
+                'total_cents' => (int) $row->total_cents,
+            ];
+        }
+
+        if ($effect === EarlyPayoff::EFFECT_PAYMENT) {
+            $this->recastOpenDailyRows($debt, $asOf);
+        }
+
+        $this->overlayDailyForecast($debt->fresh(['installments.planLine.transactions', 'household']));
+
+        if ($effect === EarlyPayoff::EFFECT_TERM) {
+            $this->dropForecastTail($debt->fresh(['installments.planLine.transactions', 'household']), $asOf);
+        }
+
+        $log = $debt->fresh()->prepay_log ?? [];
+        $log[] = [
+            'transaction_id' => (int) $transaction->id,
+            'daily' => true,
+            'effect' => $effect,
+            'rows' => $snapshot,
+        ];
+        $debt->update(['prepay_log' => $log]);
     }
 
     /**
@@ -3072,6 +3239,225 @@ final class DebtBook
         if ($debt->usesDailyInterest()) {
             $this->overlayDailyForecast($debt->fresh(['installments.planLine.transactions', 'household']), $from);
         }
+    }
+
+    /**
+     * @param  array{principal_cents: int, interest_cents: int, fee_cents: int, total_cents: int}  $quote
+     */
+    private function debtAfterEarlyPayment(Debt $debt, int $paymentCents, CarbonImmutable $asOf, array $quote): Debt
+    {
+        $split = app(DailyInterest::class)->applyPayment(
+            $quote['principal_cents'],
+            $quote['interest_cents'],
+            max(0, $paymentCents - $quote['fee_cents']),
+        );
+        $copy = $debt->replicate();
+        $copy->id = $debt->id;
+        $copy->principal_cents = $split['principal'];
+        $copy->accrued_cents = $split['accrued'];
+        $copy->interest_through = $asOf->toDateString();
+        $copy->setRelation('household', $debt->household);
+        $next = $debt->installments->first(fn (DebtInstallment $row): bool => ! $row->isPaid() && (int) $row->total_cents > 0);
+        $covered = $next !== null && $next->paidCents() + $paymentCents >= (int) $next->total_cents;
+        $closed = $split['principal'] === 0 && $split['accrued'] === 0;
+        $copy->setRelation('installments', $debt->installments->map(function (DebtInstallment $row) use ($next, $covered, $closed): DebtInstallment {
+            $piece = $row->replicate();
+            $piece->id = $row->id;
+            $piece->setRelation('planLine', $row->planLine);
+
+            if ($next !== null && (int) $row->id === (int) $next->id && ($covered || $closed)) {
+                $piece->paid_transaction_id = 1;
+            }
+
+            return $piece;
+        }));
+
+        return $copy;
+    }
+
+    private function recastDailyCopy(Debt $copy, CarbonImmutable $asOf, bool $keepCurrent = false): void
+    {
+        $unpaid = $copy->installments
+            ->filter(fn (DebtInstallment $row): bool => $row->paid_transaction_id === null && (int) $row->total_cents > 0)
+            ->values();
+
+        if ($unpaid->isEmpty()) {
+            return;
+        }
+
+        $forecast = app(DailyInterest::class)->forecast($copy, $asOf);
+        $first = $forecast[0] ?? null;
+        $later = $unpaid;
+
+        if ($keepCurrent && $first !== null && (int) $first['id'] === (int) $unpaid->first()->id) {
+            $later = $unpaid->slice(1)->values();
+            $balance = max(0, (int) $copy->principal_cents - (int) $first['principal_cents']);
+        } else {
+            $balance = max(0, (int) $copy->principal_cents);
+        }
+
+        if ($later->isEmpty()) {
+            return;
+        }
+
+        $totals = $this->dailyRecastTotals($copy, $later, $balance, $asOf);
+
+        foreach ($copy->installments as $row) {
+            if (isset($totals[(int) $row->id])) {
+                $row->total_cents = $totals[(int) $row->id]['total_cents'];
+                $row->fee_cents = $totals[(int) $row->id]['fee_cents'];
+            }
+        }
+    }
+
+    private function recastOpenDailyRows(Debt $debt, CarbonImmutable $asOf): void
+    {
+        $copy = $debt->replicate();
+        $copy->id = $debt->id;
+        $copy->setRelation('household', $debt->household);
+        $copy->setRelation('installments', $debt->installments);
+        $next = $debt->installments->first(fn (DebtInstallment $row): bool => ! $row->isPaid() && (int) $row->total_cents > 0);
+        $this->recastDailyCopy($copy, $asOf, $next !== null);
+
+        foreach ($copy->installments as $row) {
+            if ($row->isPaid() || ($next !== null && (int) $row->id === (int) $next->id)) {
+                continue;
+            }
+
+            $stored = $debt->installments->firstWhere('id', $row->id);
+
+            if ($stored === null) {
+                continue;
+            }
+
+            $savedTotal = (int) $stored->getOriginal('total_cents');
+            $savedFee = (int) $stored->getOriginal('fee_cents');
+
+            if ($savedTotal === (int) $row->total_cents && $savedFee === (int) $row->fee_cents) {
+                continue;
+            }
+
+            $stored->update([
+                'total_cents' => (int) $row->total_cents,
+                'fee_cents' => (int) $row->fee_cents,
+            ]);
+            $this->syncTermPlanLine($debt, $stored->fresh());
+        }
+    }
+
+    /**
+     * @param  Collection<int, DebtInstallment>  $rows
+     * @return array<int, array{total_cents: int, fee_cents: int}>
+     */
+    private function dailyRecastTotals(Debt $debt, Collection $rows, int $balance, CarbonImmutable $asOf): array
+    {
+        $rateDay = $rows->first()?->due_on === null ? $asOf : CarbonImmutable::parse($rows->first()->due_on)->startOfDay();
+        $draft = $this->dailyTermDraft(
+            $balance,
+            $rows->count(),
+            $debt->annualRateOn($rateDay),
+            (int) $debt->monthly_fee_cents,
+            (int) $debt->residual_cents,
+        );
+        $totals = [];
+
+        foreach ($rows->values() as $index => $row) {
+            $piece = $draft[$index] ?? null;
+
+            if ($piece === null) {
+                continue;
+            }
+
+            $totals[(int) $row->id] = [
+                'total_cents' => (int) $piece['total_cents'],
+                'fee_cents' => (int) $piece['fee_cents'],
+            ];
+        }
+
+        return $totals;
+    }
+
+    private function dropForecastTail(Debt $debt, CarbonImmutable $asOf): void
+    {
+        $keep = [];
+
+        foreach (app(DailyInterest::class)->forecast($debt, $asOf) as $piece) {
+            $keep[(int) $piece['id']] = true;
+        }
+
+        $residual = max(0, (int) $debt->residual_cents);
+        $last = $debt->installments
+            ->filter(fn (DebtInstallment $row): bool => ! $row->isPaid() && (int) $row->total_cents > 0)
+            ->last();
+
+        foreach ($debt->installments as $row) {
+            if ($row->isPaid() || $row->paidCents() > 0 || (int) $row->total_cents <= 0 || isset($keep[(int) $row->id])) {
+                continue;
+            }
+
+            if ($residual > 0 && $last !== null && (int) $row->id === (int) $last->id && (int) $debt->principal_cents > 0) {
+                continue;
+            }
+
+            $this->clearInstallment($row);
+        }
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function previewScheduleForecast(Debt $debt, int $paymentCents, CarbonImmutable $asOf, string $effect): array
+    {
+        $next = $debt->installments->first(fn (DebtInstallment $row): bool => ! $row->isPaid() && (int) $row->total_cents > 0);
+        $covered = $next !== null && $next->paidCents() + $paymentCents >= (int) $next->total_cents;
+
+        if (! $covered || $next === null) {
+            return $this->openScheduleRows($debt, $next);
+        }
+
+        $extra = $next->paidCents() + $paymentCents - (int) $next->total_cents;
+        $principal = (int) $next->principal_before_cents;
+        $balance = max(0, $principal - (int) $next->principal_cents - $extra);
+        $tail = $this->previewEarlyTail($debt, $next, $extra, $balance, $asOf, $effect);
+        $rows = [];
+
+        foreach ($tail['rows'] as $piece) {
+            if (! empty($piece['paid']) || (int) $piece['total_cents'] <= 0) {
+                continue;
+            }
+
+            $rows[] = $piece;
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function openScheduleRows(Debt $debt, ?DebtInstallment $next): array
+    {
+        $rows = [];
+
+        foreach ($debt->installments as $row) {
+            if ($row->isPaid() || (int) $row->total_cents <= 0) {
+                continue;
+            }
+
+            $rows[] = [
+                'id' => (int) $row->id,
+                'due_on' => $row->due_on?->toDateString(),
+                'principal_before_cents' => (int) $row->principal_before_cents,
+                'principal_cents' => (int) $row->principal_cents,
+                'interest_cents' => (int) $row->interest_cents,
+                'fee_cents' => (int) $row->fee_cents,
+                'other_cents' => (int) $row->other_cents,
+                'total_cents' => (int) $row->total_cents,
+                'upcoming' => $next !== null && (int) $row->id === (int) $next->id,
+            ];
+        }
+
+        return $rows;
     }
 
     private function overlayDailyForecast(Debt $debt, ?CarbonImmutable $from = null): void

@@ -257,8 +257,9 @@ class CreditPayoffTest extends TestCase
             ->set('operationAmount', '1000,00')
             ->set('earlyEffect', 'term')
             ->assertSee(Money::format($preview['principal_cents']))
-            ->assertSee('Останется платежей')
-            ->assertSee('3');
+            ->assertSee('С учётом досрочного взноса')
+            ->assertSee('платёж прежний')
+            ->assertSee((string) $preview['months']);
 
         $this->recordEarly($user, $debt, $account, '1000,00', '13.12.2026');
 

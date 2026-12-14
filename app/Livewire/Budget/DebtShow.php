@@ -57,7 +57,7 @@ class DebtShow extends Component
 
     public string $paymentNonce = '';
 
-    public string $earlyEffect = 'payment';
+    public string $earlyEffect = 'term';
 
     private bool $refreshEarlyAmount = false;
 
@@ -467,6 +467,8 @@ class DebtShow extends Component
         }
 
         $nonce = $this->paymentNonce;
+        $early = $this->payMode === 'early';
+        $effect = $this->earlyEffect;
         $transaction = null;
 
         DB::transaction(function () use ($periods, $line, $cents, $date, $account, $nonce, &$transaction): void {
@@ -498,6 +500,14 @@ class DebtShow extends Component
 
         $this->storeReceipt($transaction, $this->operationReceipt);
 
+        if ($early) {
+            app(DebtBook::class)->applyEarlyRemainder(
+                $this->debt()->fresh(['installments.planLine.transactions', 'household']),
+                $transaction,
+                $effect,
+            );
+        }
+
         $this->payMode = '';
         $this->paymentNonce = '';
         $this->reset('operationAmount', 'operationNote', 'operationReceipt');
@@ -522,10 +532,24 @@ class DebtShow extends Component
         $earlyAsOf = AppDate::parse($this->operationDate) ?? $this->today();
         $early = $this->payMode === 'early' ? app(EarlyPayoff::class)->quote($debt, $earlyAsOf) : null;
         $earlyPreview = null;
+        $earlyChoice = null;
+        $forecast = $daily?->forecast($debt) ?? [];
+        $forecastPreview = false;
+        $schedulePreview = null;
 
         if ($early !== null) {
             $typed = Money::toCents(Money::normalize($this->operationAmount));
-            $earlyPreview = $typed === null ? null : app(EarlyPayoff::class)->preview($debt, $typed, $earlyAsOf, $this->earlyEffect);
+            $earlyPreview = $typed === null || $typed <= 0 ? null : app(EarlyPayoff::class)->preview($debt, $typed, $earlyAsOf, $this->earlyEffect);
+        }
+
+        if ($earlyPreview !== null) {
+            $forecastPreview = true;
+            $forecast = $earlyPreview['forecast'] ?? [];
+            $schedulePreview = $debt->usesDailyInterest() ? null : $forecast;
+
+            if (! $earlyPreview['closes']) {
+                $earlyChoice = app(EarlyPayoff::class)->choiceLine($debt, $earlyPreview, $earlyAsOf);
+            }
         }
 
         return view('livewire.budget.debt-show', [
@@ -537,7 +561,9 @@ class DebtShow extends Component
             'canChangeTerm' => $this->canChangeTerm($debt),
             'currentTerm' => $this->editingConditions ? $bookTerm = app(DebtBook::class)->remainingTerm($debt, $this->parsedConditionDate()) : 0,
             'dailyPosition' => $daily?->position($debt),
-            'forecast' => $daily?->forecast($debt) ?? [],
+            'forecast' => $forecast,
+            'forecastPreview' => $forecastPreview,
+            'schedulePreview' => $schedulePreview,
             'payLine' => $line,
             'payReady' => $line !== null,
             'payAhead' => $line !== null && $this->lineIsFuture($line),
@@ -550,6 +576,7 @@ class DebtShow extends Component
             'kind' => 'expense',
             'early' => $early,
             'earlyPreview' => $earlyPreview,
+            'earlyChoice' => $earlyChoice,
             'earlyNotice' => app(EarlyPayoff::class)->notice($debt),
         ])->title($debt->counterparty.' — Family Money');
     }

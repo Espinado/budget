@@ -207,7 +207,11 @@ final class EarlyPayoff
     {
         $saved = session('debt-early-effect.'.$debt->id);
 
-        return $saved === self::EFFECT_TERM ? self::EFFECT_TERM : self::EFFECT_PAYMENT;
+        if ($saved === self::EFFECT_PAYMENT || $saved === self::EFFECT_TERM) {
+            return $saved;
+        }
+
+        return self::EFFECT_TERM;
     }
 
     /**
@@ -270,7 +274,8 @@ final class EarlyPayoff
      * Preview only. Principal after the payment follows the existing settlement:
      * a schedule installment reduces principal only after the planned payment is covered,
      * and an amount above that payment is extra principal. A daily payment pays accrued interest first.
-     * The choice applies only after that extra principal is recorded. A partial row waits.
+     * A partial amount, including one below the current payment, is previewed on the chosen date.
+     * «Сократить срок» is the default until this credit has a saved choice.
      * «Уменьшить платёж» keeps the remaining term and recasts the payment from the reduced principal.
      * «Сократить срок» keeps the current tail rule: later payments stay, months drop from the end.
      *
@@ -308,37 +313,17 @@ final class EarlyPayoff
         }
 
         $settled = $this->settledPrincipal($debt, $quote, $paymentCents, $next);
-        $applies = $settled['extra'] > 0 && $settled['covered'];
-
-        if (! $applies) {
-            $shorter = $this->clearedMonths($debt, $settled['extra']);
-
-            return $this->previewResult(
-                $settled['principal'],
-                $shorter,
-                $effect,
-                false,
-                false,
-                ! $settled['covered'],
-                $next === null ? 0 : $next->outstandingCents(),
-                $openBefore,
-                $this->lastOpenOn($debt),
-                $debt->remainingToPayCents(),
-                $this->openInterest($debt),
-                0,
-            );
-        }
-
         $book = app(DebtBook::class);
-        $short = $book->previewEarlyTail($debt, $next, $settled['extra'], $settled['principal'], $asOf, self::EFFECT_TERM);
-        $reduced = $book->previewEarlyTail($debt, $next, $settled['extra'], $settled['principal'], $asOf, self::EFFECT_PAYMENT);
-        $chosen = $effect === self::EFFECT_TERM ? $short : $reduced;
-        $other = $effect === self::EFFECT_TERM ? $reduced : $short;
-        $openAfterCover = $openBefore - ($next !== null && ! $next->isPaid() ? 1 : 0);
+        $shortRows = $book->previewEarlyForecast($debt, $paymentCents, $asOf, self::EFFECT_TERM);
+        $reducedRows = $book->previewEarlyForecast($debt, $paymentCents, $asOf, self::EFFECT_PAYMENT);
+        $chosenRows = $effect === self::EFFECT_TERM ? $shortRows : $reducedRows;
+        $otherRows = $effect === self::EFFECT_TERM ? $reducedRows : $shortRows;
+        $chosen = $this->forecastSummary($chosenRows);
+        $other = $this->forecastSummary($otherRows);
 
         return $this->previewResult(
             $settled['principal'],
-            max(0, $openAfterCover - $chosen['months']),
+            max(0, $openBefore - $chosen['months']),
             $effect,
             true,
             false,
@@ -349,7 +334,78 @@ final class EarlyPayoff
             $chosen['balance_cents'],
             $chosen['interest_cents'],
             max(0, $other['interest_cents'] - $chosen['interest_cents']),
-        ) + ['other_interest_cents' => $other['interest_cents']];
+        ) + [
+            'other_interest_cents' => $other['interest_cents'],
+            'forecast' => $chosenRows,
+        ];
+    }
+
+    /**
+     * One sentence under the early-payment choice.
+     */
+    public function choiceLine(Debt $debt, array $preview, ?CarbonImmutable $asOf = null): string
+    {
+        $current = $debt->usesDailyInterest()
+            ? app(DailyInterest::class)->forecast($debt, $asOf)
+            : [];
+        $beforeMonths = $debt->usesDailyInterest()
+            ? count($current)
+            : $this->openCount($debt);
+        $beforePayment = $debt->usesDailyInterest()
+            ? (int) ($current[0]['total_cents'] ?? 0)
+            : (int) ($this->next($debt)?->outstandingCents() ?? 0);
+        $afterPayment = (int) ($preview['payment_cents'] ?? 0);
+        $afterRows = $preview['forecast'] ?? [];
+
+        if ($debt->usesDailyInterest() && $current !== [] && is_array($afterRows) && $afterRows !== []) {
+            $beforePayment = (int) $current[0]['total_cents'];
+            $afterPayment = (int) ($afterRows[0]['total_cents'] ?? $afterPayment);
+
+            if ($beforePayment === $afterPayment) {
+                foreach ($afterRows as $index => $row) {
+                    $prior = (int) ($current[$index]['total_cents'] ?? 0);
+                    $nextPayment = (int) ($row['total_cents'] ?? 0);
+
+                    if ($prior > 0 && $nextPayment !== $prior) {
+                        $beforePayment = $prior;
+                        $afterPayment = $nextPayment;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (($preview['effect'] ?? '') === self::EFFECT_TERM) {
+            return __('Срок').' '.$beforeMonths.' → '.$preview['months'].' '.$this->paymentWord((int) $preview['months']).', '.__('платёж прежний');
+        }
+
+        return __('Платёж').' '.money($beforePayment).' → '.money($afterPayment).', '.__('срок прежний');
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @return array{payment_cents: int, months: int, last_on: ?string, balance_cents: int, interest_cents: int}
+     */
+    private function forecastSummary(array $rows): array
+    {
+        $interest = 0;
+        $balance = 0;
+
+        foreach ($rows as $row) {
+            $interest += (int) ($row['interest_cents'] ?? 0);
+            $balance += (int) ($row['total_cents'] ?? 0);
+        }
+
+        $first = $rows[0] ?? null;
+        $last = $rows === [] ? null : $rows[array_key_last($rows)];
+
+        return [
+            'payment_cents' => (int) ($first['total_cents'] ?? 0),
+            'months' => count($rows),
+            'last_on' => is_array($last) ? ($last['due_on'] ?? null) : null,
+            'balance_cents' => $balance,
+            'interest_cents' => $interest,
+        ];
     }
 
     /**
