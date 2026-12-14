@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['period_id', 'origin_period_id', 'category_id', 'account_id', 'template_id', 'source_line_id', 'title', 'amount_cents', 'expected_on'])]
+#[Fillable(['period_id', 'origin_period_id', 'origin_amount_cents', 'remainder_line_id', 'category_id', 'account_id', 'template_id', 'source_line_id', 'title', 'amount_cents', 'expected_on'])]
 class PlanLine extends Model
 {
     public function period(): BelongsTo
@@ -41,6 +41,16 @@ class PlanLine extends Model
         return $this->belongsTo(self::class, 'source_line_id');
     }
 
+    public function remainderLine(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'remainder_line_id');
+    }
+
+    public function splits(): HasMany
+    {
+        return $this->hasMany(self::class, 'remainder_line_id');
+    }
+
     public function transactions(): HasMany
     {
         return $this->hasMany(Transaction::class);
@@ -55,6 +65,7 @@ class PlanLine extends Model
     {
         return [
             'amount_cents' => 'integer',
+            'origin_amount_cents' => 'integer',
             'expected_on' => 'date',
         ];
     }

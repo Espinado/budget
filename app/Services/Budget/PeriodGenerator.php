@@ -14,6 +14,7 @@ use App\Models\Transaction;
 use App\Support\EarlyPayoff;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -339,6 +340,23 @@ final class PeriodGenerator
 
         $period = $this->periodFor($household, $date);
 
+        return DB::transaction(function () use ($household, $category, $type, $cents, $date, $note, $planLine, $userId, $account, $period): Transaction {
+            return $this->recordWithin($household, $category, $type, $cents, $date, $note, $planLine, $userId, $account, $period);
+        });
+    }
+
+    private function recordWithin(
+        Household $household,
+        Category $category,
+        CashflowType $type,
+        int $cents,
+        CarbonInterface $date,
+        ?string $note,
+        ?PlanLine $planLine,
+        ?int $userId,
+        ?Account $account,
+        BudgetPeriod $period,
+    ): Transaction {
         if ($planLine && ! $this->creditPlanLine($planLine)) {
             $planLine = $this->homeEarlyPlanLine($planLine, $period, $cents);
         }
@@ -376,6 +394,7 @@ final class PeriodGenerator
 
         if ($planLine !== null) {
             app(DebtBook::class)->settle($planLine, $transaction);
+            $this->rebalanceEarlyPlanLine($planLine);
         }
 
         return $transaction;
@@ -435,7 +454,7 @@ final class PeriodGenerator
                         && $period->starts_on->toDateString() < $line->period->starts_on->toDateString()
                     )
                 );
-            $planLineId = $stillFits ? $planLineId : null;
+            $planLineId = $stillFits ? $line->id : null;
         }
 
         if ($planLineId !== null) {
@@ -486,43 +505,46 @@ final class PeriodGenerator
             $this->releaseEarlyPlanLine((int) $previousLineId);
         }
 
+        if ($transaction->plan_line_id !== null) {
+            $linked = PlanLine::query()->find($transaction->plan_line_id);
+
+            if ($linked !== null) {
+                $this->rebalanceEarlyPlanLine($linked);
+            }
+        }
+
         return $transaction->refresh();
     }
 
     /**
-     * A payment dated before the plan month moves that line into the payment month
-     * only when linked payments cover the planned amount. A partial payment stays
-     * linked and leaves the line in its scheduled month. A later month leaves the
-     * line where it is and records the fact without it. Credit installments stay
-     * on their schedule month.
+     * A payment dated before the plan month is kept on a paid line in that month.
+     * A partial payment leaves the unpaid remainder in the scheduled month.
+     * When early payments cover the original amount, the scheduled month keeps
+     * no remainder. A later month leaves the line where it is and records the
+     * fact without it. Credit installments stay on their schedule month.
      */
     private function homeEarlyPlanLine(PlanLine $planLine, BudgetPeriod $paymentPeriod, int $paymentCents, ?int $ignoreTransactionId = null): ?PlanLine
     {
-        $planLine->loadMissing('period');
-        $linePeriod = $planLine->period;
+        $root = $this->earlyRoot($planLine);
+        $origin = $this->earlyOriginPeriod($root);
 
-        if ($linePeriod === null) {
+        if ($origin === null) {
             return null;
         }
 
-        if ($paymentPeriod->starts_on->toDateString() < $linePeriod->starts_on->toDateString()) {
-            if (! $this->earlyPaymentsCover($planLine, $paymentCents, $ignoreTransactionId)) {
-                return $planLine;
+        if ($paymentPeriod->starts_on->toDateString() < $origin->starts_on->toDateString()) {
+            if ($this->earlyFamilyCovers($root, $paymentCents, $ignoreTransactionId)) {
+                return $root;
             }
 
-            $planLine->update([
-                'origin_period_id' => $planLine->origin_period_id ?? $planLine->period_id,
-                'period_id' => $paymentPeriod->id,
-            ]);
-
-            return $planLine->refresh();
+            return $this->splitLineFor($root, $paymentPeriod);
         }
 
-        if ((int) $planLine->period_id !== (int) $paymentPeriod->id) {
+        if ((int) $root->period_id !== (int) $paymentPeriod->id && (int) $origin->id !== (int) $paymentPeriod->id) {
             return null;
         }
 
-        return $planLine;
+        return $root;
     }
 
     public function releaseEarlyPlanLine(?int $planLineId): void
@@ -533,14 +555,251 @@ final class PeriodGenerator
 
         $line = PlanLine::query()->find($planLineId);
 
-        if ($line === null || $line->origin_period_id === null || $this->earlyPaymentsCover($line, 0)) {
+        if ($line === null) {
             return;
         }
 
-        $line->update([
-            'period_id' => $line->origin_period_id,
+        $this->rebalanceEarlyPlanLine($line);
+    }
+
+    public function rebalanceEarlyPlanLine(PlanLine $line): void
+    {
+        $root = $this->earlyRoot($line);
+        $root->refresh();
+        $origin = $this->earlyOriginPeriod($root);
+
+        if ($origin === null || $this->creditPlanLine($root)) {
+            return;
+        }
+
+        $splits = $root->splits()->orderBy('id')->get();
+        $payments = $this->earlyFamilyPayments($root, $splits);
+        $originStart = $origin->starts_on->toDateString();
+        $early = $payments->filter(function (Transaction $payment) use ($originStart): bool {
+            $payment->loadMissing('period');
+
+            return $payment->period !== null
+                && $payment->period->starts_on->toDateString() < $originStart;
+        })->values();
+
+        $originAmount = (int) ($root->origin_amount_cents ?? $root->amount_cents);
+
+        if ($early->isEmpty()) {
+            $this->restoreEarlyRoot($root, $origin, $originAmount, $splits);
+
+            return;
+        }
+
+        $earlyTotal = (int) $early->sum('amount_cents');
+
+        if ($earlyTotal >= $originAmount) {
+            $this->settleCoveredEarlyRoot($root, $origin, $originAmount, $early, $splits);
+
+            return;
+        }
+
+        $root->update([
+            'period_id' => $origin->id,
             'origin_period_id' => null,
+            'origin_amount_cents' => $originAmount,
+            'remainder_line_id' => null,
+            'amount_cents' => $originAmount - $earlyTotal,
         ]);
+
+        $kept = [];
+
+        foreach ($early->groupBy(fn (Transaction $payment) => (int) $payment->period_id) as $periodId => $group) {
+            $split = $this->splitLineFor($root->fresh(), BudgetPeriod::query()->findOrFail($periodId));
+            $split->update([
+                'amount_cents' => (int) $group->sum('amount_cents'),
+                'title' => $root->title,
+                'category_id' => $root->category_id,
+                'account_id' => $root->account_id,
+                'expected_on' => $root->expected_on,
+                'template_id' => $root->template_id,
+            ]);
+            Transaction::query()
+                ->whereIn('id', $group->pluck('id'))
+                ->update(['plan_line_id' => $split->id]);
+            $kept[] = (int) $split->id;
+        }
+
+        foreach ($splits as $split) {
+            if (! in_array((int) $split->id, $kept, true) && ! $split->transactions()->exists()) {
+                $split->delete();
+            }
+        }
+    }
+
+    private function restoreEarlyRoot(PlanLine $root, BudgetPeriod $origin, int $originAmount, $splits): void
+    {
+        if ($root->origin_period_id === null && $root->origin_amount_cents === null && $splits->isEmpty()) {
+            return;
+        }
+
+        Transaction::query()
+            ->whereIn('plan_line_id', $splits->pluck('id'))
+            ->update(['plan_line_id' => $root->id]);
+
+        $root->update([
+            'period_id' => $origin->id,
+            'origin_period_id' => null,
+            'origin_amount_cents' => null,
+            'remainder_line_id' => null,
+            'amount_cents' => $originAmount,
+        ]);
+
+        foreach ($splits as $split) {
+            $split->delete();
+        }
+    }
+
+    /**
+     * @param  Collection<int, Transaction>  $early
+     * @param  Collection<int, PlanLine>  $splits
+     */
+    private function settleCoveredEarlyRoot(PlanLine $root, BudgetPeriod $origin, int $originAmount, $early, $splits): void
+    {
+        $periodIds = $early->pluck('period_id')->unique()->values();
+
+        Transaction::query()
+            ->whereIn('id', $early->pluck('id'))
+            ->update(['plan_line_id' => $root->id]);
+
+        if ($periodIds->count() === 1) {
+            $root->update([
+                'period_id' => (int) $periodIds->first(),
+                'origin_period_id' => $origin->id,
+                'origin_amount_cents' => null,
+                'remainder_line_id' => null,
+                'amount_cents' => $originAmount,
+            ]);
+
+            foreach ($splits as $split) {
+                $split->delete();
+            }
+
+            return;
+        }
+
+        $homePeriodId = (int) $early->sortBy('occurred_on')->last()->period_id;
+        $otherTotal = 0;
+        $kept = [];
+
+        foreach ($early->groupBy(fn (Transaction $payment) => (int) $payment->period_id) as $periodId => $group) {
+            if ((int) $periodId === $homePeriodId) {
+                continue;
+            }
+
+            $amount = (int) $group->sum('amount_cents');
+            $otherTotal += $amount;
+            $split = $this->splitLineFor($root->fresh(), BudgetPeriod::query()->findOrFail($periodId));
+            $split->update([
+                'amount_cents' => $amount,
+                'origin_period_id' => $origin->id,
+                'title' => $root->title,
+                'category_id' => $root->category_id,
+                'account_id' => $root->account_id,
+                'expected_on' => $root->expected_on,
+                'template_id' => $root->template_id,
+            ]);
+            Transaction::query()
+                ->whereIn('id', $group->pluck('id'))
+                ->update([
+                    'plan_line_id' => $split->id,
+                    'category_id' => $root->category_id,
+                ]);
+            $kept[] = (int) $split->id;
+        }
+
+        $root->update([
+            'period_id' => $homePeriodId,
+            'origin_period_id' => $origin->id,
+            'origin_amount_cents' => $originAmount,
+            'remainder_line_id' => null,
+            'amount_cents' => max(0, $originAmount - $otherTotal),
+        ]);
+
+        foreach ($splits as $split) {
+            if (! in_array((int) $split->id, $kept, true)) {
+                $split->delete();
+            }
+        }
+    }
+
+    private function earlyRoot(PlanLine $line): PlanLine
+    {
+        if ($line->remainder_line_id !== null) {
+            $root = PlanLine::query()->find($line->remainder_line_id);
+
+            if ($root !== null) {
+                return $root;
+            }
+        }
+
+        return $line;
+    }
+
+    private function earlyOriginPeriod(PlanLine $root): ?BudgetPeriod
+    {
+        $root->loadMissing(['period', 'originPeriod']);
+
+        if ($root->origin_period_id !== null && $root->originPeriod !== null) {
+            return $root->originPeriod;
+        }
+
+        return $root->period;
+    }
+
+    private function splitLineFor(PlanLine $root, BudgetPeriod $paymentPeriod): PlanLine
+    {
+        $existing = PlanLine::query()
+            ->where('remainder_line_id', $root->id)
+            ->where('period_id', $paymentPeriod->id)
+            ->orderBy('id')
+            ->first();
+
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        return PlanLine::query()->create([
+            'period_id' => $paymentPeriod->id,
+            'origin_period_id' => $this->earlyOriginPeriod($root)?->id,
+            'remainder_line_id' => $root->id,
+            'category_id' => $root->category_id,
+            'account_id' => $root->account_id,
+            'template_id' => $root->template_id,
+            'title' => $root->title,
+            'amount_cents' => 0,
+            'expected_on' => $root->expected_on,
+        ]);
+    }
+
+    private function earlyFamilyCovers(PlanLine $root, int $paymentCents, ?int $ignoreTransactionId = null): bool
+    {
+        $ids = $root->splits()->pluck('id')->push($root->id);
+        $paid = (int) Transaction::query()
+            ->whereIn('plan_line_id', $ids)
+            ->when($ignoreTransactionId !== null, fn ($query) => $query->whereKeyNot($ignoreTransactionId))
+            ->sum('amount_cents');
+        $originAmount = (int) ($root->origin_amount_cents ?? $root->amount_cents);
+
+        return $paid + $paymentCents >= $originAmount;
+    }
+
+    /**
+     * @param  Collection<int, PlanLine>  $splits
+     * @return Collection<int, Transaction>
+     */
+    private function earlyFamilyPayments(PlanLine $root, $splits)
+    {
+        return Transaction::query()
+            ->with('period')
+            ->whereIn('plan_line_id', $splits->pluck('id')->push($root->id))
+            ->orderBy('occurred_on')
+            ->orderBy('id')
+            ->get();
     }
 
     public function moveFactToPlan(Transaction $transaction, CarbonImmutable $monthStart): PlanLine
@@ -871,6 +1130,10 @@ final class PeriodGenerator
             ->first();
 
         if ($existing) {
+            if ($existing->remainder_line_id !== null || $existing->origin_amount_cents !== null) {
+                return;
+            }
+
             $existing->update([
                 'category_id' => $template->category_id,
                 'title' => $template->title,
@@ -942,15 +1205,6 @@ final class PeriodGenerator
         if ($outside) {
             throw new InvalidArgumentException(__('В периоде есть операции за пределами новых дат.'));
         }
-    }
-
-    private function earlyPaymentsCover(PlanLine $planLine, int $paymentCents, ?int $ignoreTransactionId = null): bool
-    {
-        $paid = (int) $planLine->transactions()
-            ->when($ignoreTransactionId !== null, fn ($query) => $query->whereKeyNot($ignoreTransactionId))
-            ->sum('amount_cents');
-
-        return $paid + $paymentCents >= (int) $planLine->amount_cents;
     }
 
     private function creditPlanLine(PlanLine $planLine): bool

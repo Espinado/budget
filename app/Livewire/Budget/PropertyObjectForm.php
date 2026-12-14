@@ -127,8 +127,12 @@ class PropertyObjectForm extends Component
         $parts = [];
 
         foreach ($contract->planLines()->orderBy('expected_on')->orderBy('id')->get() as $line) {
+            if ($line->remainder_line_id !== null) {
+                continue;
+            }
+
             $parts[] = [
-                'amount' => Money::toInput((int) $line->amount_cents),
+                'amount' => Money::toInput((int) ($line->origin_amount_cents ?? $line->amount_cents)),
                 'date' => $line->expected_on?->toDateString() ?? '',
             ];
         }
@@ -535,7 +539,7 @@ class PropertyObjectForm extends Component
         $object = $this->objectId === null ? null : $this->ownedObject();
         $contracts = $object === null
             ? collect()
-            : $object->contracts()->with(['planLines' => fn ($query) => $query->with('transactions')->orderBy('expected_on')->orderBy('id')])->get();
+            : $object->contracts()->with(['planLines' => fn ($query) => $query->with(['transactions', 'splits'])->orderBy('expected_on')->orderBy('id')])->get();
         $draftDocument = $this->showContract ? $this->draftDocumentPreview() : null;
         $editingContract = $contracts->firstWhere('id', $this->editingContractId);
         $savedContractDocument = $editingContract instanceof PropertyContract
@@ -1096,9 +1100,12 @@ class PropertyObjectForm extends Component
 
         foreach ($parts as $part) {
             $match = $existing->first(function (PlanLine $line) use ($part, $title, $used): bool {
+                $planned = (int) ($line->origin_amount_cents ?? $line->amount_cents);
+
                 return ! in_array($line->id, $used, true)
+                    && $line->remainder_line_id === null
                     && $line->title === $title
-                    && (int) $line->amount_cents === $part['cents']
+                    && $planned === $part['cents']
                     && $line->expected_on?->toDateString() === $part['date']->toDateString();
             });
 
@@ -1152,21 +1159,27 @@ class PropertyObjectForm extends Component
         }
 
         $line->loadMissing('period');
+        $split = $line->origin_amount_cents !== null || $line->splits()->exists();
         $paidEarly = $line->origin_period_id !== null
             && $line->transactions()->exists()
             && $line->period !== null
             && $line->period->starts_on->toDateString() < $period->starts_on->toDateString();
 
         $line->update([
-            'period_id' => $paidEarly ? $line->period_id : $period->id,
-            'origin_period_id' => $paidEarly ? $period->id : null,
+            'period_id' => ($paidEarly || $split) ? $line->period_id : $period->id,
+            'origin_period_id' => $paidEarly ? $period->id : $line->origin_period_id,
             'category_id' => $child->id,
             'title' => $title,
-            'amount_cents' => $cents,
+            'amount_cents' => $split ? $line->amount_cents : $cents,
+            'origin_amount_cents' => $split ? $cents : $line->origin_amount_cents,
             'expected_on' => $date->toDateString(),
         ]);
 
-        return $line;
+        if ($split) {
+            $periods->rebalanceEarlyPlanLine($line->fresh());
+        }
+
+        return $line->fresh();
     }
 
     private function dropUnusedContractLine(PlanLine $line): void
