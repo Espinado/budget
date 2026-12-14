@@ -89,9 +89,9 @@ class EarlyPlanPaymentTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(PropertyObjectForm::class, ['propertyObject' => $object->fresh()])
-            ->assertSee('10.02.2027')
+            ->assertSee('10/02/2027')
             ->assertSee('оплачен')
-            ->assertDontSee('15.03.2027');
+            ->assertDontSee('15/03/2027');
 
         $this->assertSame((int) $february->id, (int) $line->fresh()->period_id);
         $this->assertSame($object->id, (int) $object->planLines()->whereKey($line->id)->value('plan_lines.id'));
@@ -330,7 +330,7 @@ class EarlyPlanPaymentTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(PropertyObjectForm::class, ['propertyObject' => $object->fresh()])
-            ->assertSee('15.03.2027')
+            ->assertSee('15/03/2027')
             ->assertSee(money(3_000).' / '.money(12_000))
             ->assertDontSee('оплачен');
 

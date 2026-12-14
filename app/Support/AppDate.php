@@ -7,22 +7,24 @@ use DateTimeInterface;
 
 final class AppDate
 {
+    public const DisplayFormat = 'd/m/Y';
+
     public static function format(mixed $date): string
     {
         if ($date instanceof DateTimeInterface) {
-            return $date->format('d.m.Y');
+            return $date->format(self::DisplayFormat);
         }
 
         if (! is_string($date) || trim($date) === '') {
             return '';
         }
 
-        return self::parse($date)?->format('d.m.Y') ?? '';
+        return self::parse($date)?->format(self::DisplayFormat) ?? '';
     }
 
     public static function present(string $value): string
     {
-        return self::parse($value)?->format('d.m.Y') ?? $value;
+        return self::parse($value)?->format(self::DisplayFormat) ?? $value;
     }
 
     public static function iso(mixed $date): string
@@ -42,7 +44,7 @@ final class AppDate
     {
         $raw = trim($raw);
 
-        if (preg_match('/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/', $raw, $match) === 1) {
+        if (preg_match('/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})$/', $raw, $match) === 1) {
             return self::fromParts((int) $match[3], (int) $match[2], (int) $match[1]);
         }
 

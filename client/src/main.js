@@ -340,7 +340,7 @@ function planForm(data) {
       <label>Категория<select name="category" required><option value="">Выберите</option>${options}</select></label>
       <label>Примечание, можно пусто<input name="title" maxlength="80" placeholder="Например, страховка машины"></label>
       <label>Сумма, €<input name="amount" inputmode="decimal" placeholder="25,00" required></label>
-      <label>Дата платежа, можно пусто<input name="date" type="text" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="дд.мм.гггг"></label>
+      <label>Дата платежа, можно пусто<input name="date" type="text" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="дд/мм/гггг"></label>
       ${errorBox()}
       <div class="form-actions">
         <button class="text-button" type="button" data-action="cancel">Отмена</button>
@@ -365,7 +365,7 @@ function quickForm(data) {
     <form class="sheet-card" data-form="quick">
       <h2>${type === 'income' ? 'Новый приход' : 'Новый расход'}</h2>
       <label>Сумма, €<input name="amount" inputmode="decimal" placeholder="10,00" required></label>
-      <label>Дата<input name="date" type="text" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="дд.мм.гггг" value="${escapeHtml(formatDay(defaultDate()))}" required></label>
+      <label>Дата<input name="date" type="text" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="дд/мм/гггг" value="${escapeHtml(formatDay(defaultDate()))}" required></label>
       <label>Категория<select name="category" required><option value="">Выберите категорию</option>${options}</select></label>
       ${lineOptions}
       <label>Счёт${accountSelect(data)}</label>
@@ -384,7 +384,7 @@ function recordForm(data) {
     <form data-form="record">
       <p class="muted">Каждую операцию записываем отдельно, не всю сумму сразу.</p>
       <label>Сумма операции, €<input name="amount" inputmode="decimal" placeholder="4,50" required></label>
-      <label>Дата<input name="date" type="text" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="дд.мм.гггг" value="${escapeHtml(formatDay(defaultDate()))}" required></label>
+      <label>Дата<input name="date" type="text" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="дд/мм/гггг" value="${escapeHtml(formatDay(defaultDate()))}" required></label>
       <label>Счёт${accountSelect(data)}</label>
       <label>Заметка<input name="note" maxlength="200" placeholder="Например, поездка"></label>
       ${errorBox()}
@@ -446,8 +446,8 @@ function statisticsPage(data) {
         </div>
         ${state.statsRange === 'custom' ? `
           <div class="dates">
-            <label>С<input type="text" name="statsFrom" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="дд.мм.гггг" value="${escapeHtml(formatDay(state.statsFrom))}"></label>
-            <label>По<input type="text" name="statsTo" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="дд.мм.гггг" value="${escapeHtml(formatDay(state.statsTo))}"></label>
+            <label>С<input type="text" name="statsFrom" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="дд/мм/гггг" value="${escapeHtml(formatDay(state.statsFrom))}"></label>
+            <label>По<input type="text" name="statsTo" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="дд/мм/гггг" value="${escapeHtml(formatDay(state.statsTo))}"></label>
           </div>
         ` : ''}
         ${invalid ? '<p class="error">Сначала должна идти более ранняя дата.</p>' : `<p class="hint">${escapeHtml(formatRuDate(from))} — ${escapeHtml(formatRuDate(to))} · операций ${count}</p>`}

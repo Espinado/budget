@@ -36,9 +36,9 @@ class DebtRateDateTest extends TestCase
             ->set('rateFixed', '12')
             ->call('saveConditions')
             ->assertHasNoErrors()
-            ->assertSee('с 18.11.2026')
+            ->assertSee('с 18/11/2026')
             ->assertSee('Ставка сохранена')
-            ->assertSee('Проценты по новой ставке с 18.11.2026');
+            ->assertSee('Проценты по новой ставке с 18/11/2026');
 
         $debt->refresh()->load('installments');
         $december = $debt->installments->firstWhere('sequence', 2);
@@ -68,8 +68,8 @@ class DebtRateDateTest extends TestCase
             ->set('rateFixed', '12')
             ->call('saveConditions')
             ->assertHasNoErrors()
-            ->assertSee('Проценты по новой ставке с 25.10.2026')
-            ->assertSee('с 25.10.2026');
+            ->assertSee('Проценты по новой ставке с 25/10/2026')
+            ->assertSee('с 25/10/2026');
 
         $debt->refresh()->load('installments');
         $november = $debt->installments->firstWhere('sequence', 1);
@@ -96,7 +96,7 @@ class DebtRateDateTest extends TestCase
             ->set('rateFixed', '12')
             ->call('saveConditions')
             ->assertHasNoErrors()
-            ->assertSee('Проценты по новой ставке с 20.11.2026');
+            ->assertSee('Проценты по новой ставке с 20/11/2026');
 
         $debt->refresh()->load('installments');
         $november->refresh();
@@ -125,7 +125,7 @@ class DebtRateDateTest extends TestCase
             ->set('feeMonthly', '2,00')
             ->call('saveConditions')
             ->assertHasNoErrors()
-            ->assertSee('с 15.12.2026');
+            ->assertSee('с 15/12/2026');
 
         $debt->refresh()->load('installments');
         $november = $debt->installments->firstWhere('sequence', 1);
@@ -182,8 +182,8 @@ class DebtRateDateTest extends TestCase
             ->set('rateFixed', '24')
             ->call('saveConditions')
             ->assertHasNoErrors()
-            ->assertSee('с 18.11.2026')
-            ->assertSee('Проценты капают по новой ставке с 18.11.2026');
+            ->assertSee('с 18/11/2026')
+            ->assertSee('Проценты капают по новой ставке с 18/11/2026');
 
         $debt->refresh()->load('installments');
         $interest = app(DailyInterest::class);
@@ -304,7 +304,7 @@ class DebtRateDateTest extends TestCase
             ->actingAs($user)
             ->get(route('debts.show', $debt))
             ->assertOk()
-            ->assertSee('no 15.11.2026');
+            ->assertSee('no 15/11/2026');
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt->fresh()])
@@ -401,8 +401,8 @@ class DebtRateDateTest extends TestCase
             ->set('rateEuribor', '2,794')
             ->call('saveConditions')
             ->assertHasNoErrors()
-            ->assertSee('с 10.02.2027')
-            ->assertSee('Проценты по новой ставке с 10.02.2027');
+            ->assertSee('с 10/02/2027')
+            ->assertSee('Проценты по новой ставке с 10/02/2027');
 
         $debt->refresh()->load('installments');
         $january = $debt->installments->firstWhere('sequence', 1);

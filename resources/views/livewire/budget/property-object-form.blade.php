@@ -257,10 +257,10 @@
                             @foreach ($contract->planLines as $line)
                                 @continue($line->remainder_line_id !== null)
                                 @if ($line->splits->isNotEmpty())
-                                    <p class="mt-1 text-base text-ink">{{ $line->expected_on?->format('d.m.Y').' · '.money($line->amount_cents) }}</p>
+                                    <p class="mt-1 text-base text-ink">{{ ($line->expected_on ? app_date($line->expected_on) : '').' · '.money($line->amount_cents) }}</p>
                                     <p class="mt-1 text-base text-ink">{{ money((int) $line->splits->sum('amount_cents')).' / '.money((int) ($line->origin_amount_cents ?? $line->amount_cents)) }}</p>
                                 @else
-                                    <p class="mt-1 text-base text-ink">{{ $line->origin_period_id && (int) $line->transactions->sum('amount_cents') >= (int) $line->amount_cents ? $line->transactions->sortBy('occurred_on')->last()->occurred_on->format('d.m.Y').' · '.money($line->amount_cents).' · '.__('оплачен') : $line->expected_on?->format('d.m.Y').' · '.money($line->amount_cents) }}</p>
+                                    <p class="mt-1 text-base text-ink">{{ $line->origin_period_id && (int) $line->transactions->sum('amount_cents') >= (int) $line->amount_cents ? app_date($line->transactions->sortBy('occurred_on')->last()->occurred_on).' · '.money($line->amount_cents).' · '.__('оплачен') : ($line->expected_on ? app_date($line->expected_on) : '').' · '.money($line->amount_cents) }}</p>
                                 @endif
                             @endforeach
                         </div>

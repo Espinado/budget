@@ -78,7 +78,7 @@ class DebtTest extends TestCase
             ->assertSeeHtml('flex flex-wrap items-start gap-x-3 gap-y-2')
             ->assertSeeHtml('ml-auto w-min text-right sm:w-auto')
             ->assertDontSeeHtml('truncate text-lg font-medium')
-            ->assertSee('15.11.2026 · 154,03 €')
+            ->assertSee('15/11/2026 · 154,03 €')
             ->assertSee('Оплачено 0 из '.$debt->installments()->count())
             ->assertSee('Кредитный калькулятор')
             ->assertSeeHtml('bg-sky-100')
@@ -100,7 +100,7 @@ class DebtTest extends TestCase
             ->assertSee('705,17 €')
             ->assertSee('сумма оставшихся платежей')
             ->assertSee('141,30 €')
-            ->assertSee('15.11.2026')
+            ->assertSee('15/11/2026')
             ->assertSee('fm-debt-schedule', false)
             ->assertSee('fm-debt-schedule-cards', false)
             ->assertSee('fm-debt-schedule-table', false)
@@ -135,7 +135,7 @@ class DebtTest extends TestCase
             ->assertSee('text-rose-700">Мы должны', false)
             ->call('toggleCategory', $credit->id)
             ->assertSee('Inbank')
-            ->assertSee('15.11.2026');
+            ->assertSee('15/11/2026');
 
         $this->travelTo(CarbonImmutable::parse('2026-11-15 12:00:00', 'Europe/Riga'));
         $line = $november->planLines()->where('title', 'Inbank')->firstOrFail();
@@ -161,8 +161,8 @@ class DebtTest extends TestCase
         Livewire::actingAs($user)
             ->test(Debts::class)
             ->assertSee('598,58 €')
-            ->assertSee('15.12.2026 · 154,03 €')
-            ->assertDontSee('15.11.2026');
+            ->assertSee('15/12/2026 · 154,03 €')
+            ->assertDontSee('15/11/2026');
 
         $this->actingAs($user)
             ->get(route('debts.show', $debt))
@@ -170,10 +170,10 @@ class DebtTest extends TestCase
             ->assertSee('598,58 €')
             ->assertSee('563,87 €')
             ->assertDontSee('оплачен')
-            ->assertDontSee('15.11.2026')
-            ->assertSee('15.12.2026')
+            ->assertDontSee('15/11/2026')
+            ->assertSee('15/12/2026')
             ->assertSee('154,03 €')
-            ->assertDontSee('15.12.2026 · 154,03 €');
+            ->assertDontSee('15/12/2026 · 154,03 €');
 
         Livewire::actingAs($user)
             ->test(Dashboard::class)
@@ -187,8 +187,8 @@ class DebtTest extends TestCase
         Livewire::actingAs($user)
             ->test(Debts::class)
             ->assertSee('752,61 €')
-            ->assertSee('15.11.2026 · 154,03 €')
-            ->assertDontSee('15.12.2026');
+            ->assertSee('15/11/2026 · 154,03 €')
+            ->assertDontSee('15/12/2026');
     }
 
     public function test_a_counterparty_rate_changes_from_the_nearest_unpaid_installment(): void
@@ -227,7 +227,7 @@ class DebtTest extends TestCase
         $component
             ->call('toggleConditions')
             ->set('rateFixed', '6')
-            ->assertSee('Платёж 15.11.2026 станет')
+            ->assertSee('Платёж 15/11/2026 станет')
             ->assertSee('Дата окончания остаётся')
             ->call('saveConditions')
             ->assertSet('rateFixed', '6,00')
@@ -306,7 +306,7 @@ class DebtTest extends TestCase
             ->assertSee('Нам должны')
             ->assertDontSee('Дебиторские долги')
             ->assertSee('Анна')
-            ->assertSee('15.11.2026 · 100,00 €');
+            ->assertSee('15/11/2026 · 100,00 €');
 
         $this->assertSame($beforeDebit - 10_000, (int) $debit->fresh()->balance_cents);
         $issue = Transaction::query()->where('household_id', $household->id)->where('note', 'Анна')->where('type', CashflowType::Expense)->firstOrFail();
@@ -836,17 +836,17 @@ class DebtTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
-            ->assertSee('10.11.2026')
+            ->assertSee('10/11/2026')
             ->assertSee('278,43')
-            ->assertSee('10.11.2042')
+            ->assertSee('10/11/2042')
             ->call('toggleConditions')
             ->set('conditionOn', '10.11.2026')
             ->set('rateEuribor', '4,500')
-            ->assertSee('Платёж 10.11.2026 станет')
+            ->assertSee('Платёж 10/11/2026 станет')
             ->call('saveConditions')
             ->assertHasNoErrors()
             ->assertSee('319,53')
-            ->assertSee('10.11.2042');
+            ->assertSee('10/11/2042');
 
         $debt->refresh()->load('installments');
         $first = $debt->installments->firstWhere('sequence', 1);
@@ -919,7 +919,7 @@ class DebtTest extends TestCase
             ->call('toggleConditions')
             ->set('conditionOn', '10.12.2026')
             ->set('rateEuribor', '2,794')
-            ->assertSee('Платёж 10.12.2026 станет')
+            ->assertSee('Платёж 10/12/2026 станет')
             ->assertSee('284,63')
             ->call('saveConditions')
             ->assertHasNoErrors();
@@ -1358,8 +1358,8 @@ class DebtTest extends TestCase
             ->get(route('debts.show', $debt))
             ->assertOk()
             ->assertDontSee('оплачен')
-            ->assertDontSee('12.11.2026')
-            ->assertSee('12.12.2026');
+            ->assertDontSee('12/11/2026')
+            ->assertSee('12/12/2026');
     }
 
     public function test_a_schedule_payment_asks_for_a_checking_account_before_it_debits(): void

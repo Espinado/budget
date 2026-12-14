@@ -572,7 +572,7 @@ class PropertyObjectTest extends TestCase
             ->assertHasNoErrors()
             ->assertSee('ERGO')
             ->assertSee('полис 77')
-            ->assertSee('12.11.2026');
+            ->assertSee('12/11/2026');
 
         $ergo = PlanLine::query()->where('title', 'ERGO')->get();
         $this->assertCount(1, $ergo);
@@ -592,7 +592,7 @@ class PropertyObjectTest extends TestCase
             ])
             ->call('saveContract')
             ->assertHasNoErrors()
-            ->assertSee('15.06.2027');
+            ->assertSee('15/06/2027');
 
         $duty = PlanLine::query()->where('title', 'Госпошлина')->orderBy('expected_on')->get();
         $this->assertCount(2, $duty);
@@ -1296,7 +1296,7 @@ class PropertyObjectTest extends TestCase
             ->call('openContract')
             ->assertSee('Сохранить контракт')
             ->assertSee('Отменить')
-            ->assertSee('type="date"', false)
+            ->assertSee('data-date-field', false)
             ->assertSet('contractParts.0.date', '2026-11-25')
             ->set('contractTitle', 'Черновик')
             ->set('contractNote', 'не писать')
@@ -1329,7 +1329,7 @@ class PropertyObjectTest extends TestCase
             ->set('contractParts', [['amount' => '32.09', 'date' => '06.11.2027']])
             ->call('saveContract')
             ->assertHasNoErrors()
-            ->assertSee('06.11.2027');
+            ->assertSee('06/11/2027');
 
         $ergo = PlanLine::query()->where('title', 'ERGO')->firstOrFail();
         $this->assertSame(3_209, (int) $ergo->amount_cents);
@@ -1381,7 +1381,7 @@ class PropertyObjectTest extends TestCase
             ->assertSet('contractParts.1.amount', '32,06')
             ->assertSet('contractParts.1.date', '2027-06-15')
             ->assertSee('Изменить контракт')
-            ->assertSee('type="date"', false)
+            ->assertSee('data-date-field', false)
             ->set('contractNote', 'черновик правки')
             ->set('contractParts.0.amount', '99.00')
             ->call('cancelContract')
@@ -1403,8 +1403,8 @@ class PropertyObjectTest extends TestCase
             ->call('saveContract')
             ->assertHasNoErrors()
             ->assertSee('второй')
-            ->assertSee('01.12.2026')
-            ->assertSee('15.06.2027');
+            ->assertSee('01/12/2026')
+            ->assertSee('15/06/2027');
 
         $this->assertSame(1, PropertyContract::query()->count());
         $this->assertSame($contract->id, (int) PropertyContract::query()->value('id'));
@@ -1444,7 +1444,7 @@ class PropertyObjectTest extends TestCase
             ->call('openContract')
             ->assertSee('Сохранить контракт')
             ->assertSee('Отменить')
-            ->assertSee('type="date"', false)
+            ->assertSee('data-date-field', false)
             ->assertSet('contractParts.0.date', '2026-11-25')
             ->assertDontSee('data-day-picker', false)
             ->assertDontSee('placeholder="дд.мм.гггг"', false);
@@ -1453,11 +1453,11 @@ class PropertyObjectTest extends TestCase
         $this->assertStringContainsString('for="contract-part-date-0"', $create);
         $this->assertStringContainsString('id="contract-part-date-0"', $create);
         $this->assertStringContainsString('wire:model="contractParts.0.date"', $create);
-        $this->assertStringContainsString('type="date"', $create);
+        $this->assertStringContainsString('data-date-field', $create);
 
         $card->call('addContractPart')
             ->assertSet('contractParts.1.date', '2026-11-25');
-        $this->assertSame(2, substr_count($card->html(), 'type="date"'));
+        $this->assertSame(2, substr_count($card->html(), 'data-date-field'));
         $this->assertStringContainsString('wire:model="contractParts.1.date"', $card->html());
 
         $card->set('contractTitle', 'ERGO')
@@ -1473,7 +1473,7 @@ class PropertyObjectTest extends TestCase
             ->assertSet('contractParts.0.date', '2026-11-20')
             ->assertSet('contractParts.1.date', '2027-06-15')
             ->assertSee('Изменить контракт')
-            ->assertSee('type="date"', false);
+            ->assertSee('data-date-field', false);
 
         $edit = $card->html();
         $this->assertStringContainsString('id="contract-part-date-0"', $edit);
