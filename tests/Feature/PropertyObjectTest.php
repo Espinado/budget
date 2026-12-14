@@ -1296,15 +1296,15 @@ class PropertyObjectTest extends TestCase
             ->call('openContract')
             ->assertSee('Сохранить контракт')
             ->assertSee('Отменить')
-            ->assertSee('дд.мм.гггг')
-            ->assertDontSee('type="date"', false)
+            ->assertSee('type="date"', false)
+            ->assertSet('contractParts.0.date', '2026-11-25')
             ->set('contractTitle', 'Черновик')
             ->set('contractNote', 'не писать')
             ->set('contractParts', [['amount' => '32.09', 'date' => '06.11.2027']])
             ->call('cancelContract')
             ->assertSet('showContract', false)
             ->assertSet('contractTitle', '')
-            ->assertSet('contractParts', [['amount' => '', 'date' => '']]);
+            ->assertSet('contractParts', [['amount' => '', 'date' => '2026-11-25']]);
 
         $this->assertSame(0, PropertyContract::query()->count());
         $this->assertNull(PlanLine::query()->where('title', 'Черновик')->first());
@@ -1377,11 +1377,11 @@ class PropertyObjectTest extends TestCase
             ->assertSet('contractTitle', 'Госпошлина')
             ->assertSet('contractNote', 'первый')
             ->assertSet('contractParts.0.amount', '10,00')
-            ->assertSet('contractParts.0.date', '20.11.2026')
+            ->assertSet('contractParts.0.date', '2026-11-20')
             ->assertSet('contractParts.1.amount', '32,06')
-            ->assertSet('contractParts.1.date', '15.06.2027')
+            ->assertSet('contractParts.1.date', '2027-06-15')
             ->assertSee('Изменить контракт')
-            ->assertDontSee('type="date"', false)
+            ->assertSee('type="date"', false)
             ->set('contractNote', 'черновик правки')
             ->set('contractParts.0.amount', '99.00')
             ->call('cancelContract')
@@ -1425,7 +1425,7 @@ class PropertyObjectTest extends TestCase
         );
     }
 
-    public function test_each_contract_part_date_opens_a_day_picker(): void
+    public function test_each_contract_part_date_uses_the_shared_calendar(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-11-25 12:00:00', 'Europe/Riga'));
         [$user] = $this->family('Наша');
@@ -1444,114 +1444,45 @@ class PropertyObjectTest extends TestCase
             ->call('openContract')
             ->assertSee('Сохранить контракт')
             ->assertSee('Отменить')
-            ->assertSee('дд.мм.гггг')
-            ->assertDontSee('type="date"', false);
+            ->assertSee('type="date"', false)
+            ->assertSet('contractParts.0.date', '2026-11-25')
+            ->assertDontSee('data-day-picker', false)
+            ->assertDontSee('placeholder="дд.мм.гггг"', false);
 
         $create = $card->html();
-        $this->assertSame(1, substr_count($create, 'data-day-picker'));
-        $this->assertSame(1, substr_count($create, 'data-day-open'));
-        $this->assertStringContainsString('aria-label="Календарь"', $create);
         $this->assertStringContainsString('for="contract-part-date-0"', $create);
         $this->assertStringContainsString('id="contract-part-date-0"', $create);
-        $this->assertStringContainsString('type="text"', $create);
-        $this->assertStringContainsString('placeholder="дд.мм.гггг"', $create);
+        $this->assertStringContainsString('wire:model="contractParts.0.date"', $create);
+        $this->assertStringContainsString('type="date"', $create);
 
-        $card->call('addContractPart');
-        $this->assertSame(2, substr_count($card->html(), 'data-day-picker'));
-        $this->assertSame(2, substr_count($card->html(), 'data-day-open'));
-        $this->assertStringContainsString('wire:model.live.debounce.200ms="contractParts.0.date"', $card->html());
-        $this->assertStringContainsString('wire:model.live.debounce.200ms="contractParts.1.date"', $card->html());
-        $this->assertStringContainsString('min-height: 2.25rem', $card->html());
-        $this->assertStringContainsString('gap: 2px', $card->html());
+        $card->call('addContractPart')
+            ->assertSet('contractParts.1.date', '2026-11-25');
+        $this->assertSame(2, substr_count($card->html(), 'type="date"'));
+        $this->assertStringContainsString('wire:model="contractParts.1.date"', $card->html());
 
-        $card->call('openContractDate', 0)
-            ->assertSet('contractPickerMonth', 11)
-            ->assertSet('contractPickerYear', 2026)
-            ->set('contractParts.0.date', '06.11.20')
-            ->assertSet('contractPickerMonth', 11)
-            ->assertSet('contractPickerYear', 2026)
-            ->set('contractParts.0.date', '32.11.2027')
-            ->assertSet('contractPickerMonth', 11)
-            ->assertSet('contractPickerYear', 2026)
-            ->set('contractParts.0.date', '06.11.2027')
-            ->assertSet('contractPickerMonth', 11)
-            ->assertSet('contractPickerYear', 2027)
-            ->assertSee('Ноябрь 2027')
-            ->assertSee('data-selected="6"', false)
-            ->set('contractParts.1.date', '15.06.2028')
-            ->assertSet('contractDatePicker', 0)
-            ->assertSet('contractPickerMonth', 11)
-            ->assertSet('contractPickerYear', 2027)
-            ->assertSet('contractParts.0.amount', '')
-            ->assertSet('contractParts.1.amount', '')
-            ->call('openContractDate', 1)
-            ->assertSet('contractDatePicker', 1)
-            ->assertSet('contractPickerMonth', 6)
-            ->assertSet('contractPickerYear', 2028)
-            ->assertSee('Июнь 2028')
-            ->assertSee('data-selected="15"', false)
-            ->call('openContractDate', 1)
+        $card->set('contractTitle', 'ERGO')
             ->set('contractParts', [
-                ['amount' => '', 'date' => ''],
-                ['amount' => '', 'date' => ''],
-            ]);
-
-        $card->call('pickContractDate', 6)
-            ->assertSet('contractParts.0.date', '')
-            ->assertSet('contractParts.1.date', '')
-            ->call('openContractDate', 1)
-            ->assertSee('Ноябрь 2026')
-            ->call('shiftContractDateMonth', 12)
-            ->assertSee('Ноябрь 2027')
-            ->call('pickContractDate', 6)
-            ->assertSet('contractParts.1.date', '06.11.2027')
-            ->assertSet('contractParts.0.date', '')
-            ->set('contractParts.0.date', '15.06.2027')
-            ->assertSet('contractParts.0.date', '15.06.2027')
-            ->set('contractTitle', 'ERGO')
-            ->set('contractParts', [
-                ['amount' => '10,00', 'date' => '20.11.2026'],
-                ['amount' => '32,06', 'date' => '15.06.2027'],
+                ['amount' => '10,00', 'date' => '2026-11-20'],
+                ['amount' => '32,06', 'date' => '2027-06-15'],
             ])
             ->call('saveContract')
             ->assertHasNoErrors();
 
         $contract = PropertyContract::query()->firstOrFail();
         $card->call('editContract', $contract->id)
-            ->assertSet('contractParts.0.date', '20.11.2026')
-            ->assertSet('contractParts.1.date', '15.06.2027')
+            ->assertSet('contractParts.0.date', '2026-11-20')
+            ->assertSet('contractParts.1.date', '2027-06-15')
             ->assertSee('Изменить контракт')
-            ->assertDontSee('type="date"', false);
+            ->assertSee('type="date"', false);
 
         $edit = $card->html();
-        $this->assertSame(2, substr_count($edit, 'data-day-picker'));
-        $this->assertSame(2, substr_count($edit, 'data-day-open'));
         $this->assertStringContainsString('id="contract-part-date-0"', $edit);
         $this->assertStringContainsString('id="contract-part-date-1"', $edit);
+        $this->assertStringNotContainsString('data-day-open', $edit);
 
-        $card->call('openContractDate', 0)
-            ->assertSet('contractPickerMonth', 11)
-            ->assertSet('contractPickerYear', 2026)
-            ->set('contractParts.0.date', '06.11.20')
-            ->assertSet('contractPickerYear', 2026)
-            ->set('contractParts.0.date', '06.11.2027')
-            ->assertSet('contractPickerMonth', 11)
-            ->assertSet('contractPickerYear', 2027)
-            ->assertSee('Ноябрь 2027')
-            ->assertSee('data-selected="6"', false)
-            ->assertSet('contractParts.1.date', '15.06.2027')
-            ->set('contractParts.0.date', '20.11.2026')
-            ->assertSet('contractPickerYear', 2026)
-            ->assertSee('data-selected="20"', false)
-            ->call('openContractDate', 0)
-            ->call('openContractDate', 1)
-            ->assertSet('contractPickerMonth', 6)
-            ->assertSet('contractPickerYear', 2027)
-            ->assertSee('Июнь 2027')
-            ->assertSee('data-selected="15"', false)
-            ->call('pickContractDate', 16)
-            ->assertSet('contractParts.1.date', '16.06.2027')
-            ->assertSet('contractParts.0.date', '20.11.2026')
+        $card->set('contractParts.1.date', '2027-06-16')
+            ->assertSet('contractParts.1.date', '2027-06-16')
+            ->assertSet('contractParts.0.date', '2026-11-20')
             ->assertSet('contractParts.0.amount', '10,00')
             ->assertSet('contractParts.1.amount', '32,06');
     }

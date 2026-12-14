@@ -1829,7 +1829,7 @@ class BudgetPeriodTest extends TestCase
         $cigarettes = $household->categories()->where('name', 'Сигареты')->firstOrFail();
         $income = $household->categories()->where('name', 'Доход')->firstOrFail();
         $cash = $household->accounts()->where('name', 'Наличные')->firstOrFail();
-        $today = CarbonImmutable::now($household->timezone)->format('d.m.Y');
+        $today = CarbonImmutable::now($household->timezone)->toDateString();
 
         Livewire::actingAs($user)
             ->test(Dashboard::class)

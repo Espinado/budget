@@ -24,7 +24,7 @@ trait PresentsDayFirstDates
     private function presentDayFirstValue(mixed $value): mixed
     {
         if (is_string($value)) {
-            return AppDate::present($value);
+            return AppDate::iso($value);
         }
 
         if (! is_array($value)) {
@@ -33,9 +33,9 @@ trait PresentsDayFirstDates
 
         foreach ($value as $key => $item) {
             if (is_string($item)) {
-                $value[$key] = AppDate::present($item);
+                $value[$key] = AppDate::iso($item);
             } elseif (is_array($item) && array_key_exists('date', $item)) {
-                $item['date'] = AppDate::present((string) ($item['date'] ?? ''));
+                $item['date'] = AppDate::iso((string) ($item['date'] ?? ''));
                 $value[$key] = $item;
             }
         }

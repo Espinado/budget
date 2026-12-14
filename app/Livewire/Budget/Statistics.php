@@ -3,11 +3,11 @@
 namespace App\Livewire\Budget;
 
 use App\Enums\CashflowType;
+use App\Livewire\Concerns\PresentsDayFirstDates;
 use App\Models\Category;
 use App\Models\Household;
 use App\Models\Transaction;
 use App\Models\Transfer;
-use App\Livewire\Concerns\PresentsDayFirstDates;
 use App\Support\AppDate;
 use App\Support\CategoryTree;
 use Carbon\CarbonImmutable;
@@ -19,6 +19,7 @@ use Livewire\Component;
 class Statistics extends Component
 {
     use PresentsDayFirstDates;
+
     #[Url(as: 'range')]
     public string $range = 'month';
 
@@ -55,8 +56,8 @@ class Statistics extends Component
         }
 
         [$start, $end] = $this->preset($this->range);
-        $this->from = $start->format('d.m.Y');
-        $this->to = $end->format('d.m.Y');
+        $this->from = $start->toDateString();
+        $this->to = $end->toDateString();
 
         if ($this->category === null) {
             return;
@@ -90,8 +91,8 @@ class Statistics extends Component
         }
 
         [$start, $end] = $this->preset($range);
-        $this->from = $start->format('d.m.Y');
-        $this->to = $end->format('d.m.Y');
+        $this->from = $start->toDateString();
+        $this->to = $end->toDateString();
     }
 
     public function updatedFrom(): void

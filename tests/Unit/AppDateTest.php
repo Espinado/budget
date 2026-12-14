@@ -16,6 +16,9 @@ class AppDateTest extends TestCase
         $this->assertSame('06.11.2027', AppDate::format($date));
         $this->assertSame('06.11.2027', AppDate::present('2027-11-06'));
         $this->assertSame('06.11.2027', AppDate::present('6.11.2027'));
+        $this->assertSame('2027-11-06', AppDate::iso('06.11.2027'));
+        $this->assertSame('2027-11-06', AppDate::iso($date));
+        $this->assertSame('', AppDate::iso(''));
     }
 
     public function test_an_impossible_day_is_rejected(): void
