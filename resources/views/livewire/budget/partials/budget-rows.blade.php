@@ -39,7 +39,7 @@
     };
 @endphp
 
-<tr class="budget-section {{ $kind === 'income' ? 'budget-section-income' : 'budget-section-expense' }}">
+<tr class="budget-section {{ $kind === 'income' ? 'budget-section-income' : 'budget-section-expense' }}" @if ($kind === 'expense') id="plan-expenses" @endif>
     <td colspan="6" class="budget-section-title px-4 py-3">
         <span class="budget-section-head flex items-baseline justify-between gap-3">
             <span>{{ $kind === 'income' ? __('Доходы') : __('Расходы') }}</span>
@@ -90,7 +90,7 @@
 
     @php $open = $this->categoryOpen($group->category->id); @endphp
     @if (! $single)
-        <tr class="budget-parent {{ $rowTone($rolledPlanned, $rolledActual) }}">
+        <tr class="budget-parent {{ $rowTone($rolledPlanned, $rolledActual) }}" @if ($kind === 'expense') id="plan-expense-{{ $group->category->id }}" data-plan-expense="{{ $group->category->id }}" @endif>
             <td colspan="6" class="px-3 py-3">
                 <button type="button" wire:click="toggleCategory({{ $group->category->id }})" class="inline-flex items-center gap-2 text-left text-lg font-medium" aria-expanded="{{ $open ? 'true' : 'false' }}" aria-label="{{ $open ? 'Закрыть' : 'Открыть' }} {{ $group->category->name }}">
                     <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center budget-chevron rounded-full text-white" aria-hidden="true">
@@ -129,7 +129,7 @@
             $matchedChild = $kids->first(fn ($kid) => mb_strtolower($kid->category->name) === mb_strtolower($line->title));
             $creditPay = $monthCurrent && $received === 0 && (int) $line->amount_cents > 0 && \App\Services\Budget\Solvency::tracksCreditPlan($group->category);
         @endphp
-        <tr wire:key="line-{{ $line->id }}" class="{{ $single ? 'budget-parent' : 'budget-nested' }} {{ $single ? $rowTone($group->planned, $group->actual) : $rowTone($line->amount_cents, $received) }}">
+        <tr wire:key="line-{{ $line->id }}" class="{{ $single ? 'budget-parent' : 'budget-nested' }} {{ $single ? $rowTone($group->planned, $group->actual) : $rowTone($line->amount_cents, $received) }}" @if ($kind === 'expense' && $single) id="plan-expense-{{ $group->category->id }}" data-plan-expense="{{ $group->category->id }}" @endif>
             <td colspan="6" class="px-3 py-3 {{ $single ? '' : 'pl-12' }}">
                 <div class="flex w-full items-start justify-between gap-2">
                 <div class="min-w-0 flex-1">

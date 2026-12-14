@@ -240,7 +240,7 @@ class BudgetPlanCategoryOrderTest extends TestCase
         $this->assertNotFalse($start);
         $end = strpos($html, '</ul>', $start);
         $this->assertNotFalse($end);
-        preg_match_all('/<span class="min-w-0 flex-1 break-words leading-snug">([^<]+)<\/span>/', substr($html, $start, $end - $start), $matches);
+        preg_match_all('/<span class="fm-structure-jump-name">([^<]+)<\/span>/', substr($html, $start, $end - $start), $matches);
 
         return $matches[1];
     }
