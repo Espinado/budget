@@ -15,6 +15,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['household_id', 'category_id', 'account_id', 'issued_transaction_id', 'direction', 'kind', 'counterparty', 'contract_number', 'reference', 'annual_rate_bps', 'fixed_rate_bps', 'euribor_rate_bps', 'euribor_tenor_months', 'rate_reset_on', 'rate_effective_on', 'rate_started_on', 'prior_annual_rate_bps', 'rate_log', 'monthly_fee_cents', 'issuance_fee_cents', 'residual_cents', 'schedule', 'opened_on', 'interest_mode', 'principal_cents', 'accrued_cents', 'interest_through', 'prepay_log'])]
 class Debt extends Model
 {
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'interest_mode' => 'daily',
+    ];
+
     public function household(): BelongsTo
     {
         return $this->belongsTo(Household::class);

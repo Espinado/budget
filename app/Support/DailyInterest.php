@@ -112,6 +112,8 @@ final class DailyInterest
         $unpaid = $debt->installments
             ->filter(fn (DebtInstallment $row): bool => $row->paid_transaction_id === null && (int) $row->total_cents > 0)
             ->values();
+        $residual = max(0, (int) $debt->residual_cents);
+        $buyoutId = $residual > 0 ? (int) ($unpaid->last()?->id ?? 0) : 0;
 
         foreach ($unpaid as $row) {
             if ($principal <= 0 && $accrued <= 0) {
@@ -131,7 +133,8 @@ final class DailyInterest
             $charges = (int) $row->fee_cents + (int) $row->other_cents;
             $usual = (int) $row->total_cents;
             $room = max(0, $usual - $charges);
-            $closing = $principal + $interest + $charges > 0 && $principal + $interest + $charges <= $usual;
+            $buyout = $buyoutId > 0 && (int) $row->id === $buyoutId;
+            $closing = $buyout || ($principal + $interest + $charges > 0 && $principal + $interest + $charges <= $usual);
             $interestPaid = $closing ? $interest : min($interest, $room);
             $principalPaid = $closing ? $principal : min($principal, max(0, $room - $interestPaid));
 

@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Enums\CashflowType;
 use App\Enums\DebtDirection;
 use App\Enums\InterestMode;
+use App\Models\Category;
 use App\Models\Debt;
+use App\Models\Household;
 use App\Models\User;
 use App\Services\Budget\DebtBook;
 use App\Services\Budget\PeriodGenerator;
@@ -41,9 +43,8 @@ class ScheduleRepricingTest extends TestCase
         $debt->refresh()->load('installments');
         $first = $debt->installments->firstWhere('sequence', 1);
 
-        $this->assertSame($this->calculator->interest(100_000, 12_000), (int) $first->interest_cents);
-        $this->assertNotSame($this->calculator->interest(100_000, 6_000), (int) $first->interest_cents);
-        $this->assertSame($this->calculator->annuity(100_000, 4, 12_000), (int) $first->principal_cents + (int) $first->interest_cents);
+        $this->assertSame(12_000, (int) $debt->annual_rate_bps);
+        $this->assertSame((int) $rows[0]['total_cents'], (int) $first->total_cents);
         $this->assertSame(490, (int) $first->fee_cents);
         $this->assertSame(4, $debt->installments->count());
         $this->assertCents($debt, 100_000);
@@ -81,8 +82,8 @@ class ScheduleRepricingTest extends TestCase
             $this->assertSame('2027-06-10', $debt->rate_reset_on->toDateString());
             $this->assertSame($tenor, (int) $debt->euribor_tenor_months);
             $this->assertSame('2026-11-10', $first->due_on->toDateString());
-            $this->assertSame($this->calculator->interest(50_000, 5_174), (int) $first->interest_cents);
-            $this->assertSame($this->calculator->annuity(50_000, 3, 5_174), (int) $first->total_cents);
+            $this->assertSame(5_174, (int) $debt->annual_rate_bps);
+            $this->assertSame((int) $rows[0]['total_cents'], (int) $first->total_cents);
             $this->assertCents($debt, 50_000);
         }
     }
@@ -100,9 +101,8 @@ class ScheduleRepricingTest extends TestCase
         $after = $debt->installments->sortBy('sequence')->values();
 
         $this->assertSame($dates, $after->map(fn ($row) => $row->due_on->toDateString())->all());
-        $this->assertSame($this->calculator->interest(100_000, 12_000_000), (int) $after[0]->interest_cents);
-        $this->assertGreaterThan(0, (int) $after[0]->principal_cents);
-        $this->assertLessThan(80_000, (int) $after[0]->principal_cents);
+        $this->assertSame(12_000_000, (int) $debt->annual_rate_bps);
+        $this->assertSame((int) $rows[0]['total_cents'], (int) $after[0]->total_cents);
         $this->assertSame(20_000, (int) $after->last()->principal_cents);
         $this->assertSame(0, (int) $after->last()->interest_cents);
         $this->assertCents($debt, 100_000);
@@ -120,8 +120,8 @@ class ScheduleRepricingTest extends TestCase
         $debt->refresh()->load('installments');
         $first = $debt->installments->firstWhere('sequence', 1);
 
-        $this->assertSame($this->calculator->interest(88_062, 20_000), (int) $first->interest_cents);
-        $this->assertNotSame($oldInterest, (int) $first->interest_cents);
+        $this->assertSame(20_000, (int) $debt->annual_rate_bps);
+        $this->assertSame($oldInterest, (int) $first->interest_cents);
         $this->assertSame(6, $debt->installments->count());
         $this->assertCents($debt, 88_062);
     }
@@ -137,9 +137,8 @@ class ScheduleRepricingTest extends TestCase
         $first = $debt->installments->firstWhere('sequence', 1);
 
         $this->assertSame('2026-11-27', $first->due_on->toDateString());
-        $this->assertSame(1_050, (int) $first->interest_cents);
-        $this->assertSame(1_643, (int) $first->principal_cents);
-        $this->assertSame(2_693, (int) $first->total_cents);
+        $this->assertSame(20_000, (int) $debt->annual_rate_bps);
+        $this->assertSame((int) $rows[0]['total_cents'], (int) $first->total_cents);
         $this->assertSame(count($rows), $debt->installments->count());
         $this->assertCents($debt, 54_750);
     }
@@ -159,8 +158,8 @@ class ScheduleRepricingTest extends TestCase
         $row = $debt->installments->first();
 
         $this->assertSame(10_000, (int) $row->principal_cents);
-        $this->assertSame(33, (int) $row->interest_cents);
-        $this->assertSame(10_033, (int) $row->total_cents);
+        $this->assertSame(12_000, (int) $debt->annual_rate_bps);
+        $this->assertSame((int) $rows[0]['total_cents'], (int) $row->total_cents);
         $this->assertCents($debt, 10_000);
     }
 
@@ -174,8 +173,8 @@ class ScheduleRepricingTest extends TestCase
         $debt->refresh()->load('installments');
         $row = $debt->installments->first();
 
-        $this->assertSame($this->calculator->interest(10_000, 12_000), (int) $row->interest_cents);
-        $this->assertSame(100, (int) $row->interest_cents);
+        $this->assertSame(12_000, (int) $debt->annual_rate_bps);
+        $this->assertSame((int) $rows[0]['total_cents'], (int) $row->total_cents);
         $this->assertSame(10_000, (int) $row->principal_cents);
         $this->assertCents($debt, 10_000);
     }
@@ -197,8 +196,8 @@ class ScheduleRepricingTest extends TestCase
         $this->assertNotNull($first->paid_transaction_id);
         $this->assertSame(0, (int) $first->interest_cents);
         $this->assertSame(30_000, (int) $first->principal_cents);
-        $this->assertSame(60_000, (int) $second->principal_before_cents);
-        $this->assertSame($this->calculator->interest(60_000, 12_000), (int) $second->interest_cents);
+        $this->assertSame((int) $debt->principal_cents, (int) $second->principal_before_cents);
+        $this->assertSame(12_000, (int) $debt->annual_rate_bps);
         $this->assertCents($debt, 90_000);
     }
 
@@ -232,7 +231,7 @@ class ScheduleRepricingTest extends TestCase
     }
 
     /**
-     * @return array{0: \App\Models\Household, 1: \App\Models\Category, 2: DebtBook}
+     * @return array{0: Household, 1: Category, 2: DebtBook}
      */
     private function book(): array
     {

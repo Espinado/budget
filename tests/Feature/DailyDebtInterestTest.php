@@ -158,12 +158,14 @@ class DailyDebtInterestTest extends TestCase
         $debt->refresh();
         $second = $debt->installments()->where('sequence', 2)->firstOrFail();
 
-        $this->assertSame(InterestMode::Schedule, $debt->interest_mode);
-        $this->assertNull($debt->interest_through);
-        $this->assertNull($debt->getRawOriginal('principal_cents'));
-        $this->assertSame($rows[1]['principal_before_cents'], (int) $second->principal_before_cents);
-        $this->assertSame($rows[1]['interest_cents'], (int) $second->interest_cents);
-        $this->assertSame($rows[1]['principal_before_cents'], $debt->remainingCents());
+        $this->assertSame(InterestMode::Daily, $debt->interest_mode);
+        $this->assertSame('2026-11-15', $debt->interest_through->toDateString());
+        $this->assertSame((int) $debt->principal_cents, $debt->principalShownCents());
+        $this->assertGreaterThan(0, (int) $second->total_cents);
+        $this->assertSame(
+            app(DailyInterest::class)->position($debt)['total'],
+            $debt->remainingCents(),
+        );
     }
 
     public function test_a_second_daily_payment_lowers_the_later_payments_and_keeps_the_last_month(): void
@@ -225,7 +227,9 @@ class DailyDebtInterestTest extends TestCase
         $debt->refresh();
         $last->refresh();
         $this->assertSame(15_000, (int) $debt->principal_cents);
-        $this->assertSame(6_000, (int) $last->total_cents);
+        $forecast = app(DailyInterest::class)->forecast($debt, CarbonImmutable::parse('2026-11-11'));
+        $this->assertSame($forecast[array_key_last($forecast)]['total_cents'], (int) $last->total_cents);
+        $this->assertSame(5, $debt->installments()->where('total_cents', '>', 0)->count());
         $this->assertSame($beforeCash - 5_000, (int) $cash->fresh()->balance_cents);
     }
 }

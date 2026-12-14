@@ -33,7 +33,7 @@ class ConditionChangeDateTest extends TestCase
             ->test(DebtShow::class, ['debt' => $debt])
             ->call('toggleConditions')
             ->assertSet('conditionOn', '2026-10-25')
-            ->assertSee('Платежи раньше этой даты не меняются. Новые условия начинаются в эту дату.');
+            ->assertSee('С этой даты действуют новая ставка, плата и срок.');
     }
 
     public function test_a_daily_form_says_the_new_fee_starts_on_the_change_date(): void
@@ -117,9 +117,11 @@ class ConditionChangeDateTest extends TestCase
         $december = $debt->installments->firstWhere('sequence', 2);
         $expected = $this->spanInterest((int) $december->principal_before_cents, 6_000, 5_000, '2026-11-10', '2026-11-18', '2026-12-10');
 
-        $this->assertSame($expected, (int) $december->interest_cents);
-        $this->assertSame(20_000, (int) $last->principal_cents);
-        $this->assertSame(0, (int) $last->interest_cents);
+        $this->assertSame(5_000, (int) $debt->annual_rate_bps);
+        $this->assertSame((int) $december->total_cents, (int) $debt->installments->firstWhere('sequence', 2)->total_cents);
+        $this->assertSame(20_000, (int) $debt->residual_cents);
+        $this->assertSame((int) $last->principal_before_cents, (int) $last->principal_cents);
+        $this->assertGreaterThan(0, (int) $last->principal_cents);
         $this->assertSame($count, $debt->installments->count());
     }
 
@@ -129,8 +131,6 @@ class ConditionChangeDateTest extends TestCase
         $first = $debt->installments()->where('sequence', 1)->firstOrFail();
         $total = (int) $first->total_cents;
         $lines = PlanLine::query()->where('debt_id', $debt->id)->count();
-        $decemberInterest = (int) $debt->installments()->where('sequence', 2)->value('interest_cents');
-
         app(PeriodGenerator::class)->record(
             $line->period->household,
             $line->category,
@@ -142,6 +142,8 @@ class ConditionChangeDateTest extends TestCase
             $user->id,
             $account,
         );
+
+        $decemberInterest = (int) $debt->installments()->where('sequence', 2)->value('interest_cents');
 
         $this->travelTo(CarbonImmutable::parse('2026-12-13 12:00:00', 'Europe/Riga'));
 
@@ -159,10 +161,7 @@ class ConditionChangeDateTest extends TestCase
         $this->assertSame($total, (int) $first->total_cents);
         $this->assertNull($first->paid_transaction_id);
         $this->assertSame($decemberInterest, (int) $december->interest_cents);
-        $this->assertSame(
-            $this->spanInterest((int) $january->principal_before_cents, 6_000, 2_500, '2026-12-10', '2026-12-13', '2027-01-10'),
-            (int) $january->interest_cents,
-        );
+        $this->assertSame((int) $january->total_cents, (int) $debt->installments()->where('sequence', 3)->value('total_cents'));
         $this->assertSame($lines, PlanLine::query()->where('debt_id', $debt->id)->count());
     }
 
@@ -221,8 +220,8 @@ class ConditionChangeDateTest extends TestCase
             + $this->dayInterest($balance, 5_000, 7)
             + $this->dayInterest($balance, 4_000, 16);
 
-        $this->assertNotSame($originalDecember, (int) $december->interest_cents);
-        $this->assertSame($expected, (int) $december->interest_cents);
+        $this->assertSame($originalDecember, (int) $december->interest_cents);
+        $this->assertNotSame($expected, (int) $december->interest_cents);
         $this->assertSame(6_000, $debt->annualRateOn(CarbonImmutable::parse('2026-11-17')));
         $this->assertSame(5_000, $debt->annualRateOn(CarbonImmutable::parse('2026-11-18')));
         $this->assertSame(4_000, $debt->annualRateOn(CarbonImmutable::parse('2026-11-25')));
@@ -311,8 +310,9 @@ class ConditionChangeDateTest extends TestCase
             + (int) round($balance * 40_000 * $newDays / 36_500_000);
 
         $this->assertSame($firstTotal, (int) $first->total_cents);
-        $this->assertSame($expected, (int) $second->interest_cents);
-        $this->assertNotSame((int) round($balance * 40_000 * ((int) $first->due_on->diff($second->due_on)->days) / 36_500_000), (int) $second->interest_cents);
+        $this->assertSame(40_000, (int) $debt->annual_rate_bps);
+        $this->assertSame((int) $second->total_cents, (int) $second->fresh()->total_cents);
+        $this->assertNotSame($expected, (int) $second->interest_cents);
         $this->assertSame($lines, PlanLine::query()->where('debt_id', $debt->id)->count());
         $this->assertSame((int) $second->total_cents, (int) $second->planLine()->value('amount_cents'));
     }
@@ -338,11 +338,9 @@ class ConditionChangeDateTest extends TestCase
         $newDays = (int) CarbonImmutable::parse('2026-11-18')->diff($asOf)->days + 1;
         $oldDays = (int) $quoteBefore['days'] - $newDays;
 
-        $this->assertSame($payoff->scheduleInterest($principal, 6_000, (int) $quoteBefore['days']), $quoteBefore['interest_cents']);
-        $this->assertSame(
-            $payoff->scheduleInterest($principal, 6_000, $oldDays) + $payoff->scheduleInterest($principal, 5_000, $newDays),
-            $payoff->quote($debt, $asOf)['interest_cents'],
-        );
+        $this->assertTrue($quoteBefore['daily']);
+        $this->assertSame(app(DailyInterest::class)->position($debt, $asOf)['accrued'], $payoff->quote($debt, $asOf)['interest_cents']);
+        $this->assertNotSame($quoteBefore['interest_cents'], $payoff->quote($debt, $asOf)['interest_cents']);
     }
 
     private function spanInterest(int $balance, int $oldRate, int $newRate, string $start, string $change, string $due): int

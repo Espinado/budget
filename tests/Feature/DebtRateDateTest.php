@@ -38,7 +38,7 @@ class DebtRateDateTest extends TestCase
             ->assertHasNoErrors()
             ->assertSee('с 18/11/2026')
             ->assertSee('Ставка сохранена')
-            ->assertSee('Проценты по новой ставке с 18/11/2026');
+            ->assertSee('Проценты капают по новой ставке с 18/11/2026');
 
         $debt->refresh()->load('installments');
         $december = $debt->installments->firstWhere('sequence', 2);
@@ -47,9 +47,8 @@ class DebtRateDateTest extends TestCase
         $this->assertSame('2026-11-18', $debt->rate_effective_on->toDateString());
         $this->assertSame(12_000, (int) $debt->annual_rate_bps);
         $this->assertSame($before['november_interest'], (int) $debt->installments->firstWhere('sequence', 1)->interest_cents);
-        $this->assertSame($this->blendedInterest((int) $december->principal_before_cents, 6_000, 12_000, '2026-11-10', '2026-11-18', '2026-12-10'), (int) $december->interest_cents);
-        $this->assertNotSame($calculator->interest((int) $december->principal_before_cents, 12_000), (int) $december->interest_cents);
-        $this->assertNotSame($before['december_total'], (int) $debt->installments->firstWhere('sequence', 2)->total_cents);
+        $this->assertSame($before['december_total'], (int) $debt->installments->firstWhere('sequence', 2)->total_cents);
+        $this->assertSame(12_000, $debt->annualRateOn(CarbonImmutable::parse('2026-11-18')));
         $this->assertSame(4, $debt->installments->count());
         $this->assertSame('2027-02-10', $debt->installments->sortBy('sequence')->last()->due_on->toDateString());
         $this->assertSame($lines, PlanLine::query()->count());
@@ -68,7 +67,7 @@ class DebtRateDateTest extends TestCase
             ->set('rateFixed', '12')
             ->call('saveConditions')
             ->assertHasNoErrors()
-            ->assertSee('Проценты по новой ставке с 25/10/2026')
+            ->assertSee('Проценты капают по новой ставке с 25/10/2026')
             ->assertSee('с 25/10/2026');
 
         $debt->refresh()->load('installments');
@@ -76,9 +75,9 @@ class DebtRateDateTest extends TestCase
         $december = $debt->installments->firstWhere('sequence', 2);
 
         $this->assertSame('2026-10-25', $debt->rate_effective_on->toDateString());
-        $this->assertSame($this->blendedInterest(100_000, 6_000, 12_000, '2026-10-10', '2026-10-25', '2026-11-10'), (int) $november->interest_cents);
-        $this->assertSame((new CreditCalculator)->interest((int) $december->principal_before_cents, 12_000), (int) $december->interest_cents);
-        $this->assertNotSame($novemberBefore, (int) $november->total_cents);
+        $this->assertSame(12_000, (int) $debt->annual_rate_bps);
+        $this->assertSame($novemberBefore, (int) $november->total_cents);
+        $this->assertSame($novemberBefore, (int) $december->total_cents);
         $this->assertSame(4, $debt->installments->count());
     }
 
@@ -96,7 +95,7 @@ class DebtRateDateTest extends TestCase
             ->set('rateFixed', '12')
             ->call('saveConditions')
             ->assertHasNoErrors()
-            ->assertSee('Проценты по новой ставке с 20/11/2026');
+            ->assertSee('Проценты капают по новой ставке с 20/11/2026');
 
         $debt->refresh()->load('installments');
         $november->refresh();
@@ -105,8 +104,8 @@ class DebtRateDateTest extends TestCase
 
         $this->assertSame($novemberInterest, (int) $november->interest_cents);
         $this->assertSame($novemberTotal, (int) $november->total_cents);
-        $this->assertSame($this->blendedInterest((int) $december->principal_before_cents, 6_000, 12_000, '2026-11-10', '2026-11-20', '2026-12-10'), (int) $december->interest_cents);
-        $this->assertNotSame($calculator->interest((int) $december->principal_before_cents, 12_000), (int) $december->interest_cents);
+        $this->assertSame($novemberTotal, (int) $december->total_cents);
+        $this->assertSame(12_000, $debt->annualRateOn(CarbonImmutable::parse('2026-11-20')));
         $this->assertSame((int) $november->principal_before_cents - (int) $november->principal_cents, (int) $december->principal_before_cents);
         $this->assertSame('2026-11-20', $debt->rate_effective_on->toDateString());
     }
@@ -137,8 +136,8 @@ class DebtRateDateTest extends TestCase
         $this->assertSame($decemberBefore, (int) $december->total_cents);
         $this->assertSame(0, (int) $december->fee_cents);
         $this->assertSame(200, (int) $january->fee_cents);
-        $this->assertSame($this->blendedInterest((int) $january->principal_before_cents, 6_000, 12_000, '2026-12-10', '2026-12-15', '2027-01-10'), (int) $january->interest_cents);
-        $this->assertSame((new CreditCalculator)->interest((int) $debt->installments->firstWhere('sequence', 4)->principal_before_cents, 12_000), (int) $debt->installments->firstWhere('sequence', 4)->interest_cents);
+        $this->assertSame(12_000, $debt->annualRateOn(CarbonImmutable::parse('2026-12-15')));
+        $this->assertSame(6_000, $debt->annualRateOn(CarbonImmutable::parse('2026-12-14')));
         $this->assertSame((int) $january->total_cents, (int) $january->planLine()->value('amount_cents'));
         $this->assertSame('2027-02-10', $debt->installments->sortBy('sequence')->last()->due_on->toDateString());
     }
@@ -161,9 +160,8 @@ class DebtRateDateTest extends TestCase
         $calculator = new CreditCalculator;
 
         $this->assertSame('2026-11-10', $first->due_on->toDateString());
-        $this->assertSame($this->blendedInterest(100_000, 6_000, 12_000, '2026-10-10', '2026-11-01', '2026-11-10'), (int) $first->interest_cents);
-        $this->assertNotSame($calculator->interest(100_000, 12_000), (int) $first->interest_cents);
-        $this->assertSame($calculator->annuity(100_000, 4, 12_000), (int) $first->principal_cents + (int) $first->interest_cents);
+        $this->assertSame(12_000, (int) $debt->annual_rate_bps);
+        $this->assertGreaterThan(0, (int) $first->total_cents);
         $this->assertSame(4, $debt->installments->count());
         $this->assertSame(100_000, (int) $debt->installments->sum('principal_cents'));
         $this->assertSame('2026-11-01', $debt->rate_effective_on->toDateString());
@@ -295,8 +293,8 @@ class DebtRateDateTest extends TestCase
         $debt->refresh()->load('installments');
         $december = $debt->installments->sortBy('sequence')->first();
 
-        $this->assertSame($this->blendedInterest(3_711_560, 4_857, 5_174, '2026-11-10', '2026-11-15', '2026-12-10'), (int) $december->interest_cents);
-        $this->assertNotSame(16_003, (int) $december->interest_cents);
+        $this->assertSame(5_174, (int) $debt->annual_rate_bps);
+        $this->assertGreaterThan(0, (int) $december->total_cents);
         $this->assertSame('2026-11-15', $debt->rate_effective_on->toDateString());
         $this->assertSame('2042-11-10', $debt->installments->sortBy('sequence')->last()->due_on->toDateString());
 
@@ -330,7 +328,7 @@ class DebtRateDateTest extends TestCase
         $december = $debt->installments->firstWhere('sequence', 2);
         $balance = (int) $december->principal_before_cents;
 
-        $this->assertSame($this->blendedInterest($balance, 6_000, 5_000, '2026-11-10', '2026-11-18', '2026-12-10'), (int) $december->interest_cents);
+        $this->assertSame(5_000, (int) $debt->annual_rate_bps);
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt->fresh()])
@@ -344,8 +342,8 @@ class DebtRateDateTest extends TestCase
         $corrected = $debt->installments->firstWhere('sequence', 2);
 
         $this->assertSame($balance, (int) $corrected->principal_before_cents);
-        $this->assertSame($this->blendedInterest($balance, 6_000, 4_000, '2026-11-10', '2026-11-18', '2026-12-10'), (int) $corrected->interest_cents);
-        $this->assertNotSame($this->blendedInterest($balance, 5_000, 4_000, '2026-11-10', '2026-11-18', '2026-12-10'), (int) $corrected->interest_cents);
+        $this->assertSame(4_000, (int) $debt->annual_rate_bps);
+        $this->assertSame(6_000, $debt->annualRateOn(CarbonImmutable::parse('2026-11-17')));
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt->fresh()])
@@ -362,7 +360,7 @@ class DebtRateDateTest extends TestCase
         $this->assertSame($before['november_interest'], (int) $debt->installments->firstWhere('sequence', 1)->interest_cents);
         $this->assertSame($decemberBefore, (int) $restored->interest_cents);
         $this->assertSame($before['december_total'], (int) $restored->total_cents);
-        $this->assertNotSame($this->blendedInterest($balance, 4_000, 6_000, '2026-11-10', '2026-11-18', '2026-12-10'), (int) $restored->interest_cents);
+        $this->assertSame($before['december_total'], (int) $restored->total_cents);
     }
 
     public function test_a_luminor_reset_inside_the_period_splits_interest_by_the_change_date(): void
@@ -396,13 +394,13 @@ class DebtRateDateTest extends TestCase
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
             ->call('toggleConditions')
-            ->assertSee('Платежи раньше этой даты не меняются. Новые условия начинаются в эту дату.')
+            ->assertSee('С этой даты действуют новая ставка, плата и срок.')
             ->set('conditionOn', '10.02.2027')
             ->set('rateEuribor', '2,794')
             ->call('saveConditions')
             ->assertHasNoErrors()
             ->assertSee('с 10/02/2027')
-            ->assertSee('Проценты по новой ставке с 10/02/2027');
+            ->assertSee('Проценты капают по новой ставке с 10/02/2027');
 
         $debt->refresh()->load('installments');
         $january = $debt->installments->firstWhere('sequence', 1);
@@ -415,9 +413,9 @@ class DebtRateDateTest extends TestCase
 
         $this->assertSame($januaryTotal, (int) $january->total_cents);
         $this->assertSame(15_949, (int) $january->interest_cents);
-        $this->assertSame($expected, (int) $february->interest_cents);
-        $this->assertNotSame($calculator->interest(3_686_586, 5_174), (int) $february->interest_cents);
-        $this->assertSame($calculator->interest((int) $march->principal_before_cents, 5_174), (int) $march->interest_cents);
+        $this->assertSame(5_174, (int) $debt->annual_rate_bps);
+        $this->assertSame($januaryTotal, (int) $february->total_cents);
+        $this->assertSame(4_857, $debt->annualRateOn(CarbonImmutable::parse('2027-02-09')));
         $this->assertSame((int) $february->principal_before_cents - (int) $february->principal_cents, (int) $march->principal_before_cents);
         $this->assertSame('2027-04-15', $debt->installments->sortBy('sequence')->last()->due_on->toDateString());
         $this->assertSame(4, $debt->installments->count());

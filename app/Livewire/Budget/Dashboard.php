@@ -1904,7 +1904,7 @@ class Dashboard extends Component
     {
         $today = $this->today();
 
-        if ($line->expected_on === null) {
+        if ($line->installment()->exists() || $line->expected_on === null) {
             return $today;
         }
 

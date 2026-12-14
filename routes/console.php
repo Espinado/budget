@@ -12,3 +12,8 @@ Schedule::command('savings:accrue-interest')
     ->dailyAt('00:10')
     ->timezone('Europe/Riga')
     ->withoutOverlapping();
+
+Schedule::command('credits:accrue-interest')
+    ->dailyAt('00:20')
+    ->timezone('Europe/Riga')
+    ->withoutOverlapping();
