@@ -1,7 +1,7 @@
 <section class="flex shrink-0 items-center gap-1 rounded-2xl px-3 py-2 text-base font-medium leading-tight text-white {{ $solvency['passed'] ? 'bg-emerald-600' : 'bg-rose-600' }}" style="width: max-content; max-width: 100%;">
-    <p class="whitespace-nowrap leading-tight">{{ __('Запас после кредитов') }}: <span class="font-semibold">{{ $solvency['passed'] ? __('да') : __('нет') }}</span></p>
+    <p class="whitespace-nowrap leading-tight">{{ __('Кредитоспособность') }}: <span class="font-semibold">{{ $solvency['passed'] ? __('да') : __('нет') }}</span></p>
     <details class="solvency-tip">
-        <summary aria-label="{{ __('Пояснение: запас после кредитов') }}">i</summary>
+        <summary aria-label="{{ __('Пояснение: кредитоспособность') }}">i</summary>
         <p class="solvency-bubble" role="tooltip">
             @php
                 $ratioTenths = $solvency['ratio_tenths'] ?? null;
@@ -42,18 +42,14 @@
 
                     $room = $solvency['room_cents'] ?? null;
 
-                    if ($room !== null) {
-                        $solvencyTip .= ' '.($room > 0
-                            ? __('Запас после кредитов позволяет новый платёж до :room в месяц.', ['room' => money((int) $room)])
-                            : __('Запас после кредитов не позволяет новый платёж.'));
+                    if ($room !== null && $room > 0) {
+                        $solvencyTip .= ' '.__('Кредитоспособность позволяет новый платёж до :room в месяц.', ['room' => money((int) $room)]);
                     }
 
                     $stressedRoom = $solvency['stressed_room_cents'] ?? null;
 
-                    if ($stressedRoom !== null) {
-                        $solvencyTip .= ' '.($stressedRoom > 0
-                            ? __('Если ставка с EURIBOR вырастет на 2 пункта, запас после кредитов позволит новый платёж до :room в месяц.', ['room' => money((int) $stressedRoom)])
-                            : __('Если ставка с EURIBOR вырастет на 2 пункта, запас после кредитов не позволит новый платёж.'));
+                    if ($stressedRoom !== null && $stressedRoom > 0) {
+                        $solvencyTip .= ' '.__('Если ставка с EURIBOR вырастет на 2 пункта, кредитоспособность позволит новый платёж до :room в месяц.', ['room' => money((int) $stressedRoom)]);
                     }
                 }
 
