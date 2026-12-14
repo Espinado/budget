@@ -194,6 +194,68 @@ class EarlyRepaymentEffectTest extends TestCase
         $this->assertSame(1, Transaction::query()->where('plan_line_id', $line->id)->count());
     }
 
+    public function test_editing_a_credit_payment_onto_another_category_is_not_capped_by_the_old_payoff(): void
+    {
+        [$user, $debt, $line, $account] = $this->zeroRateLoan();
+        $food = $user->currentHousehold()->categories()->where('name', 'Питание')->firstOrFail();
+
+        Livewire::actingAs($user)
+            ->withQueryParams(['period' => $line->period_id])
+            ->test(Dashboard::class)
+            ->call('toggleDetail', $line->id)
+            ->set('operationAmount', '30')
+            ->set('operationDate', '15.11.2026')
+            ->set('operationAccountId', $account->id)
+            ->call('addOperation')
+            ->assertHasNoErrors();
+
+        $payment = Transaction::query()->where('plan_line_id', $line->id)->firstOrFail();
+
+        Livewire::actingAs($user)
+            ->withQueryParams(['period' => $line->period_id])
+            ->test(Dashboard::class)
+            ->call('editTransaction', $payment->id)
+            ->set('editAmount', '100,00')
+            ->set('editDate', '15.11.2026')
+            ->set('editCategoryId', $food->id)
+            ->set('editAccountId', $account->id)
+            ->call('saveEditedTransaction')
+            ->assertHasNoErrors();
+
+        $payment->refresh();
+        $this->assertNull($payment->plan_line_id);
+        $this->assertSame($food->id, (int) $payment->category_id);
+        $this->assertSame(10_000, (int) $payment->amount_cents);
+        $this->assertNull($debt->installments()->where('sequence', 1)->value('paid_transaction_id'));
+        $this->assertSame(9_000, $debt->fresh()->remainingCents());
+
+        $later = app(PeriodGenerator::class)->record(
+            $user->currentHousehold(),
+            $line->category,
+            $payment->type,
+            3_000,
+            CarbonImmutable::parse('2026-11-15'),
+            null,
+            $line->fresh(),
+            $user->id,
+            $account,
+        );
+
+        app(PeriodGenerator::class)->revise(
+            $later,
+            $line->category,
+            10_000,
+            CarbonImmutable::parse('2026-12-15'),
+            null,
+            $account,
+        );
+
+        $later->refresh();
+        $this->assertNull($later->plan_line_id);
+        $this->assertSame('2026-12-15', $later->occurred_on->toDateString());
+        $this->assertNull($debt->installments()->where('sequence', 1)->value('paid_transaction_id'));
+    }
+
     public function test_a_plan_amount_below_the_payment_waits_and_a_closing_amount_needs_no_choice(): void
     {
         [$user, $debt, $line, $account] = $this->zeroRateLoan();

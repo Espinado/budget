@@ -405,8 +405,20 @@ final class PeriodGenerator
         $debts = app(DebtBook::class);
         $debts->reopen($transaction);
 
-        if ($transaction->plan_line_id !== null) {
-            $credit = DebtInstallment::query()->where('plan_line_id', $transaction->plan_line_id)->first()?->debt;
+        $period = $this->periodFor($transaction->household, $date);
+        $planLineId = $transaction->plan_line_id;
+
+        if ($planLineId) {
+            $stillFits = PlanLine::query()
+                ->whereKey($planLineId)
+                ->where('period_id', $period->id)
+                ->where('category_id', $category->id)
+                ->exists();
+            $planLineId = $stillFits ? $planLineId : null;
+        }
+
+        if ($planLineId !== null) {
+            $credit = DebtInstallment::query()->where('plan_line_id', $planLineId)->first()?->debt;
 
             if ($credit !== null) {
                 $quote = app(EarlyPayoff::class)->quote(
@@ -426,18 +438,6 @@ final class PeriodGenerator
         }
 
         $transaction->account?->apply($transaction->type, -$transaction->amount_cents);
-
-        $period = $this->periodFor($transaction->household, $date);
-        $planLineId = $transaction->plan_line_id;
-
-        if ($planLineId) {
-            $stillFits = PlanLine::query()
-                ->whereKey($planLineId)
-                ->where('period_id', $period->id)
-                ->where('category_id', $category->id)
-                ->exists();
-            $planLineId = $stillFits ? $planLineId : null;
-        }
 
         $transaction->update([
             'period_id' => $period->id,
