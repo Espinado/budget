@@ -684,6 +684,7 @@ final class PeriodGenerator
 
         $homePeriodId = (int) $early->sortBy('occurred_on')->last()->period_id;
         $otherTotal = 0;
+        $kept = [];
 
         foreach ($early->groupBy(fn (Transaction $payment) => (int) $payment->period_id) as $periodId => $group) {
             if ((int) $periodId === $homePeriodId) {
@@ -692,14 +693,23 @@ final class PeriodGenerator
 
             $amount = (int) $group->sum('amount_cents');
             $otherTotal += $amount;
-            $split = $this->splitLineFor($root, BudgetPeriod::query()->findOrFail($periodId));
+            $split = $this->splitLineFor($root->fresh(), BudgetPeriod::query()->findOrFail($periodId));
             $split->update([
                 'amount_cents' => $amount,
                 'origin_period_id' => $origin->id,
+                'title' => $root->title,
+                'category_id' => $root->category_id,
+                'account_id' => $root->account_id,
+                'expected_on' => $root->expected_on,
+                'template_id' => $root->template_id,
             ]);
             Transaction::query()
                 ->whereIn('id', $group->pluck('id'))
-                ->update(['plan_line_id' => $split->id]);
+                ->update([
+                    'plan_line_id' => $split->id,
+                    'category_id' => $root->category_id,
+                ]);
+            $kept[] = (int) $split->id;
         }
 
         $root->update([
@@ -709,6 +719,12 @@ final class PeriodGenerator
             'remainder_line_id' => null,
             'amount_cents' => max(0, $originAmount - $otherTotal),
         ]);
+
+        foreach ($splits as $split) {
+            if (! in_array((int) $split->id, $kept, true)) {
+                $split->delete();
+            }
+        }
     }
 
     private function earlyRoot(PlanLine $line): PlanLine

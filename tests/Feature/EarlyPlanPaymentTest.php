@@ -420,6 +420,77 @@ class EarlyPlanPaymentTest extends TestCase
         $this->assertSame(3_000, app(PeriodSummary::class)->figures($january)->plannedExpense);
         $this->assertSame(2_000, app(PeriodSummary::class)->figures($february)->plannedExpense);
         $this->assertSame(7_000, app(PeriodSummary::class)->figures($march)->plannedExpense);
+
+        Livewire::actingAs($user)
+            ->withQueryParams(['period' => $march->id])
+            ->test(Dashboard::class)
+            ->call('toggleDetail', $line->id)
+            ->set('operationAmount', '70,00')
+            ->set('operationDate', '11.02.2027')
+            ->set('operationAccountId', $account->id)
+            ->call('addOperation')
+            ->assertHasNoErrors();
+
+        $line->refresh();
+        $januarySplit = PlanLine::query()->where('remainder_line_id', $line->id)->firstOrFail();
+
+        $this->assertSame((int) $february->id, (int) $line->period_id);
+        $this->assertSame(9_000, (int) $line->amount_cents);
+        $this->assertSame(1, PlanLine::query()->where('remainder_line_id', $line->id)->count());
+        $this->assertSame((int) $january->id, (int) $januarySplit->period_id);
+        $this->assertSame(3_000, (int) $januarySplit->amount_cents);
+        $this->assertSame(0, $february->planLines()->where('remainder_line_id', $line->id)->count());
+        $this->assertSame(0, $march->planLines()->where('title', 'Налог на недвижимость')->count());
+        $this->assertSame(3_000, app(PeriodSummary::class)->figures($january)->plannedExpense);
+        $this->assertSame(9_000, app(PeriodSummary::class)->figures($february)->plannedExpense);
+        $this->assertSame(9_000, app(PeriodSummary::class)->figures($february)->actualExpense);
+        $this->assertSame(0, app(PeriodSummary::class)->figures($march)->plannedExpense);
+    }
+
+    public function test_saving_the_contract_after_a_multi_month_early_payment_updates_the_earlier_split(): void
+    {
+        [$user, $household, $account, $march, $line, $object] = $this->marchTax(withObject: true);
+        $january = app(PeriodGenerator::class)->periodFor($household, CarbonImmutable::parse('2027-01-10'));
+        $contract = PropertyContract::query()->where('property_object_id', $object->id)->firstOrFail();
+        $this->travelTo(CarbonImmutable::parse('2027-01-10 12:00:00', 'Europe/Riga'));
+
+        Livewire::actingAs($user)
+            ->withQueryParams(['period' => $march->id])
+            ->test(Dashboard::class)
+            ->call('toggleDetail', $line->id)
+            ->set('operationAmount', '30,00')
+            ->set('operationDate', '10.01.2027')
+            ->set('operationAccountId', $account->id)
+            ->call('addOperation')
+            ->assertHasNoErrors();
+
+        $this->travelTo(CarbonImmutable::parse('2027-02-10 12:00:00', 'Europe/Riga'));
+
+        Livewire::actingAs($user)
+            ->withQueryParams(['period' => $march->id])
+            ->test(Dashboard::class)
+            ->call('toggleDetail', $line->id)
+            ->set('operationAmount', '90,00')
+            ->set('operationDate', '10.02.2027')
+            ->set('operationAccountId', $account->id)
+            ->call('addOperation')
+            ->assertHasNoErrors();
+
+        Livewire::actingAs($user)
+            ->test(PropertyObjectForm::class, ['propertyObject' => $object->fresh()])
+            ->call('editContract', $contract->id)
+            ->set('contractTitle', 'Налог')
+            ->call('saveContract')
+            ->assertHasNoErrors();
+
+        $split = PlanLine::query()->where('period_id', $january->id)->where('title', 'Налог')->firstOrFail();
+        $payment = Transaction::query()->where('plan_line_id', $split->id)->firstOrFail();
+
+        $this->assertSame('Налог', $split->title);
+        $this->assertSame((int) $line->fresh()->category_id, (int) $split->category_id);
+        $this->assertSame((int) $split->category_id, (int) $payment->category_id);
+        $this->assertSame(3_000, (int) $split->amount_cents);
+        $this->assertSame(0, PlanLine::query()->where('title', 'Налог на недвижимость')->count());
     }
 
     public function test_deleting_a_partial_early_payment_restores_the_march_remainder(): void
