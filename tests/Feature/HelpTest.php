@@ -42,7 +42,8 @@ class HelpTest extends TestCase
             ->assertDontSee('Баланс месяца')
             ->assertSee('Нам должны')
             ->assertSee('Мы должны')
-            ->assertSee('Запас после кредитов')
+            ->assertSee('Кредитоспособность')
+            ->assertDontSee('Запас после кредитов')
             ->assertSee('Референс платежа')
             ->assertSee('Дали в долг')
             ->assertSee('Взяли в долг')
@@ -136,7 +137,7 @@ class HelpTest extends TestCase
             ->assertSee('aria-label="Наверх"', false)
             ->assertSee('Если включено «Комиссия входит в сумму кредита», разовая комиссия прибавляется к финансируемой сумме')
             ->assertDontSee('Если есть запас после кредитов, видно, укладывается ли этот платёж')
-            ->assertSee('Там же видно, какой новый платёж ещё укладывается в запас после кредитов');
+            ->assertSee('Там же видно, какой новый платёж ещё укладывается в кредитоспособность');
 
         $this->get('/register')
             ->assertOk()
@@ -169,6 +170,9 @@ class HelpTest extends TestCase
             ->assertSee('Zīme «i» pie atlikuma rāda, kā šīs summas saskaitās, ar skaitļiem.', false)
             ->assertSee('Zīme «i» pie atlikuma rāda šīs summas kopā, ar skaitļiem.', false)
             ->assertSee('Zīme «i» pie procentiem rāda šo aprēķinu.', false)
+            ->assertSee('Kredītspēja', false)
+            ->assertDontSee('Rezerve pēc kredītiem', false)
+            ->assertSee('kāds jauns maksājums vēl iekļaujas kredītspējā', false)
             ->assertSee('Galvenes labajā pusē ir jautājuma zīme.', false)
             ->assertSee('Galvenes kreisajā pusē ir Family Money logotips un nosaukums.', false)
             ->assertSee('Nospiežot grupu struktūrā, plāns ritina pie šīs izdevumu grupas.', false);
