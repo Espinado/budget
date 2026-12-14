@@ -14,6 +14,8 @@ use App\Services\Budget\PeriodGenerator;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DemoBudgetSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -40,6 +42,7 @@ class DebtPayButtonsTest extends TestCase
 
     public function test_pay_opens_the_amount_field_and_records_a_smaller_part(): void
     {
+        Storage::fake('public');
         [$user, $debt, $line, $account] = $this->schedule();
 
         Livewire::actingAs($user)
@@ -51,13 +54,20 @@ class DebtPayButtonsTest extends TestCase
             ->assertSee('Сумма операции, €')
             ->set('operationAmount', '10,00')
             ->assertSee('Дата')
+            ->assertSee('Примечание')
+            ->assertSee('Чек')
             ->set('operationDate', '15.11.2026')
+            ->set('operationNote', 'Часть платежа')
+            ->set('operationReceipt', UploadedFile::fake()->createWithContent('part.jpg', base64_decode('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAGf/9k=')))
             ->set('payAccountId', $account->id)
             ->call('confirmPay')
             ->assertHasNoErrors();
 
-        $this->assertSame(1, Transaction::query()->where('plan_line_id', $line->id)->count());
-        $this->assertSame(1_000, (int) Transaction::query()->where('plan_line_id', $line->id)->value('amount_cents'));
+        $partial = Transaction::query()->where('plan_line_id', $line->id)->firstOrFail();
+        $this->assertSame(1_000, (int) $partial->amount_cents);
+        $this->assertSame('Часть платежа', $partial->note);
+        $this->assertNotNull($partial->receipt_path);
+        Storage::disk('public')->assertExists($partial->receipt_path);
         $this->assertNull($debt->installments()->where('sequence', 1)->value('paid_transaction_id'));
         $this->assertSame(2_000, $debt->installments()->where('sequence', 1)->firstOrFail()->outstandingCents());
 

@@ -166,6 +166,18 @@
                                 <span class="text-base text-stone-600">{{ __('Дата') }}</span>
                                 <x-date-input wire:model="operationDate" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 text-base outline-none focus:border-tide" />
                             </label>
+                            <label class="block">
+                                <span class="text-base text-stone-600">{{ __('Примечание') }}</span>
+                                <input wire:model="operationNote" autocomplete="off" maxlength="200" placeholder="{{ __('Например, поездка') }}" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 text-base outline-none focus:border-tide {{ $errors->has('operationNote') ? 'field-invalid' : '' }}">
+                            </label>
+                            <label class="block">
+                                <span class="text-base text-stone-600">{{ __('Чек') }}</span>
+                                <input type="file" wire:model="operationReceipt" accept="image/*" capture="environment" class="mt-1 block w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 text-base {{ $errors->has('operationReceipt') ? 'field-invalid' : '' }}">
+                                @error('operationReceipt') <p class="mt-1 text-base text-rose-700">{{ $message }}</p> @enderror
+                                @if ($operationReceipt)
+                                    <img src="{{ $operationReceipt->temporaryUrl() }}" alt="{{ __('Предпросмотр чека') }}" class="mt-2 h-24 w-24 rounded-xl object-cover">
+                                @endif
+                            </label>
                         @endif
                         <label class="block">
                             <span class="text-base text-stone-600">{{ __('Счёт') }}</span>

@@ -272,7 +272,7 @@ class DebtShow extends Component
     {
         $this->paying = false;
         $this->payAccountId = null;
-        $this->reset('operationAmount', 'operationDate', 'operationAccountId', 'paymentNonce');
+        $this->reset('operationAmount', 'operationDate', 'operationAccountId', 'operationNote', 'operationReceipt', 'paymentNonce');
         $this->resetErrorBag();
     }
 
