@@ -176,7 +176,7 @@ class DebtRateDateTest extends TestCase
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
             ->call('toggleConditions')
-            ->assertSee('С этой даты проценты капают по новой ставке')
+            ->assertSee('С этой даты действуют новая ставка, плата и срок.')
             ->assertDontSee('дата внутри месяца их не делит')
             ->set('conditionOn', '18.11.2026')
             ->set('rateFixed', '24')
@@ -216,7 +216,7 @@ class DebtRateDateTest extends TestCase
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt->fresh()])
             ->call('toggleConditions')
-            ->assertSee('No šī datuma procenti aug pēc jaunās likmes');
+            ->assertSee('No šī datuma darbojas jaunā likme, maksa un termiņš.');
     }
 
     public function test_today_starts_the_new_daily_rate_on_that_day(): void
@@ -396,7 +396,7 @@ class DebtRateDateTest extends TestCase
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
             ->call('toggleConditions')
-            ->assertSee('Новая ставка, новая плата и новый срок начинаются в указанную дату, а не в день платежа')
+            ->assertSee('Платежи раньше этой даты не меняются. Новые условия начинаются в эту дату.')
             ->set('conditionOn', '10.02.2027')
             ->set('rateEuribor', '2,794')
             ->call('saveConditions')

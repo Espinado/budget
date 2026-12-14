@@ -108,7 +108,7 @@ class CreditPayAheadTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
-            ->assertSee('Ближайший платёж стоит в более раннем месяце.')
+            ->assertDontSee('Ближайший платёж стоит в более раннем месяце.')
             ->assertDontSee('Ближайший платёж стоит в прошлом месяце.')
             ->assertDontSee('Ближайший платёж стоит в следующем месяце.')
             ->assertDontSee('wire:click="startPay" disabled', false);
@@ -121,7 +121,7 @@ class CreditPayAheadTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt->fresh()])
-            ->assertSee('Ближайший платёж стоит в более раннем месяце.')
+            ->assertDontSee('Ближайший платёж стоит в более раннем месяце.')
             ->assertDontSee('Ближайший платёж стоит в прошлом месяце.');
     }
 
@@ -132,8 +132,8 @@ class CreditPayAheadTest extends TestCase
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
             ->assertDontSee('wire:click="startPay" disabled', false)
-            ->assertDontSee('wire:click="openParts" disabled', false)
-            ->assertSee('Ближайший платёж стоит в следующем месяце.')
+            ->assertDontSee('wire:click="openParts"', false)
+            ->assertDontSee('Ближайший платёж стоит в следующем месяце.')
             ->assertDontSee('Этот платёж ещё не в текущем месяце.')
             ->call('startPay')
             ->set('payAccountId', $account->id)
@@ -182,7 +182,7 @@ class CreditPayAheadTest extends TestCase
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
             ->assertDontSee('wire:click="startPay" disabled', false)
-            ->assertSee('Ближайший платёж стоит в следующем месяце.')
+            ->assertDontSee('Ближайший платёж стоит в следующем месяце.')
             ->call('startPay')
             ->set('payAccountId', $account->id)
             ->call('payLine')

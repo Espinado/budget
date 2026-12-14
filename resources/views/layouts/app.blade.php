@@ -283,22 +283,44 @@
                     trap.focus({ preventScroll: true });
                 }, true);
 
+                const revealField = (field) => {
+                    const header = document.querySelector('header.fm-app-chrome');
+                    const tabBar = document.getElementById('fm-tab-bar');
+                    const headerBox = header ? header.getBoundingClientRect() : null;
+                    const tabBox = tabBar && getComputedStyle(tabBar).display !== 'none' ? tabBar.getBoundingClientRect() : null;
+                    const topPad = (headerBox ? Math.max(0, headerBox.bottom) : 0) + 12;
+                    const bottomPad = (tabBox ? Math.max(0, window.innerHeight - tabBox.top) : 0) + 12;
+                    const rect = field.getBoundingClientRect();
+
+                    if (rect.top < topPad) {
+                        window.scrollBy(0, rect.top - topPad);
+                    } else if (rect.bottom > window.innerHeight - bottomPad) {
+                        window.scrollBy(0, rect.bottom - (window.innerHeight - bottomPad));
+                    }
+                };
+
                 const focusOpenedFields = (el) => {
-                    if (!(el instanceof HTMLElement) || !el.hasAttribute('data-focus-fields')) {
+                    const root = el instanceof HTMLElement
+                        ? (el.hasAttribute('data-focus-fields') ? el : el.querySelector('[data-focus-fields]'))
+                        : null;
+
+                    if (!(root instanceof HTMLElement)) {
                         return;
                     }
 
-                    const field = el.querySelector('input:not([type="hidden"]), textarea, select');
+                    const field = root.querySelector('input:not([type="hidden"]), textarea, select');
 
                     if (!field) {
                         return;
                     }
 
-                    field.focus();
+                    field.focus({ preventScroll: true });
 
                     if (typeof field.select === 'function' && !['date', 'checkbox', 'radio', 'file'].includes(field.type)) {
                         field.select();
                     }
+
+                    requestAnimationFrame(() => revealField(field));
                 };
 
                 const arm = () => {
