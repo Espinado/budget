@@ -299,7 +299,7 @@ class PropertyObjectForm extends Component
             $cents = Money::toCents((string) ($part['amount'] ?? ''));
             $date = $this->parseDate((string) ($part['date'] ?? ''));
 
-            if (($part['amount'] ?? '') === '' && ($part['date'] ?? '') === '') {
+            if (($part['amount'] ?? '') === '') {
                 continue;
             }
 

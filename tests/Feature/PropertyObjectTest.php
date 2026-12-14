@@ -1487,6 +1487,36 @@ class PropertyObjectTest extends TestCase
             ->assertSet('contractParts.1.amount', '32,06');
     }
 
+    public function test_an_unused_contract_part_with_todays_date_does_not_block_save(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-25 12:00:00', 'Europe/Riga'));
+        [$user] = $this->family('Наша');
+
+        Livewire::actingAs($user)
+            ->test(PropertyObjectForm::class)
+            ->set('name', 'Квартира')
+            ->set('kind', 'apartment')
+            ->set('label', 'Бривибас 1')
+            ->call('save')
+            ->assertRedirect();
+
+        $object = PropertyObject::query()->firstOrFail();
+
+        Livewire::actingAs($user)
+            ->test(PropertyObjectForm::class, ['propertyObject' => $object])
+            ->call('openContract')
+            ->set('contractTitle', 'ERGO')
+            ->set('contractParts.0.amount', '10,00')
+            ->call('addContractPart')
+            ->assertSet('contractParts.1.amount', '')
+            ->assertSet('contractParts.1.date', '2026-11-25')
+            ->call('saveContract')
+            ->assertHasNoErrors();
+
+        $this->assertSame(1, PlanLine::query()->where('title', 'ERGO')->count());
+        $this->assertSame('2026-11-25', PlanLine::query()->where('title', 'ERGO')->firstOrFail()->expected_on->toDateString());
+    }
+
     public function test_the_contract_being_edited_leaves_the_list_until_cancel_or_save(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-11-25 12:00:00', 'Europe/Riga'));
