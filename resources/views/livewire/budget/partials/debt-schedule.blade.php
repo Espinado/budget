@@ -1,7 +1,22 @@
 @php
     $scheduleRows = [];
+    $schedulePreview = $schedulePreview ?? null;
 
-    if ($dailyPosition) {
+    if ($schedulePreview !== null) {
+        foreach ($schedulePreview as $index => $row) {
+            $scheduleRows[] = [
+                'upcoming' => $index === 0 || ! empty($row['upcoming']),
+                'due_on' => $row['due_on'] ?? null,
+                'principal_before_cents' => (int) $row['principal_before_cents'],
+                'principal_cents' => (int) $row['principal_cents'],
+                'interest_cents' => (int) $row['interest_cents'],
+                'fee_cents' => (int) $row['fee_cents'] + (int) ($row['other_cents'] ?? 0),
+                'payment_cents' => (int) $row['total_cents'],
+                'paid_cents' => 0,
+                'total_cents' => (int) $row['total_cents'],
+            ];
+        }
+    } elseif ($dailyPosition) {
         foreach ($forecast as $index => $row) {
             $scheduleRows[] = [
                 'upcoming' => $index === 0,

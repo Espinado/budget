@@ -13,6 +13,7 @@ use App\Services\Budget\DebtBook;
 use App\Services\Budget\PeriodGenerator;
 use App\Support\CreditCalculator;
 use App\Support\DailyInterest;
+use App\Support\EarlyPayoff;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DemoBudgetSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -195,6 +196,7 @@ class DailyDebtInterestTest extends TestCase
         $beforeCash = (int) $cash->fresh()->balance_cents;
         $periods = app(PeriodGenerator::class);
         $periods->record($household, $credit, CashflowType::Expense, 5_000, CarbonImmutable::parse('2026-11-11'), null, $line, $user->id, $cash);
+        app(EarlyPayoff::class)->rememberEffect($debt, EarlyPayoff::EFFECT_PAYMENT);
         $extra = $periods->record($household, $credit, CashflowType::Expense, 6_000, CarbonImmutable::parse('2026-11-11'), null, $line, $user->id, $cash);
 
         $debt->refresh();

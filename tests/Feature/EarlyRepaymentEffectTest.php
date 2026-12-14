@@ -27,7 +27,7 @@ class EarlyRepaymentEffectTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_the_default_early_choice_lowers_the_payment_and_keeps_the_term(): void
+    public function test_the_default_early_choice_shortens_the_term_and_keeps_the_payment(): void
     {
         [$user, $debt, $line, $account] = $this->zeroRateLoan();
         $preview = app(EarlyPayoff::class)->preview(
@@ -37,36 +37,32 @@ class EarlyRepaymentEffectTest extends TestCase
         );
 
         $this->assertTrue($preview['applies']);
-        $this->assertSame(EarlyPayoff::EFFECT_PAYMENT, $preview['effect']);
+        $this->assertSame(EarlyPayoff::EFFECT_TERM, $preview['effect']);
         $this->assertSame(1_000, $preview['principal_cents']);
-        $this->assertSame(2, $preview['months']);
-        $this->assertSame(500, $preview['payment_cents']);
-        $this->assertSame('2027-01-15', $preview['last_on']);
+        $this->assertSame(1, $preview['months']);
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
             ->call('openEarly')
             ->set('operationAmount', '80,00')
-            ->assertSee('Уменьшить платёж')
             ->assertSee('Сократить срок')
-            ->assertSee('5,00 €')
-            ->set('earlyEffect', 'term')
-            ->assertSee('10,00 €')
+            ->assertSee('Уменьшить платёж')
+            ->assertSee('С учётом досрочного взноса')
+            ->assertSee('платёж прежний')
             ->set('earlyEffect', 'payment')
+            ->assertSee('срок прежний')
+            ->set('earlyEffect', 'term')
             ->set('operationDate', '15.11.2026')
             ->set('operationAccountId', $account->id)
             ->call('addOperation')
             ->assertHasNoErrors()
-            ->assertSee('График пересчитан: уменьшен платёж');
+            ->assertSee('График пересчитан: сокращён срок');
 
         $debt->refresh();
         $open = $debt->installments()->where('total_cents', '>', 0)->whereNull('paid_transaction_id')->orderBy('sequence')->get();
 
-        $this->assertCount(2, $open);
+        $this->assertCount(1, $open);
         $this->assertSame($preview['payment_cents'], (int) $open[0]->total_cents);
-        $this->assertSame('2027-01-15', $open[1]->due_on->toDateString());
-        $this->assertSame(1, PlanLine::query()->where('title', $debt->counterparty)->whereDate('expected_on', '2026-12-15')->count());
-        $this->assertSame((int) $open[0]->total_cents, (int) $open[0]->planLine->amount_cents);
         $this->assertSame(1, Transaction::query()->where('plan_line_id', $line->id)->count());
     }
 
@@ -164,7 +160,7 @@ class EarlyRepaymentEffectTest extends TestCase
         $this->assertNull($debt->fresh()->prepay_log);
     }
 
-    public function test_a_plan_overpayment_without_a_choice_lowers_the_payment(): void
+    public function test_a_plan_overpayment_without_a_choice_shortens_the_term(): void
     {
         [$user, $debt, $line, $account] = $this->zeroRateLoan();
         $preview = app(EarlyPayoff::class)->preview(
@@ -182,16 +178,12 @@ class EarlyRepaymentEffectTest extends TestCase
             ->set('operationAccountId', $account->id)
             ->call('addOperation')
             ->assertHasNoErrors()
-            ->assertSee('График пересчитан: уменьшен платёж')
-            ->assertSee('5,00 €')
-            ->assertSee('2 платежа');
+            ->assertSee('График пересчитан: сокращён срок');
 
         $open = $debt->fresh()->installments()->where('total_cents', '>', 0)->whereNull('paid_transaction_id')->orderBy('sequence')->get();
 
-        $this->assertCount(2, $open);
+        $this->assertCount(1, $open);
         $this->assertSame($preview['payment_cents'], (int) $open[0]->total_cents);
-        $this->assertSame('2027-01-15', $open[1]->due_on->toDateString());
-        $this->assertSame(1, PlanLine::query()->where('title', $debt->counterparty)->whereDate('expected_on', '2026-12-15')->count());
         $this->assertSame(1, Transaction::query()->where('plan_line_id', $line->id)->count());
     }
 
@@ -312,6 +304,7 @@ class EarlyRepaymentEffectTest extends TestCase
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
             ->call('openEarly')
+            ->set('earlyEffect', 'payment')
             ->set('operationAmount', $amount)
             ->set('operationDate', '10.11.2026')
             ->set('operationAccountId', $account->id)
@@ -356,6 +349,7 @@ class EarlyRepaymentEffectTest extends TestCase
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt->fresh()])
             ->call('openEarly')
+            ->set('earlyEffect', 'payment')
             ->set('operationAmount', Money::toInput((int) $line->fresh()->amount_cents + $extra))
             ->set('operationDate', '10.11.2026')
             ->set('operationAccountId', $account->id)
@@ -378,6 +372,7 @@ class EarlyRepaymentEffectTest extends TestCase
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
             ->call('openEarly')
+            ->set('earlyEffect', 'payment')
             ->set('operationAmount', Money::toInput((int) $line->amount_cents + 2_000))
             ->set('operationDate', '20.11.2026')
             ->set('operationAccountId', $account->id)
@@ -392,12 +387,14 @@ class EarlyRepaymentEffectTest extends TestCase
     public function test_help_names_the_default_choice_in_russian_and_latvian(): void
     {
         $this->get('/help')
-            ->assertSee('Уменьшить платёж')
+            ->assertSee('Сократить срок')
+            ->assertSee('По умолчанию сокращается срок, платёж остаётся.')
             ->assertSee('Выбор меняется на карточке долга в форме «Досрочно».');
 
         $this->withHeader('Accept-Language', 'lv')
             ->get('/help')
-            ->assertSee('Samazināt maksājumu', false)
+            ->assertSee('Saīsināt termiņu', false)
+            ->assertSee('Pēc noklusējuma saīsinās termiņš, maksājums paliek.', false)
             ->assertSee('Pirms termiņa', false);
 
         app()->setLocale('ru');

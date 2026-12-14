@@ -13,7 +13,7 @@
                     <details class="forecast-tip">
                         <summary aria-label="{{ __('Пояснение: пересчёт после оплаты') }}">i</summary>
                         <div class="forecast-bubble" role="tooltip">
-                            <dl>{{ __('Режим меняется в форме «Досрочно». Пока другой не выбран, действует «Уменьшить платёж».') }}</dl>
+                            <dl>{{ __('Режим меняется в форме «Досрочно». Пока другой не выбран, действует «Сократить срок».') }}</dl>
                         </div>
                     </details>
                 </span>
@@ -232,58 +232,14 @@
                         <p class="mt-2 text-base text-stone-600">{{ __('Итоговую сумму подтверждает счёт банка.') }}</p>
                         @if ($earlyPreview)
                             <p class="mt-2 text-base text-stone-600">{{ __('После платежа остаток основной суммы станет') }} {{ money($earlyPreview['principal_cents']) }}@if ($earlyPreview['closes']). {{ __('Кредит закроется.') }}@elseif (! $earlyPreview['applies'] && ! $earlyPreview['waits']), {{ __('срок сократится на') }} {{ $earlyPreview['months_shorter'] }} {{ __('мес.') }}@endif</p>
-                            @if ($earlyPreview['applies'] && ! $earlyPreview['closes'])
+                            @if (! $earlyPreview['closes'])
                                 <div class="mt-3 grid grid-cols-2 gap-2">
-                                    <button type="button" wire:click="$set('earlyEffect', 'payment')" class="rounded-2xl px-3 py-3 text-base font-medium {{ $earlyEffect === 'payment' ? 'bg-sky-800 text-white' : 'bg-white text-stone-700 ring-1 ring-stone-200' }}">{{ __('Уменьшить платёж') }}</button>
                                     <button type="button" wire:click="$set('earlyEffect', 'term')" class="rounded-2xl px-3 py-3 text-base font-medium {{ $earlyEffect === 'term' ? 'bg-sky-800 text-white' : 'bg-white text-stone-700 ring-1 ring-stone-200' }}">{{ __('Сократить срок') }}</button>
+                                    <button type="button" wire:click="$set('earlyEffect', 'payment')" class="rounded-2xl px-3 py-3 text-base font-medium {{ $earlyEffect === 'payment' ? 'bg-sky-800 text-white' : 'bg-white text-stone-700 ring-1 ring-stone-200' }}">{{ __('Уменьшить платёж') }}</button>
                                 </div>
-                                <p class="mt-2 text-base text-stone-600">{{ $earlyEffect === 'term' ? __('Платёж остаётся, срок короче.') : __('Срок тот же, платёж меньше.') }}</p>
-                                <dl class="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 text-base">
-                                    <dt class="text-stone-600">
-                                        <span class="inline-flex items-center gap-1">
-                                            {{ __('Новый платёж') }}
-                                            <details class="forecast-tip">
-                                                <summary aria-label="{{ __('Пояснение: новый платёж') }}">i</summary>
-                                                <div class="forecast-bubble" role="tooltip">
-                                                    <dl>{{ money($earlyPreview['principal_cents']) }}, {{ $earlyPreview['months'] }} {{ __('платежей') }}, {{ money($earlyPreview['payment_cents']) }}.</dl>
-                                                </div>
-                                            </details>
-                                        </span>
-                                    </dt>
-                                    <dd class="text-right tabular-nums">{{ money($earlyPreview['payment_cents']) }}</dd>
-                                    <dt class="text-stone-600">{{ __('Останется платежей') }}</dt>
-                                    <dd class="text-right tabular-nums">{{ $earlyPreview['months'] }}</dd>
-                                    @if ($earlyPreview['last_on'])
-                                        <dt class="text-stone-600">{{ __('Последний платёж') }}</dt>
-                                        <dd class="text-right tabular-nums">{{ ru_pay_date($earlyPreview['last_on']) }}</dd>
-                                    @endif
-                                    <dt class="text-stone-600">
-                                        <span class="inline-flex items-center gap-1">
-                                            {{ __('Проценты, если платить в срок') }}
-                                            <details class="forecast-tip">
-                                                <summary aria-label="{{ __('Пояснение: экономия процентов') }}">i</summary>
-                                                <div class="forecast-bubble" role="tooltip">
-                                                    <dl>{{ money($earlyPreview['interest_cents']) }} − {{ money($earlyPreview['other_interest_cents']) }} = {{ money($earlyPreview['interest_saved_cents']) }}.</dl>
-                                                </div>
-                                            </details>
-                                        </span>
-                                    </dt>
-                                    <dd class="text-right tabular-nums">{{ money($earlyPreview['interest_cents']) }}</dd>
-                                    <dt class="text-stone-600">{{ __('Экономия против другого выбора') }}</dt>
-                                    <dd class="text-right tabular-nums">{{ money($earlyPreview['interest_saved_cents']) }}</dd>
-                                    <dt class="text-stone-600">
-                                        <span class="inline-flex items-center gap-1">
-                                            {{ __('Остаток, если платить в срок') }}
-                                            <details class="forecast-tip">
-                                                <summary aria-label="{{ __('Пояснение: остаток после оплаты') }}">i</summary>
-                                                <div class="forecast-bubble" role="tooltip">
-                                                    <dl>{{ __('Сумма оставшихся платежей после этой оплаты:') }} {{ money($earlyPreview['balance_cents']) }}.</dl>
-                                                </div>
-                                            </details>
-                                        </span>
-                                    </dt>
-                                    <dd class="text-right tabular-nums">{{ money($earlyPreview['balance_cents']) }}</dd>
-                                </dl>
+                                @if ($earlyChoice)
+                                    <p class="mt-2 text-base text-stone-600">{{ $earlyChoice }}</p>
+                                @endif
                             @endif
                         @endif
                         @if ($payLine)
@@ -335,7 +291,9 @@
 
     <section class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5">
         <h2 class="text-lg font-medium">{{ $dailyPosition ? __('Прогноз') : __('По месяцам') }}</h2>
-        @if ($dailyPosition)
+        @if ($forecastPreview)
+            <p class="mt-2 text-base text-stone-600">{{ __('С учётом досрочного взноса') }}</p>
+        @elseif ($dailyPosition)
             <p class="mt-2 text-base text-stone-600">{{ __('Доля процентов зависит от дня оплаты.') }}</p>
         @endif
         @include('livewire.budget.partials.debt-schedule')
