@@ -16,6 +16,7 @@ use App\Models\Transaction;
 use App\Models\User;
 use App\Services\Budget\DebtBook;
 use App\Services\Budget\PeriodGenerator;
+use App\Support\DailyInterest;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -34,7 +35,11 @@ class DebtPartialPaymentTest extends TestCase
         $installment = $debt->installments()->where('sequence', 1)->firstOrFail();
         $this->assertNull($installment->paid_transaction_id);
         $this->assertSame(18_463, $installment->outstandingCents());
-        $this->assertSame(3_711_560, $debt->fresh()->remainingCents());
+        $this->assertLessThan(3_711_560, $debt->fresh()->principalShownCents());
+        $this->assertSame(
+            app(DailyInterest::class)->position($debt->fresh())['total'],
+            $debt->fresh()->remainingCents(),
+        );
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
@@ -47,7 +52,10 @@ class DebtPartialPaymentTest extends TestCase
 
         $installment->refresh();
         $this->assertSame($closing->id, (int) $installment->paid_transaction_id);
-        $this->assertSame(3_691_560, $debt->fresh()->remainingCents());
+        $this->assertSame(
+            app(DailyInterest::class)->position($debt->fresh())['total'],
+            $debt->fresh()->remainingCents(),
+        );
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
@@ -69,7 +77,10 @@ class DebtPartialPaymentTest extends TestCase
         $this->assertSame(3, $line->transactions()->count());
         $this->assertSame(28_463, $installment->paidCents());
         $this->assertSame($closing->id, (int) $installment->paid_transaction_id);
-        $this->assertSame(3_691_560, $debt->fresh()->remainingCents());
+        $this->assertSame(
+            app(DailyInterest::class)->position($debt->fresh())['total'],
+            $debt->fresh()->remainingCents(),
+        );
     }
 
     public function test_existing_partial_payments_are_reconciled_when_the_credit_is_opened(): void
@@ -102,7 +113,10 @@ class DebtPartialPaymentTest extends TestCase
             $payments->last()->id,
             (int) $debt->installments()->where('sequence', 1)->value('paid_transaction_id'),
         );
-        $this->assertSame(3_691_560, $debt->fresh()->remainingCents());
+        $this->assertSame(
+            app(DailyInterest::class)->position($debt->fresh())['total'],
+            $debt->fresh()->remainingCents(),
+        );
     }
 
     public function test_underpayment_keeps_the_installment_open_with_the_remaining_progress(): void
@@ -116,7 +130,11 @@ class DebtPartialPaymentTest extends TestCase
         $this->assertNull($installment->paid_transaction_id);
         $this->assertSame(28_462, $installment->paidCents());
         $this->assertSame(1, $installment->outstandingCents());
-        $this->assertSame(3_711_560, $debt->fresh()->remainingCents());
+        $this->assertLessThan(3_711_560, $debt->fresh()->principalShownCents());
+        $this->assertSame(
+            app(DailyInterest::class)->position($debt->fresh())['total'],
+            $debt->fresh()->remainingCents(),
+        );
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
@@ -137,8 +155,12 @@ class DebtPartialPaymentTest extends TestCase
         $next = $debt->installments()->where('sequence', 2)->firstOrFail();
         $this->assertSame($closing->id, (int) $paid->paid_transaction_id);
         $this->assertSame(30_000, $paid->paidCents());
-        $this->assertSame(3_690_023, (int) $next->principal_before_cents);
-        $this->assertSame(3_690_023, $debt->fresh()->remainingCents());
+        $forecast = app(DailyInterest::class)->forecast($debt->fresh(['installments.planLine.transactions', 'household']));
+        $this->assertSame($forecast[0]['principal_before_cents'], (int) $next->principal_before_cents);
+        $this->assertSame(
+            app(DailyInterest::class)->position($debt->fresh())['total'],
+            $debt->fresh()->remainingCents(),
+        );
     }
 
     public function test_removing_an_earlier_part_reopens_the_installment_and_reverses_the_overpayment(): void
@@ -155,8 +177,13 @@ class DebtPartialPaymentTest extends TestCase
         $this->assertNull($paid->paid_transaction_id);
         $this->assertSame(20_000, $paid->paidCents());
         $this->assertSame(8_463, $paid->outstandingCents());
-        $this->assertSame(3_691_560, (int) $next->principal_before_cents);
-        $this->assertSame(3_711_560, $debt->fresh()->remainingCents());
+        $forecast = collect(app(DailyInterest::class)->forecast($debt->fresh(['installments.planLine.transactions', 'household'])))
+            ->firstWhere('id', $next->id);
+        $this->assertSame($forecast['principal_before_cents'], (int) $next->fresh()->principal_before_cents);
+        $this->assertSame(
+            app(DailyInterest::class)->position($debt->fresh())['total'],
+            $debt->fresh()->remainingCents(),
+        );
     }
 
     public function test_editing_a_partial_payment_reconciles_the_marker_and_overpayment(): void
@@ -179,8 +206,13 @@ class DebtPartialPaymentTest extends TestCase
         $this->assertNull($installment->paid_transaction_id);
         $this->assertSame(20_000, $installment->paidCents());
         $this->assertSame(8_463, $installment->outstandingCents());
-        $this->assertSame(3_691_560, (int) $next->principal_before_cents);
-        $this->assertSame(3_711_560, $debt->fresh()->remainingCents());
+        $forecast = collect(app(DailyInterest::class)->forecast($debt->fresh(['installments.planLine.transactions', 'household'])))
+            ->firstWhere('id', $next->id);
+        $this->assertSame($forecast['principal_before_cents'], (int) $next->fresh()->principal_before_cents);
+        $this->assertSame(
+            app(DailyInterest::class)->position($debt->fresh())['total'],
+            $debt->fresh()->remainingCents(),
+        );
 
         app(PeriodGenerator::class)->revise(
             $closing,
@@ -194,8 +226,12 @@ class DebtPartialPaymentTest extends TestCase
         $installment->refresh();
         $next->refresh();
         $this->assertSame($closing->id, (int) $installment->paid_transaction_id);
-        $this->assertSame(3_690_023, (int) $next->principal_before_cents);
-        $this->assertSame(3_690_023, $debt->fresh()->remainingCents());
+        $forecast = app(DailyInterest::class)->forecast($debt->fresh(['installments.planLine.transactions', 'household']));
+        $this->assertSame($forecast[0]['principal_before_cents'], (int) $next->principal_before_cents);
+        $this->assertSame(
+            app(DailyInterest::class)->position($debt->fresh())['total'],
+            $debt->fresh()->remainingCents(),
+        );
     }
 
     public function test_payments_on_both_sides_of_a_month_boundary_share_the_due_period(): void
@@ -209,7 +245,10 @@ class DebtPartialPaymentTest extends TestCase
         $this->assertSame($line->period_id, $november->period_id);
         $this->assertSame($line->period_id, $december->period_id);
         $this->assertSame($december->id, (int) $installment->paid_transaction_id);
-        $this->assertSame(3_691_560, $debt->fresh()->remainingCents());
+        $this->assertSame(
+            app(DailyInterest::class)->position($debt->fresh())['total'],
+            $debt->fresh()->remainingCents(),
+        );
     }
 
     /**

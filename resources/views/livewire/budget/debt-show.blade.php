@@ -161,11 +161,11 @@
                             <span class="text-base text-stone-600">{{ __('Сумма операции, €') }}</span>
                             <input wire:model.live="operationAmount" data-money inputmode="decimal" autocomplete="off" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 outline-none focus:border-tide {{ $errors->has('operationAmount') ? 'field-invalid' : '' }}">
                         </label>
+                        <label class="block">
+                            <span class="text-base text-stone-600">{{ __('Дата') }}</span>
+                            <x-date-input wire:model="operationDate" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 text-base outline-none focus:border-tide" />
+                        </label>
                         @if ($payNeedsDate)
-                            <label class="block">
-                                <span class="text-base text-stone-600">{{ __('Дата') }}</span>
-                                <x-date-input wire:model="operationDate" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 text-base outline-none focus:border-tide" />
-                            </label>
                             <label class="block">
                                 <span class="text-base text-stone-600">{{ __('Примечание') }}</span>
                                 <input wire:model="operationNote" autocomplete="off" maxlength="200" placeholder="{{ __('Например, поездка') }}" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 text-base outline-none focus:border-tide {{ $errors->has('operationNote') ? 'field-invalid' : '' }}">

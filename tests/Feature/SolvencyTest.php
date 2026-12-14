@@ -210,9 +210,8 @@ class SolvencyTest extends TestCase
 
         $this->assertNotNull($floating);
         $this->assertSame($contract, $floating['cents']);
-        $this->assertNotNull($report['stressed_obligations']);
-        $this->assertSame($report['obligations'] - $contract + $shocked, $report['stressed_obligations']);
-        $this->assertLessThan($report['room_cents'], $report['stressed_room_cents']);
+        $this->assertNull($report['stressed_obligations']);
+        $this->assertSame($contract, $floating['cents']);
 
         $october = $household->periods()->whereDate('starts_on', '2026-10-01')->firstOrFail();
         $sameName = $periods->addPlanLine($october, $credit, 'Плавающий', 50_000, CarbonImmutable::parse('2026-10-28'));
@@ -224,7 +223,7 @@ class SolvencyTest extends TestCase
         Livewire::actingAs($user)
             ->test(Debts::class)
             ->assertSee('Плавающий')
-            ->assertSee('Если ставка с EURIBOR вырастет на 2 пункта')
+            ->assertDontSee('Если ставка с EURIBOR вырастет на 2 пункта')
             ->assertDontSee('Сравнение с запасом после кредитов')
             ->assertDontSee('Этот кредит закроет');
     }

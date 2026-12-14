@@ -338,7 +338,9 @@ class DebtShow extends Component
             ]);
         }
 
-        $date = $this->paymentDate($line, $periods);
+        $date = $this->operationDate !== ''
+            ? $this->typedDay($this->operationDate, 'pay')
+            : $this->today();
         $this->refuseFactOutsideCurrent($date, 'pay', $periods);
 
         if (! $this->paying) {

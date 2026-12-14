@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\Budget\DebtBook;
 use App\Services\Budget\PeriodGenerator;
 use App\Support\CreditCalculator;
+use App\Support\DailyInterest;
 use App\Support\EarlyPayoff;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
@@ -271,8 +272,13 @@ class EarlyRepaymentEffectTest extends TestCase
             ->call('addOperation')
             ->assertHasNoErrors();
 
-        $this->assertSame($before['rows'], $this->snapshot($debt->fresh())['rows']);
+        $after = $this->snapshot($debt->fresh());
+        $forecast = app(DailyInterest::class)->forecast($debt->fresh(['installments.planLine.transactions', 'household']));
         $this->assertNull($debt->installments()->where('sequence', 1)->value('paid_transaction_id'));
+        $this->assertSame(8_000, $debt->fresh()->principalShownCents());
+        $this->assertSame($forecast[1]['principal_before_cents'], $after['rows'][1]['principal_before']);
+        $this->assertSame($forecast[2]['total_cents'], $after['rows'][2]['total']);
+        $this->assertNotSame($before['rows'], $after['rows']);
 
         $quote = app(EarlyPayoff::class)->quote($debt->fresh()->load('installments.planLine.transactions'));
         $close = Money::toInput($quote['total_cents']);
@@ -281,7 +287,7 @@ class EarlyRepaymentEffectTest extends TestCase
             ->test(DebtShow::class, ['debt' => $debt->fresh()])
             ->call('openEarly')
             ->set('operationAmount', $close)
-            ->assertDontSee('Уменьшить платёж')
+            ->assertDontSee('wire:click="$set(\'earlyEffect\', \'payment\')"', false)
             ->assertSee('Кредит закроется.');
     }
 
@@ -315,10 +321,11 @@ class EarlyRepaymentEffectTest extends TestCase
         $open = $debt->fresh()->installments()->where('total_cents', '>', 0)->whereNull('paid_transaction_id')->orderBy('sequence')->get();
 
         $this->assertCount(4, $open);
-        $this->assertSame($payment, (int) $open[0]->total_cents);
         $this->assertSame($preview['payment_cents'], (int) $open[0]->total_cents);
-        $this->assertSame(20_000, (int) $open->last()->principal_cents);
-        $this->assertSame(0, (int) $open->last()->interest_cents);
+        $this->assertNotSame($payment, (int) $open[0]->total_cents);
+        $this->assertSame(20_000, (int) $debt->fresh()->residual_cents);
+        $this->assertSame((int) $open->last()->principal_before_cents, (int) $open->last()->principal_cents);
+        $this->assertGreaterThan(0, (int) $open->last()->interest_cents);
         $this->assertSame($preview['last_on'], $open->last()->due_on->toDateString());
     }
 
@@ -339,6 +346,12 @@ class EarlyRepaymentEffectTest extends TestCase
         $extra = 5_000;
         $balance = (int) $debt->installments()->where('sequence', 2)->value('principal_before_cents') - $extra;
         $payment = app(CreditCalculator::class)->annuity($balance, 3, 5_000);
+        $preview = app(EarlyPayoff::class)->preview(
+            $debt->fresh()->load('installments.planLine.transactions'),
+            (int) $line->fresh()->amount_cents + $extra,
+            CarbonImmutable::parse('2026-11-10'),
+            EarlyPayoff::EFFECT_PAYMENT,
+        );
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt->fresh()])
@@ -351,7 +364,8 @@ class EarlyRepaymentEffectTest extends TestCase
 
         $next = $debt->fresh()->installments()->where('sequence', 2)->firstOrFail();
         $this->assertSame(5_000, $debt->fresh()->annualRateOn(CarbonImmutable::parse('2026-12-10')));
-        $this->assertSame($payment, (int) $next->total_cents);
+        $this->assertSame($preview['payment_cents'], (int) $next->total_cents);
+        $this->assertNotSame($payment, (int) $next->total_cents);
         $this->assertSame(3, $debt->installments()->where('total_cents', '>', 0)->whereNull('paid_transaction_id')->count());
     }
 

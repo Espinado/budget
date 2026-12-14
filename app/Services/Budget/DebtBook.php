@@ -6,6 +6,7 @@ use App\Enums\AccountRole;
 use App\Enums\CashflowType;
 use App\Enums\DebtDirection;
 use App\Enums\DebtKind;
+use App\Enums\InterestMode;
 use App\Models\Account;
 use App\Models\Category;
 use App\Models\Debt;
@@ -88,6 +89,10 @@ final class DebtBook
             'rate_reset_on' => $rateResetOn?->toDateString(),
             'schedule' => in_array($schedule, ['revolving', 'minimum'], true) ? $schedule : 'fixed',
             'opened_on' => $openedOn?->toDateString(),
+            'interest_mode' => InterestMode::Daily,
+            'principal_cents' => max(0, (int) ($installments[0]['principal_before_cents'] ?? 0)),
+            'accrued_cents' => 0,
+            'interest_through' => ($openedOn ?? $this->firstDue($installments)?->subMonthNoOverflow() ?? CarbonImmutable::now()->startOfDay())->toDateString(),
         ]);
 
         foreach ($installments as $row) {
@@ -117,6 +122,20 @@ final class DebtBook
         return $debt->load('installments');
     }
 
+    /**
+     * @param  list<array{due_on?: string|null}>  $installments
+     */
+    private function firstDue(array $installments): ?CarbonImmutable
+    {
+        foreach ($installments as $row) {
+            if (! empty($row['due_on'])) {
+                return CarbonImmutable::parse($row['due_on'])->startOfDay();
+            }
+        }
+
+        return null;
+    }
+
     public function removeUnpaidPlanLine(Household $household, string $monthStart, string $title, int $cents): string
     {
         $line = PlanLine::query()
@@ -140,7 +159,7 @@ final class DebtBook
         return 'removed';
     }
 
-    public function settle(PlanLine $planLine, Transaction $transaction): void
+    public function settle(PlanLine $planLine, Transaction $transaction, ?int $ignoreTransactionId = null): void
     {
         $installment = DebtInstallment::query()->where('plan_line_id', $planLine->id)->first();
 
@@ -166,7 +185,7 @@ final class DebtBook
             }
 
             if ($debt->usesDailyInterest()) {
-                $this->applyAnotherDaily($installment, $transaction);
+                $this->applyAnotherDaily($installment, $transaction, $ignoreTransactionId);
 
                 return;
             }
@@ -177,7 +196,7 @@ final class DebtBook
         }
 
         if ($debt->usesDailyInterest()) {
-            $this->settleDaily($installment, $transaction);
+            $this->settleDaily($installment, $transaction, $ignoreTransactionId);
 
             return;
         }
@@ -307,20 +326,40 @@ final class DebtBook
 
         if ($debt->usesDailyInterest()) {
             $closed = $this->closesWith($debt, $transaction);
+            $snapshot = $this->dailySnapshot($debt, $transaction);
             $restored = $this->undoPrepay($transaction);
 
             if ($closed) {
                 $installment->update(['paid_transaction_id' => null]);
+                $this->replayDailyPayments($debt->fresh(), $transaction);
 
                 return;
             }
 
-            if ((int) $installment->paid_transaction_id === (int) $transaction->id
+            if ($snapshot !== null) {
+                $debt->fresh()->update($snapshot);
+            } elseif ((int) $installment->paid_transaction_id === (int) $transaction->id
                 || (! $restored && (int) $transaction->plan_line_id === (int) $installment->plan_line_id)) {
                 $this->reopenDaily($debt->fresh(), $installment->fresh(), $transaction);
             } elseif (! $restored) {
                 return;
             }
+
+            $this->forgetDailyPayment($debt->fresh(), $transaction);
+
+            $stillPaid = $installment->planLine === null
+                ? 0
+                : (int) $installment->planLine->transactions()
+                    ->whereKeyNot($transaction->id)
+                    ->sum('amount_cents');
+
+            if ((int) $installment->fresh()->paid_transaction_id === (int) $transaction->id
+                || $stillPaid < (int) $installment->total_cents) {
+                $installment->update(['paid_transaction_id' => null]);
+            }
+
+            $this->replayDailyPayments($debt->fresh(), $transaction);
+            $this->overlayDailyForecast($debt->fresh(['installments.planLine.transactions', 'household']));
 
             return;
         }
@@ -368,11 +407,13 @@ final class DebtBook
 
     public function reconcileSchedulePayments(Debt $debt): void
     {
+        $debt->loadMissing('installments.planLine.transactions');
+
         if ($debt->usesDailyInterest()) {
+            $this->reconcileDailyPayments($debt);
+
             return;
         }
-
-        $debt->loadMissing('installments.planLine.transactions');
 
         foreach ($debt->installments as $installment) {
             if ($installment->paid_transaction_id !== null
@@ -391,6 +432,47 @@ final class DebtBook
 
             if ($transaction !== null) {
                 $this->settle($installment->planLine, $transaction);
+            }
+        }
+    }
+
+    /**
+     * Payments written onto the plan line without settle() are applied once, in date order.
+     * A row whose principal has already moved is left alone, so a second open does not pay twice.
+     */
+    private function reconcileDailyPayments(Debt $debt): void
+    {
+        foreach ($debt->installments as $installment) {
+            if ($installment->paid_transaction_id !== null
+                || (int) $installment->total_cents <= 0
+                || $installment->planLine === null
+                || $installment->paidCents() <= 0) {
+                continue;
+            }
+
+            if ((int) $debt->fresh()->principal_cents !== (int) $installment->principal_before_cents) {
+                continue;
+            }
+
+            $through = $debt->interest_through === null
+                ? null
+                : CarbonImmutable::parse($debt->interest_through)->startOfDay();
+            $transactions = $installment->planLine->transactions
+                ->sortBy([
+                    ['occurred_on', 'asc'],
+                    ['id', 'asc'],
+                ])
+                ->values();
+
+            foreach ($transactions as $transaction) {
+                $paidOn = CarbonImmutable::parse($transaction->occurred_on)->startOfDay();
+
+                if ($through !== null && $paidOn->lessThanOrEqualTo($through)) {
+                    continue;
+                }
+
+                $this->settle($installment->planLine, $transaction);
+                $through = $paidOn;
             }
         }
     }
@@ -694,7 +776,7 @@ final class DebtBook
             }
         }
 
-        $this->writeTermRows($debt, $preview['rows']);
+        $this->writeTermRows($debt, $preview['rows'], $effectiveOn);
 
         $debt->update([
             'annual_rate_bps' => $annualBps,
@@ -1526,7 +1608,7 @@ final class DebtBook
         ]);
     }
 
-    private function settleDaily(DebtInstallment $installment, Transaction $transaction): void
+    private function settleDaily(DebtInstallment $installment, Transaction $transaction, ?int $ignoreTransactionId = null): void
     {
         $debt = $installment->debt()->firstOrFail();
         $asOf = CarbonImmutable::parse($transaction->occurred_on)->startOfDay();
@@ -1535,16 +1617,21 @@ final class DebtBook
         $charges = (int) $installment->fee_cents + (int) $installment->other_cents;
         $planned = (int) $installment->total_cents;
         $scheduledPrincipal = (int) $installment->principal_cents;
-        $previousPaid = max(0, $installment->paidCents() - (int) $transaction->amount_cents);
+        $paidThrough = $this->paidThrough($installment, $transaction, $ignoreTransactionId);
+        $previousPaid = max(0, $paidThrough - (int) $transaction->amount_cents);
         $feeDue = max(0, $charges - $previousPaid);
         $feePaid = min($feeDue, (int) $transaction->amount_cents);
         $applied = max(0, (int) $transaction->amount_cents - $feePaid);
         $split = $interest->applyPayment($position['principal'], $position['accrued'], $applied);
-        $dailyState = $this->dailyState($debt);
-        $covered = $installment->paidCents() >= $planned;
+        $dailyState = [
+            'principal_cents' => $position['principal'],
+            'accrued_cents' => $position['accrued'],
+            'interest_through' => $asOf->toDateString(),
+        ];
+        $covered = $paidThrough >= $planned;
         $closed = $split['principal'] === 0 && $split['accrued'] === 0;
 
-        DB::transaction(function () use ($debt, $installment, $transaction, $split, $asOf, $position, $planned, $scheduledPrincipal, $dailyState, $covered, $closed): void {
+        DB::transaction(function () use ($debt, $installment, $transaction, $split, $asOf, $position, $planned, $scheduledPrincipal, $dailyState, $covered, $closed, $paidThrough): void {
             $debt->update([
                 'principal_cents' => $split['principal'],
                 'accrued_cents' => $split['accrued'],
@@ -1569,13 +1656,43 @@ final class DebtBook
                 ? (int) $debt->installments()->where('sequence', '>', $installment->sequence)->sum('principal_cents')
                 : min(
                     max(0, $split['principal_paid'] - $scheduledPrincipal),
-                    max(0, $installment->paidCents() - $planned),
+                    max(0, $paidThrough - $planned),
                 );
             $this->absorbExtraPrincipal($debt, (int) $installment->sequence, $extraPrincipal, $transaction, true, $dailyState);
         });
+
+        $this->rememberDailyPayment($debt->fresh(), $transaction, $dailyState);
+        $this->overlayDailyForecast($debt->fresh(['installments.planLine.transactions', 'household']));
     }
 
-    private function applyAnotherDaily(DebtInstallment $installment, Transaction $transaction): void
+    /**
+     * Payments already on the line include later ones during a reconcile.
+     * Coverage counts only this payment and the ones before it.
+     */
+    private function paidThrough(DebtInstallment $installment, Transaction $transaction, ?int $ignoreTransactionId = null): int
+    {
+        $installment->loadMissing('planLine.transactions');
+
+        if ($installment->planLine === null) {
+            return (int) $transaction->amount_cents;
+        }
+
+        $paidOn = CarbonImmutable::parse($transaction->occurred_on)->startOfDay();
+
+        return (int) $installment->planLine->transactions
+            ->filter(function (Transaction $row) use ($transaction, $paidOn, $ignoreTransactionId): bool {
+                if ($ignoreTransactionId !== null && (int) $row->id === $ignoreTransactionId) {
+                    return false;
+                }
+
+                $on = CarbonImmutable::parse($row->occurred_on)->startOfDay();
+
+                return $on->lessThan($paidOn) || ($on->equalTo($paidOn) && (int) $row->id <= (int) $transaction->id);
+            })
+            ->sum('amount_cents');
+    }
+
+    private function applyAnotherDaily(DebtInstallment $installment, Transaction $transaction, ?int $ignoreTransactionId = null): void
     {
         $debt = $installment->debt()->firstOrFail();
         $asOf = CarbonImmutable::parse($transaction->occurred_on)->startOfDay();
@@ -1583,7 +1700,11 @@ final class DebtBook
         $position = $interest->position($debt, $asOf);
         $applied = max(0, (int) $transaction->amount_cents);
         $split = $interest->applyPayment($position['principal'], $position['accrued'], $applied);
-        $dailyState = $this->dailyState($debt);
+        $dailyState = [
+            'principal_cents' => $position['principal'],
+            'accrued_cents' => $position['accrued'],
+            'interest_through' => $asOf->toDateString(),
+        ];
 
         DB::transaction(function () use ($debt, $installment, $transaction, $split, $asOf, $dailyState): void {
             $debt->update([
@@ -1593,6 +1714,100 @@ final class DebtBook
             ]);
             $this->absorbExtraPrincipal($debt, (int) $installment->sequence, $split['principal_paid'], $transaction, true, $dailyState);
         });
+
+        $this->rememberDailyPayment($debt->fresh(), $transaction, $dailyState);
+        $this->overlayDailyForecast($debt->fresh(['installments.planLine.transactions', 'household']));
+    }
+
+    /**
+     * @param  array{principal_cents: int, accrued_cents: int, interest_through: ?string}  $before
+     */
+    private function rememberDailyPayment(Debt $debt, Transaction $transaction, array $before): void
+    {
+        $log = $debt->prepay_log ?? [];
+
+        foreach ($log as $index => $item) {
+            if ((int) ($item['transaction_id'] ?? 0) !== (int) $transaction->id) {
+                continue;
+            }
+
+            $log[$index]['daily'] = true;
+            $log[$index]['principal_cents'] = $before['principal_cents'];
+            $log[$index]['accrued_cents'] = $before['accrued_cents'];
+            $log[$index]['interest_through'] = $before['interest_through'];
+            $debt->update(['prepay_log' => $log]);
+
+            return;
+        }
+
+        $log[] = [
+            'transaction_id' => (int) $transaction->id,
+            'daily' => true,
+            'effect' => 'settle',
+            'principal_cents' => $before['principal_cents'],
+            'accrued_cents' => $before['accrued_cents'],
+            'interest_through' => $before['interest_through'],
+            'rows' => [],
+        ];
+        $debt->update(['prepay_log' => $log]);
+    }
+
+    private function forgetDailyPayment(Debt $debt, Transaction $transaction): void
+    {
+        $kept = array_values(array_filter(
+            $debt->prepay_log ?? [],
+            fn (array $item): bool => (int) ($item['transaction_id'] ?? 0) !== (int) $transaction->id,
+        ));
+
+        $debt->update(['prepay_log' => $kept === [] ? null : $kept]);
+    }
+
+    private function replayDailyPayments(Debt $debt, Transaction $except): void
+    {
+        $debt->load(['installments.planLine.transactions']);
+        $exceptOn = CarbonImmutable::parse($except->occurred_on)->startOfDay();
+        $later = [];
+
+        foreach ($debt->installments as $installment) {
+            foreach ($installment->planLine?->transactions ?? [] as $transaction) {
+                if ((int) $transaction->id === (int) $except->id) {
+                    continue;
+                }
+
+                $on = CarbonImmutable::parse($transaction->occurred_on)->startOfDay();
+
+                if ($on->greaterThan($exceptOn) || ($on->equalTo($exceptOn) && (int) $transaction->id > (int) $except->id)) {
+                    $later[] = $transaction;
+                }
+            }
+        }
+
+        usort($later, function (Transaction $left, Transaction $right): int {
+            $byDate = strcmp($left->occurred_on->toDateString(), $right->occurred_on->toDateString());
+
+            return $byDate !== 0 ? $byDate : $left->id <=> $right->id;
+        });
+
+        $kept = [];
+
+        foreach ($debt->fresh()->prepay_log ?? [] as $item) {
+            $id = (int) ($item['transaction_id'] ?? 0);
+            $replayed = collect($later)->contains(fn (Transaction $transaction): bool => (int) $transaction->id === $id);
+
+            if (! $replayed) {
+                $kept[] = $item;
+            }
+        }
+
+        $debt->update(['prepay_log' => $kept === [] ? null : $kept]);
+
+        foreach ($later as $transaction) {
+            $line = PlanLine::query()->find($transaction->plan_line_id);
+
+            if ($line !== null) {
+                $this->settle($line, $transaction->fresh(), (int) $except->id);
+            }
+        }
     }
 
     private function reopenDaily(Debt $debt, DebtInstallment $installment, Transaction $transaction): void
@@ -1703,7 +1918,10 @@ final class DebtBook
         $extra = max(0, $extra);
 
         if ($rows->isNotEmpty() && $extra > 0) {
-            $extra = min($extra, (int) $rows->sum('principal_cents'));
+            $cap = $daily
+                ? (int) $rows->sum('principal_before_cents')
+                : (int) $rows->sum('principal_cents');
+            $extra = min($extra, $cap);
         }
 
         $snapshot = [];
@@ -1755,6 +1973,10 @@ final class DebtBook
             $row->save();
         }
 
+        if ($daily && ! $reduce && (int) $debt->fresh()->principal_cents > 0) {
+            $this->overlayDailyForecast($debt->fresh(['installments.planLine.transactions', 'household']));
+        }
+
         if ($reduce) {
             $asOf = CarbonImmutable::parse($transaction->occurred_on)->startOfDay();
             $next = $debt->installments()->where('sequence', $afterSequence)->first();
@@ -1791,10 +2013,38 @@ final class DebtBook
         return false;
     }
 
+    /**
+     * @return array{principal_cents: int, accrued_cents: int, interest_through: ?string}|null
+     */
+    private function dailySnapshot(Debt $debt, Transaction $transaction): ?array
+    {
+        foreach ($debt->prepay_log ?? [] as $item) {
+            if ((int) ($item['transaction_id'] ?? 0) !== (int) $transaction->id || ! ($item['daily'] ?? false)) {
+                continue;
+            }
+
+            if (! array_key_exists('principal_cents', $item)) {
+                return null;
+            }
+
+            return [
+                'principal_cents' => (int) $item['principal_cents'],
+                'accrued_cents' => (int) ($item['accrued_cents'] ?? 0),
+                'interest_through' => $item['interest_through'] ?? null,
+            ];
+        }
+
+        return null;
+    }
+
     private function prepayCovers(Debt $debt, Transaction $transaction): bool
     {
         foreach ($debt->prepay_log ?? [] as $item) {
-            if ((int) ($item['transaction_id'] ?? 0) === (int) $transaction->id) {
+            if ((int) ($item['transaction_id'] ?? 0) !== (int) $transaction->id) {
+                continue;
+            }
+
+            if (($item['rows'] ?? []) !== [] || isset($item['closed_row'])) {
                 return true;
             }
         }
@@ -1818,11 +2068,11 @@ final class DebtBook
         }
 
         $kept = [];
-        $entry = null;
+        $mine = [];
 
         foreach ($debt->prepay_log ?? [] as $item) {
-            if ((int) ($item['transaction_id'] ?? 0) === (int) $transaction->id && $entry === null) {
-                $entry = $item;
+            if ((int) ($item['transaction_id'] ?? 0) === (int) $transaction->id) {
+                $mine[] = $item;
 
                 continue;
             }
@@ -1830,8 +2080,26 @@ final class DebtBook
             $kept[] = $item;
         }
 
-        if ($entry === null) {
+        if ($mine === []) {
             return false;
+        }
+
+        $entry = $mine[0];
+
+        foreach ($mine as $item) {
+            if (($item['rows'] ?? []) !== [] || isset($item['closed_row'])) {
+                $entry = $item;
+            }
+        }
+
+        foreach ($mine as $item) {
+            if (array_key_exists('principal_cents', $item) && ($item['daily'] ?? false)) {
+                $entry['principal_cents'] = $item['principal_cents'];
+                $entry['accrued_cents'] = $item['accrued_cents'] ?? 0;
+                $entry['interest_through'] = $item['interest_through'] ?? null;
+                $entry['daily'] = true;
+                break;
+            }
         }
 
         if (isset($entry['closed_row']) && is_array($entry['closed_row'])) {
@@ -1890,9 +2158,9 @@ final class DebtBook
         $settlesThis = DebtInstallment::query()->where('paid_transaction_id', $transaction->id)->exists();
         $closed = isset($entry['closed_row']) && is_array($entry['closed_row']);
 
-        if (($entry['daily'] ?? false) && ($closed || ! $settlesThis)) {
+        if (($entry['daily'] ?? false) && array_key_exists('principal_cents', $entry)) {
             $debt->update([
-                'principal_cents' => (int) ($entry['principal_cents'] ?? 0),
+                'principal_cents' => (int) $entry['principal_cents'],
                 'accrued_cents' => (int) ($entry['accrued_cents'] ?? 0),
                 'interest_through' => $entry['interest_through'] ?? null,
             ]);
@@ -2146,7 +2414,7 @@ final class DebtBook
         $rateDay = $open->first()?->due_on === null ? $asOf : CarbonImmutable::parse($open->first()->due_on)->startOfDay();
         $rate = $debt->annualRateOn($rateDay);
         $draft = $debt->usesDailyInterest()
-            ? $this->dailyTermDraft($recast, $open->count(), $rate, (int) $debt->monthly_fee_cents)
+            ? $this->dailyTermDraft($recast, $open->count(), $rate, (int) $debt->monthly_fee_cents, (int) $debt->residual_cents)
             : $this->scheduleTermDraft(
                 $debt,
                 $open->first(),
@@ -2192,6 +2460,43 @@ final class DebtBook
                 'paid' => false,
                 'clear' => false,
             ];
+        }
+
+        if ($debt->usesDailyInterest()) {
+            $forecastDebt = $debt->replicate();
+            $forecastDebt->id = $debt->id;
+            $forecastDebt->principal_cents = max(0, $balance);
+            $forecastDebt->setRelation('installments', $debt->installments->map(function (DebtInstallment $row) use ($rows): DebtInstallment {
+                $copy = $row->replicate();
+                $copy->id = $row->id;
+
+                foreach ($rows as $piece) {
+                    if ((int) $piece['id'] === (int) $row->id) {
+                        $copy->total_cents = (int) $piece['total_cents'];
+                        $copy->fee_cents = (int) $piece['fee_cents'];
+                    }
+                }
+
+                return $copy;
+            }));
+            $forecast = [];
+
+            foreach (app(DailyInterest::class)->forecast($forecastDebt, $asOf) as $piece) {
+                $forecast[(int) $piece['id']] = $piece;
+            }
+
+            foreach ($rows as $index => $piece) {
+                $daily = $forecast[(int) $piece['id']] ?? null;
+
+                if ($daily === null || ! empty($piece['paid'])) {
+                    continue;
+                }
+
+                $rows[$index]['principal_before_cents'] = (int) $daily['principal_before_cents'];
+                $rows[$index]['principal_cents'] = (int) $daily['principal_cents'];
+                $rows[$index]['interest_cents'] = (int) $daily['interest_cents'];
+                $rows[$index]['total_cents'] = (int) $daily['total_cents'];
+            }
         }
 
         return $rows;
@@ -2498,7 +2803,7 @@ final class DebtBook
         }
 
         $draft = $debt->usesDailyInterest()
-            ? $this->dailyTermDraft($balance, $remainingMonths, $annualBps, $fee)
+            ? $this->dailyTermDraft($balance, $remainingMonths, $annualBps, $fee, (int) $debt->residual_cents)
             : $this->scheduleTermDraft($debt, $anchor, $balance, $remainingMonths, $annualBps, $effectiveOn, $fee, $dues);
 
         $rows = [];
@@ -2663,12 +2968,29 @@ final class DebtBook
     /**
      * @return list<array{principal_before_cents: int, principal_cents: int, interest_cents: int, fee_cents: int, other_cents: int, total_cents: int}>
      */
-    private function dailyTermDraft(int $balance, int $remainingMonths, int $annualBps, int $fee): array
+    private function dailyTermDraft(int $balance, int $remainingMonths, int $annualBps, int $fee, int $residualCents = 0): array
     {
-        $payment = app(CreditCalculator::class)->annuity($balance, $remainingMonths, $annualBps);
+        $residual = min(max(0, $residualCents), max(0, $balance));
+        $buyout = $residual > 0 && $remainingMonths > 1;
+        $amortizing = $buyout ? $remainingMonths - 1 : $remainingMonths;
+        $payment = app(CreditCalculator::class)->annuity(max(0, $balance - ($buyout ? $residual : 0)), max(1, $amortizing), $annualBps)
+            + app(CreditCalculator::class)->interest($buyout ? $residual : 0, $annualBps);
         $rows = [];
 
         for ($index = 0; $index < $remainingMonths; $index++) {
+            if ($buyout && $index === $remainingMonths - 1) {
+                $rows[] = [
+                    'principal_before_cents' => $residual,
+                    'principal_cents' => $residual,
+                    'interest_cents' => 0,
+                    'fee_cents' => $fee,
+                    'other_cents' => 0,
+                    'total_cents' => $residual + $fee,
+                ];
+
+                continue;
+            }
+
             $rows[] = [
                 'principal_before_cents' => $balance,
                 'principal_cents' => 0,
@@ -2705,7 +3027,7 @@ final class DebtBook
     /**
      * @param  list<array{id: ?int, sequence: int, due_on: ?string, principal_before_cents: int, principal_cents: int, interest_cents: int, fee_cents: int, other_cents: int, total_cents: int, clear: bool}>  $rows
      */
-    private function writeTermRows(Debt $debt, array $rows): void
+    private function writeTermRows(Debt $debt, array $rows, ?CarbonImmutable $from = null): void
     {
         $debt->loadMissing(['household', 'category', 'installments']);
 
@@ -2745,6 +3067,38 @@ final class DebtBook
 
             $created = $debt->installments()->create($fields + ['sequence' => $piece['sequence']]);
             $this->syncTermPlanLine($debt, $created);
+        }
+
+        if ($debt->usesDailyInterest()) {
+            $this->overlayDailyForecast($debt->fresh(['installments.planLine.transactions', 'household']), $from);
+        }
+    }
+
+    private function overlayDailyForecast(Debt $debt, ?CarbonImmutable $from = null): void
+    {
+        $forecast = app(DailyInterest::class)->forecast($debt);
+
+        foreach ($forecast as $piece) {
+            $row = $debt->installments->firstWhere('id', $piece['id']);
+
+            if (! $row instanceof DebtInstallment || $row->paidCents() > 0 || $row->isPaid()) {
+                continue;
+            }
+
+            if ($from !== null && $row->due_on !== null && $row->due_on->toDateString() < $from->toDateString()) {
+                continue;
+            }
+
+            $row->update([
+                'principal_before_cents' => (int) $piece['principal_before_cents'],
+                'principal_cents' => (int) $piece['principal_cents'],
+                'interest_cents' => (int) $piece['interest_cents'],
+                'total_cents' => (int) $piece['total_cents'],
+            ]);
+
+            if ($row->planLine !== null && ! $row->planLine->transactions()->exists()) {
+                $row->planLine->update(['amount_cents' => (int) $piece['total_cents']]);
+            }
         }
     }
 

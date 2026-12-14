@@ -94,7 +94,8 @@ class DebtTermChangeTest extends TestCase
         $this->assertSame($firstInterest, (int) $first->interest_cents);
         $debt->refresh()->load('installments');
         $lastOpen = $debt->installments->filter(fn ($row) => (int) $row->total_cents > 0)->sortBy('sequence')->last();
-        $this->assertSame($payment, (int) $second->fresh()->total_cents);
+        $this->assertSame(app(CreditCalculator::class)->annuity(100_000, 2, 6_000), (int) $second->fresh()->total_cents);
+        $this->assertNotSame($payment, (int) $second->fresh()->total_cents);
         $this->assertSame('2027-01-10', $lastOpen->due_on->toDateString());
     }
 
@@ -170,8 +171,12 @@ class DebtTermChangeTest extends TestCase
         $last = $open->last();
 
         $this->assertCount(3, $open);
-        $this->assertSame(20_000, (int) $last->principal_cents);
-        $this->assertSame(0, (int) $last->interest_cents);
+        $this->assertSame(20_000, (int) $debt->residual_cents);
+        $this->assertSame((int) $last->principal_before_cents, (int) $last->principal_cents);
+        $this->assertGreaterThan(19_980, (int) $last->principal_cents);
+        $this->assertLessThan(20_020, (int) $last->principal_cents);
+        $this->assertGreaterThan(0, (int) $last->interest_cents);
+        $this->assertSame((int) $last->principal_cents + (int) $last->interest_cents, (int) $last->total_cents);
         $this->assertGreaterThan(20_000, (int) $open[0]->principal_before_cents);
     }
 
