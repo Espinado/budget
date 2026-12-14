@@ -1464,7 +1464,7 @@ class DebtTest extends TestCase
             ->assertSee('После платежа остаток основной суммы станет')
             ->set('operationAmount', '100,00')
             ->assertSee('После платежа остаток основной суммы станет '.Money::format(app(EarlyPayoff::class)->preview($debt->fresh(), 10_000)['principal_cents']))
-            ->assertSee('Строка подождёт, пока сумма дойдёт до платежа.');
+            ->assertDontSee('Строка подождёт, пока сумма дойдёт до платежа.');
 
         $this->assertSame($before, $debt->installments()->where('sequence', 2)->firstOrFail()->only(['principal_before_cents', 'interest_cents', 'total_cents']));
     }

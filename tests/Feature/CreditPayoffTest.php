@@ -74,6 +74,81 @@ class CreditPayoffTest extends TestCase
         $this->assertSame($quote['principal_cents'] + $quote['interest_cents'] + $quote['fee_cents'], $quote['total_cents']);
     }
 
+    public function test_inbank_close_today_is_principal_plus_interest_since_the_last_payment(): void
+    {
+        [$user, $debt] = $this->inbankPaidOn('2026-12-14');
+        $debt->update([
+            'principal_cents' => 42_080,
+            'accrued_cents' => 0,
+            'interest_through' => '2026-12-14',
+        ]);
+        $quote = app(EarlyPayoff::class)->quote($debt->fresh()->load('installments.planLine.transactions', 'household'));
+        $dayInterest = (int) round(42_080 * 12_900 / (1_200_000 * 31));
+
+        $this->assertSame(42_080, $quote['principal_cents']);
+        $this->assertSame('2026-12-14', $quote['from']);
+        $this->assertSame('2026-12-14', $quote['as_of']);
+        $this->assertSame(0, $quote['days']);
+        $this->assertSame(0, $quote['interest_cents']);
+        $this->assertSame(0, $quote['fee_cents']);
+        $this->assertSame(42_080, $quote['total_cents']);
+
+        $later = app(EarlyPayoff::class)->quote($debt->fresh()->load('installments.planLine.transactions', 'household'), CarbonImmutable::parse('2026-12-16'));
+
+        $this->assertSame(42_080, $later['principal_cents']);
+        $this->assertSame(2, $later['days']);
+        $this->assertSame($dayInterest * 2, $later['interest_cents']);
+        $this->assertSame(0, $later['fee_cents']);
+        $this->assertSame(42_080 + $dayInterest * 2, $later['total_cents']);
+    }
+
+    public function test_a_close_before_the_next_due_date_omits_that_row_fee_and_a_close_on_the_due_date_includes_it(): void
+    {
+        [$user, $debt] = $this->inbankPaidOn('2026-12-14');
+        $before = app(EarlyPayoff::class)->quote($debt->fresh()->load('installments.planLine.transactions', 'household'), CarbonImmutable::parse('2027-01-14'));
+        $onDue = app(EarlyPayoff::class)->quote($debt->fresh()->load('installments.planLine.transactions', 'household'), CarbonImmutable::parse('2027-01-15'));
+
+        $this->assertSame(0, $before['fee_cents']);
+        $this->assertSame(490, $onDue['fee_cents']);
+        $this->assertSame($before['principal_cents'] + $before['interest_cents'], $before['total_cents']);
+        $this->assertSame($onDue['principal_cents'] + $onDue['interest_cents'] + 490, $onDue['total_cents']);
+    }
+
+    public function test_changing_the_early_date_recalculates_the_close_quote(): void
+    {
+        [$user, $debt] = $this->inbankPaidOn('2026-12-14');
+        $loaded = $debt->fresh()->load('installments.planLine.transactions', 'household');
+        $today = app(EarlyPayoff::class)->quote($loaded, CarbonImmutable::parse('2026-12-14'));
+        $later = app(EarlyPayoff::class)->quote($loaded, CarbonImmutable::parse('2026-12-20'));
+        $due = app(EarlyPayoff::class)->quote($loaded, CarbonImmutable::parse('2027-01-15'));
+
+        $this->assertNotSame($today['interest_cents'], $later['interest_cents']);
+        $this->assertSame(0, $today['fee_cents']);
+        $this->assertSame(490, $due['fee_cents']);
+
+        Livewire::actingAs($user)
+            ->test(DebtShow::class, ['debt' => $debt->fresh()])
+            ->call('openEarly')
+            ->assertSee(Money::format($today['principal_cents']))
+            ->assertSee(Money::format($today['interest_cents']))
+            ->assertSee(Money::format($today['total_cents']))
+            ->assertSee($today['days'].' дн.')
+            ->assertDontSee('Плата текущей строки')
+            ->assertSee('Итоговую сумму подтверждает счёт банка.')
+            ->assertDontSee('Строка подождёт, пока сумма дойдёт до платежа.')
+            ->set('operationDate', '20.12.2026')
+            ->assertSet('operationAmount', Money::toInput($later['total_cents']))
+            ->assertSee(Money::format($later['principal_cents']))
+            ->assertSee(Money::format($later['interest_cents']))
+            ->assertSee(Money::format($later['total_cents']))
+            ->assertSee($later['days'].' дн.')
+            ->set('operationDate', '15.01.2027')
+            ->assertSee('Плата текущей строки')
+            ->assertSee(Money::format($due['fee_cents']))
+            ->assertSee(Money::format($due['interest_cents']))
+            ->assertSee(Money::format($due['total_cents']));
+    }
+
     public function test_close_amount_does_not_exceed_the_remaining_schedule_payments(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-13 12:00:00', 'Europe/Riga'));
@@ -290,8 +365,8 @@ class CreditPayoffTest extends TestCase
         );
         $quote = app(EarlyPayoff::class)->quote($debt->fresh());
 
-        $this->assertSame(490, $quote['fee_cents']);
-        $this->assertSame(69_623, $quote['total_cents']);
+        $this->assertSame(0, $quote['fee_cents']);
+        $this->assertSame(69_133, $quote['total_cents']);
 
         $this->recordEarly($user, $debt, $account, '5,00', '13.12.2026');
 
@@ -663,9 +738,28 @@ class CreditPayoffTest extends TestCase
     /**
      * @return array{0: User, 1: Debt, 2: Account}
      */
+    private function inbankPaidOn(string $paidOn): array
+    {
+        $this->travelTo(CarbonImmutable::parse($paidOn.' 12:00:00', 'Europe/Riga'));
+
+        return $this->placeInbank($paidOn);
+    }
+
+    /**
+     * @return array{0: User, 1: Debt, 2: Account}
+     */
     private function inbankReadyToClose(string $paidOn = '2026-12-15'): array
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-13 12:00:00', 'Europe/Riga'));
+
+        return $this->placeInbank($paidOn);
+    }
+
+    /**
+     * @return array{0: User, 1: Debt, 2: Account}
+     */
+    private function placeInbank(string $paidOn): array
+    {
         [$user, $household, $category, $account] = $this->household();
         $debt = app(DebtBook::class)->place(
             $household,

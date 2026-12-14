@@ -229,8 +229,9 @@
                         @if ($early['capped'])
                             <p class="mt-2 text-base text-stone-600">{{ __('Итого не больше оставшихся платежей:') }} {{ money($early['schedule_left_cents']) }}.</p>
                         @endif
+                        <p class="mt-2 text-base text-stone-600">{{ __('Итоговую сумму подтверждает счёт банка.') }}</p>
                         @if ($earlyPreview)
-                            <p class="mt-2 text-base text-stone-600">{{ __('После платежа остаток основной суммы станет') }} {{ money($earlyPreview['principal_cents']) }}@if ($earlyPreview['waits']). {{ __('Строка подождёт, пока сумма дойдёт до платежа.') }}@elseif ($earlyPreview['closes']). {{ __('Кредит закроется.') }}@elseif (! $earlyPreview['applies']), {{ __('срок сократится на') }} {{ $earlyPreview['months_shorter'] }} {{ __('мес.') }}@endif</p>
+                            <p class="mt-2 text-base text-stone-600">{{ __('После платежа остаток основной суммы станет') }} {{ money($earlyPreview['principal_cents']) }}@if ($earlyPreview['closes']). {{ __('Кредит закроется.') }}@elseif (! $earlyPreview['applies'] && ! $earlyPreview['waits']), {{ __('срок сократится на') }} {{ $earlyPreview['months_shorter'] }} {{ __('мес.') }}@endif</p>
                             @if ($earlyPreview['applies'] && ! $earlyPreview['closes'])
                                 <div class="mt-3 grid grid-cols-2 gap-2">
                                     <button type="button" wire:click="$set('earlyEffect', 'payment')" class="rounded-2xl px-3 py-3 text-base font-medium {{ $earlyEffect === 'payment' ? 'bg-sky-800 text-white' : 'bg-white text-stone-700 ring-1 ring-stone-200' }}">{{ __('Уменьшить платёж') }}</button>

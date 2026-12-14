@@ -9,13 +9,14 @@ use App\Services\Budget\DebtBook;
 use Carbon\CarbonImmutable;
 
 /**
- * Quote for paying a credit off today. This only displays an amount.
+ * Quote for paying a credit off on a chosen closing date. This only displays an amount.
  * Recording a payment still uses the existing fact flow and does not rewrite the schedule from this quote.
  *
- * Schedule credits store a monthly interest figure, rate/12, and the contract day basis is not stored.
- * The existing one-payment day formula in DebtBook is actual days over 360:
- * round(principal × annual thousandths × days / 36_000_000).
- * The minimum schedule uses 365. This quote uses 360 and is marked approximate.
+ * Daily credits use the Creditea day basis: principal × (annual rate / 12) / days in that month,
+ * for each day after the last payment date through the closing date.
+ * A monthly fee, issuance fee, or other row charge is included only when that row's due date
+ * is on or before the closing date. The data model has no rule that a not-yet-due period fee is payable on close.
+ * Leasing residual stays in the remaining principal. It is not added again as a fee.
  */
 final class EarlyPayoff
 {
@@ -551,28 +552,28 @@ final class EarlyPayoff
     }
 
     /**
-     * The monthly fee belongs to its installment. Before that installment's date
-     * the fee is not yet due, so a close quote does not add it.
+     * Include unpaid row charges only when that row is due on or before the closing date.
+     * A closing day before the next installment does not take that installment's monthly fee.
+     * The same rule covers bank credit and leasing. Residual principal is not a fee.
      */
     private function unpaidFee(Debt $debt, CarbonImmutable $asOf, ?Transaction $ignore = null): int
     {
-        $next = $this->next($debt, $ignore);
+        $fee = 0;
 
-        if ($next === null) {
-            return 0;
+        foreach ($debt->installments as $row) {
+            if ((int) $row->total_cents <= 0 || $this->covered($row, $ignore) || $row->due_on === null) {
+                continue;
+            }
+
+            if (CarbonImmutable::parse($row->due_on)->startOfDay()->greaterThan($asOf)) {
+                continue;
+            }
+
+            $charges = (int) $row->fee_cents + (int) $row->other_cents;
+            $fee += max(0, $charges - $this->paidCents($row, $ignore));
         }
 
-        $scheduleFeeNotYetDue = ! $debt->usesDailyInterest()
-            && $next->due_on !== null
-            && CarbonImmutable::parse($next->due_on)->startOfDay()->greaterThan($asOf);
-
-        if ($scheduleFeeNotYetDue) {
-            return 0;
-        }
-
-        $charges = (int) $next->fee_cents + (int) $next->other_cents;
-
-        return max(0, $charges - $this->paidCents($next, $ignore));
+        return $fee;
     }
 
     private function scheduleLeft(Debt $debt, ?Transaction $ignore = null): int
