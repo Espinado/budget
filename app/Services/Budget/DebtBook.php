@@ -1789,10 +1789,21 @@ final class DebtBook
         });
 
         $kept = [];
+        $effects = [];
+        $snapshots = [];
 
         foreach ($debt->fresh()->prepay_log ?? [] as $item) {
             $id = (int) ($item['transaction_id'] ?? 0);
             $replayed = collect($later)->contains(fn (Transaction $transaction): bool => (int) $transaction->id === $id);
+            $effect = $item['effect'] ?? null;
+
+            if ($replayed && ($item['rows'] ?? []) !== []) {
+                $snapshots[$id] = $item['rows'];
+            }
+
+            if ($replayed && ($item['rows'] ?? []) !== [] && ($effect === EarlyPayoff::EFFECT_PAYMENT || $effect === EarlyPayoff::EFFECT_TERM)) {
+                $effects[$id] = $effect;
+            }
 
             if (! $replayed) {
                 $kept[] = $item;
@@ -1804,10 +1815,65 @@ final class DebtBook
         foreach ($later as $transaction) {
             $line = PlanLine::query()->find($transaction->plan_line_id);
 
-            if ($line !== null) {
-                $this->settle($line, $transaction->fresh(), (int) $except->id);
+            if ($line === null) {
+                continue;
+            }
+
+            foreach ($snapshots[(int) $transaction->id] ?? [] as $snap) {
+                $row = DebtInstallment::query()->find($snap['id'] ?? 0);
+
+                if ($row === null) {
+                    continue;
+                }
+
+                $row->update([
+                    'principal_before_cents' => (int) $snap['principal_before_cents'],
+                    'principal_cents' => (int) $snap['principal_cents'],
+                    'interest_cents' => (int) $snap['interest_cents'],
+                    'other_cents' => (int) $snap['other_cents'],
+                    'fee_cents' => (int) $snap['fee_cents'],
+                    'total_cents' => (int) $snap['total_cents'],
+                ]);
+
+                if ($row->plan_line_id !== null) {
+                    PlanLine::query()
+                        ->whereKey($row->plan_line_id)
+                        ->whereDoesntHave('transactions')
+                        ->update(['amount_cents' => (int) $snap['total_cents']]);
+                }
+            }
+
+            $this->settle($line, $transaction->fresh(), (int) $except->id);
+            $effect = $effects[(int) $transaction->id] ?? null;
+
+            if ($effect === null) {
+                continue;
+            }
+
+            $credit = $debt->fresh(['installments.planLine.transactions', 'household']);
+            app(EarlyPayoff::class)->rememberEffect($credit, $effect);
+            $this->applyEarlyRemainder($credit, $transaction->fresh(), $effect);
+        }
+    }
+
+    /**
+     * The schedule choice saved with an early payment that rewrote later rows.
+     */
+    public function storedEarlyEffect(Debt $debt, Transaction $transaction): ?string
+    {
+        foreach ($debt->prepay_log ?? [] as $item) {
+            $effect = $item['effect'] ?? null;
+
+            if ((int) ($item['transaction_id'] ?? 0) !== (int) $transaction->id || ($item['rows'] ?? []) === []) {
+                continue;
+            }
+
+            if ($effect === EarlyPayoff::EFFECT_PAYMENT || $effect === EarlyPayoff::EFFECT_TERM) {
+                return $effect;
             }
         }
+
+        return null;
     }
 
     private function reopenDaily(Debt $debt, DebtInstallment $installment, Transaction $transaction): void
@@ -3260,7 +3326,14 @@ final class DebtBook
 
             $stored = $debt->installments->firstWhere('id', $row->id);
 
-            if ($stored === null || (int) $stored->total_cents === (int) $row->total_cents) {
+            if ($stored === null) {
+                continue;
+            }
+
+            $savedTotal = (int) $stored->getOriginal('total_cents');
+            $savedFee = (int) $stored->getOriginal('fee_cents');
+
+            if ($savedTotal === (int) $row->total_cents && $savedFee === (int) $row->fee_cents) {
                 continue;
             }
 

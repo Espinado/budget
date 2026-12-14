@@ -6,6 +6,7 @@ use App\Enums\CashflowType;
 use App\Models\Account;
 use App\Models\BudgetPeriod;
 use App\Models\Category;
+use App\Models\Debt;
 use App\Models\DebtInstallment;
 use App\Models\Household;
 use App\Models\PlanLine;
@@ -430,6 +431,15 @@ final class PeriodGenerator
         ?Account $account,
     ): Transaction {
         $debts = app(DebtBook::class);
+        $earlyEffect = null;
+        $credit = $transaction->plan_line_id === null
+            ? null
+            : DebtInstallment::query()->where('plan_line_id', $transaction->plan_line_id)->first()?->debt;
+
+        if ($credit instanceof Debt) {
+            $earlyEffect = $debts->storedEarlyEffect($credit, $transaction);
+        }
+
         $debts->reopen($transaction);
 
         $period = $this->periodFor($transaction->household, $date);
@@ -498,6 +508,19 @@ final class PeriodGenerator
 
             if ($planLine !== null) {
                 $debts->settle($planLine, $transaction);
+
+                if ($earlyEffect !== null) {
+                    $revised = DebtInstallment::query()->where('plan_line_id', $planLine->id)->first()?->debt;
+
+                    if ($revised instanceof Debt) {
+                        app(EarlyPayoff::class)->rememberEffect($revised, $earlyEffect);
+                        $debts->applyEarlyRemainder(
+                            $revised->fresh(['installments.planLine.transactions', 'household']),
+                            $transaction,
+                            $earlyEffect,
+                        );
+                    }
+                }
             }
         }
 

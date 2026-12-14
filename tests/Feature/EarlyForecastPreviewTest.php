@@ -4,11 +4,14 @@ namespace Tests\Feature;
 
 use App\Enums\DebtDirection;
 use App\Enums\InterestMode;
+use App\Livewire\Budget\Dashboard;
 use App\Livewire\Budget\DebtShow;
 use App\Models\Account;
 use App\Models\Debt;
+use App\Models\Transaction;
 use App\Models\User;
 use App\Services\Budget\DebtBook;
+use App\Services\Budget\PeriodGenerator;
 use App\Support\DailyInterest;
 use App\Support\EarlyPayoff;
 use App\Support\Money;
@@ -97,6 +100,43 @@ class EarlyForecastPreviewTest extends TestCase
             $saved = app(DailyInterest::class)->forecast($debt->fresh(['installments.planLine.transactions', 'household']), CarbonImmutable::parse('2026-11-20'));
             $this->assertSame($payment[0]['principal_before_cents'], $saved[0]['principal_before_cents'], $name);
             $this->assertSame(count($payment), count($saved), $name);
+            $this->assertSame(array_column($payment, 'total_cents'), array_column($saved, 'total_cents'), $name);
+
+            [$user, $termDebt, $termAccount] = $this->dailyCredit($name.' срок', $schedule, $rate, $residual, $euribor);
+            $termLoaded = $termDebt->fresh()->load(['installments.planLine.transactions', 'household']);
+            $termPreview = app(DebtBook::class)->previewEarlyForecast($termLoaded, 2_000, CarbonImmutable::parse('2026-11-20'), EarlyPayoff::EFFECT_TERM);
+            $covered = (int) $termLoaded->installments->firstWhere('sequence', 1)->total_cents + 2_000;
+            $coveredTerm = app(DebtBook::class)->previewEarlyForecast($termLoaded, $covered, CarbonImmutable::parse('2026-11-20'), EarlyPayoff::EFFECT_TERM);
+            $coveredPayment = app(DebtBook::class)->previewEarlyForecast($termLoaded, $covered, CarbonImmutable::parse('2026-11-20'), EarlyPayoff::EFFECT_PAYMENT);
+
+            Livewire::actingAs($user)
+                ->test(DebtShow::class, ['debt' => $termDebt])
+                ->call('openEarly')
+                ->set('operationAmount', '20,00')
+                ->set('earlyEffect', 'term')
+                ->set('operationDate', '20.11.2026')
+                ->set('operationAccountId', $termAccount->id)
+                ->call('addOperation')
+                ->assertHasNoErrors();
+
+            $termSaved = app(DailyInterest::class)->forecast($termDebt->fresh(['installments.planLine.transactions', 'household']), CarbonImmutable::parse('2026-11-20'));
+            $this->assertSame(array_column($termPreview, 'total_cents'), array_column($termSaved, 'total_cents'), $name.' term');
+
+            foreach ([['term', EarlyPayoff::EFFECT_TERM, $coveredTerm], ['payment', EarlyPayoff::EFFECT_PAYMENT, $coveredPayment]] as [$label, $effect, $preview]) {
+                [$user, $coveredDebt, $coveredAccount] = $this->dailyCredit($name.' '.$label.' covered', $schedule, $rate, $residual, $euribor);
+                Livewire::actingAs($user)
+                    ->test(DebtShow::class, ['debt' => $coveredDebt])
+                    ->call('openEarly')
+                    ->set('operationAmount', Money::toInput($covered))
+                    ->set('earlyEffect', $effect)
+                    ->set('operationDate', '20.11.2026')
+                    ->set('operationAccountId', $coveredAccount->id)
+                    ->call('addOperation')
+                    ->assertHasNoErrors();
+
+                $coveredSaved = app(DailyInterest::class)->forecast($coveredDebt->fresh(['installments.planLine.transactions', 'household']), CarbonImmutable::parse('2026-11-20'));
+                $this->assertSame(array_column($preview, 'total_cents'), array_column($coveredSaved, 'total_cents'), $name.' '.$label.' covered');
+            }
         }
     }
 
@@ -168,6 +208,107 @@ class EarlyForecastPreviewTest extends TestCase
 
         $saved = $debt->fresh()->installments()->where('total_cents', '>', 0)->whereNull('paid_transaction_id')->orderBy('sequence')->get();
         $this->assertSame(array_column($payment, 'total_cents'), $saved->pluck('total_cents')->map(fn ($cents) => (int) $cents)->all());
+    }
+
+    public function test_editing_an_open_early_payment_keeps_the_reduced_later_payment(): void
+    {
+        [$user, $debt, $account] = $this->dailyCredit('Правка', 'fixed', 12_000);
+        $line = $debt->installments()->where('sequence', 1)->firstOrFail()->planLine;
+        $before = app(DailyInterest::class)->forecast($debt->fresh(['installments.planLine.transactions', 'household']), CarbonImmutable::parse('2026-11-20'));
+
+        Livewire::actingAs($user)
+            ->test(DebtShow::class, ['debt' => $debt])
+            ->call('openEarly')
+            ->set('earlyEffect', 'payment')
+            ->set('operationAmount', '200,00')
+            ->set('operationDate', '20.11.2026')
+            ->set('operationAccountId', $account->id)
+            ->call('addOperation')
+            ->assertHasNoErrors();
+
+        $payment = Transaction::query()->where('plan_line_id', $line->id)->firstOrFail();
+
+        Livewire::actingAs($user)
+            ->withQueryParams(['period' => $line->period_id])
+            ->test(Dashboard::class)
+            ->call('editTransaction', $payment->id)
+            ->set('editAmount', '201,00')
+            ->set('editDate', '20.11.2026')
+            ->set('editCategoryId', $line->category_id)
+            ->set('editAccountId', $account->id)
+            ->call('saveEditedTransaction')
+            ->assertHasNoErrors();
+
+        [, $fresh, $freshAccount] = $this->dailyCredit('Правка заново', 'fixed', 12_000);
+        Livewire::actingAs($user)
+            ->test(DebtShow::class, ['debt' => $fresh])
+            ->call('openEarly')
+            ->set('earlyEffect', 'payment')
+            ->set('operationAmount', '201,00')
+            ->set('operationDate', '20.11.2026')
+            ->set('operationAccountId', $freshAccount->id)
+            ->call('addOperation')
+            ->assertHasNoErrors();
+
+        $edited = app(DailyInterest::class)->forecast($debt->fresh(['installments.planLine.transactions', 'household']), CarbonImmutable::parse('2026-11-20'));
+        $recorded = app(DailyInterest::class)->forecast($fresh->fresh(['installments.planLine.transactions', 'household']), CarbonImmutable::parse('2026-11-20'));
+
+        $this->assertSame(20_100, (int) $payment->fresh()->amount_cents);
+        $this->assertNull($debt->installments()->where('sequence', 1)->value('paid_transaction_id'));
+        $this->assertSame(array_column($recorded, 'total_cents'), array_column($edited, 'total_cents'));
+        $this->assertNotSame(array_column($before, 'total_cents'), array_column($edited, 'total_cents'));
+    }
+
+    public function test_replaying_a_later_open_early_payment_keeps_the_chosen_schedule(): void
+    {
+        [$user, $debt, $account] = $this->dailyCredit('Повтор', 'revolving', 38_400);
+        $line = $debt->installments()->where('sequence', 1)->firstOrFail()->planLine;
+        $before = app(DailyInterest::class)->forecast($debt->fresh(['installments.planLine.transactions', 'household']), CarbonImmutable::parse('2026-11-20'));
+        $household = $user->currentHousehold();
+
+        app(PeriodGenerator::class)->record(
+            $household,
+            $line->category,
+            $line->category->type,
+            1_000,
+            CarbonImmutable::parse('2026-11-20'),
+            null,
+            $line,
+            $user->id,
+            $account,
+        );
+
+        Livewire::actingAs($user)
+            ->test(DebtShow::class, ['debt' => $debt->fresh()])
+            ->call('openEarly')
+            ->set('earlyEffect', 'payment')
+            ->set('operationAmount', '200,00')
+            ->set('operationDate', '20.11.2026')
+            ->set('operationAccountId', $account->id)
+            ->call('addOperation')
+            ->assertHasNoErrors();
+
+        $first = Transaction::query()->where('plan_line_id', $line->id)->orderBy('id')->firstOrFail();
+        app(DebtBook::class)->reopen($first);
+        $first->delete();
+
+        [, $fresh, $freshAccount] = $this->dailyCredit('Повтор заново', 'revolving', 38_400);
+        Livewire::actingAs($user)
+            ->test(DebtShow::class, ['debt' => $fresh])
+            ->call('openEarly')
+            ->set('earlyEffect', 'payment')
+            ->set('operationAmount', '200,00')
+            ->set('operationDate', '20.11.2026')
+            ->set('operationAccountId', $freshAccount->id)
+            ->call('addOperation')
+            ->assertHasNoErrors();
+
+        $replayed = app(DailyInterest::class)->forecast($debt->fresh(['installments.planLine.transactions', 'household']), CarbonImmutable::parse('2026-11-20'));
+        $recorded = app(DailyInterest::class)->forecast($fresh->fresh(['installments.planLine.transactions', 'household']), CarbonImmutable::parse('2026-11-20'));
+
+        $this->assertSame(array_column($recorded, 'total_cents'), array_column($replayed, 'total_cents'));
+        $this->assertNotSame(array_column($before, 'total_cents'), array_column($replayed, 'total_cents'));
+        $this->assertNull($debt->installments()->where('sequence', 1)->value('paid_transaction_id'));
     }
 
     public function test_the_latvian_preview_names_the_early_payment(): void
