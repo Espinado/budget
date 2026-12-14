@@ -33,9 +33,7 @@ class ConditionChangeDateTest extends TestCase
             ->test(DebtShow::class, ['debt' => $debt])
             ->call('toggleConditions')
             ->assertSet('conditionOn', '2026-10-25')
-            ->assertSee('Платежи с датой раньше указанной остаются как есть. Новая ставка, новая плата и новый срок начинаются в указанную дату, а не в день платежа.')
-            ->assertSee('Пустое поле значит, что платы нет.')
-            ->assertSee('Плата за выдачу относится только к первому платежу.');
+            ->assertSee('Платежи раньше этой даты не меняются. Новые условия начинаются в эту дату.');
     }
 
     public function test_a_daily_form_says_the_new_fee_starts_on_the_change_date(): void
@@ -46,9 +44,7 @@ class ConditionChangeDateTest extends TestCase
             ->test(DebtShow::class, ['debt' => $debt])
             ->call('toggleConditions')
             ->assertSet('conditionOn', '2026-11-16')
-            ->assertSee('Новая плата тоже начинается в эту дату.')
-            ->assertSee('Пустое поле значит, что платы нет.')
-            ->assertSee('Плата за выдачу относится только к первому платежу.');
+            ->assertSee('С этой даты действуют новая ставка, плата и срок.');
     }
 
     public function test_a_monthly_fee_starts_on_the_payment_whose_period_contains_the_date(): void

@@ -262,13 +262,54 @@ class DebtShow extends Component
         $this->resetPaymentForms();
         $this->paying = true;
         $this->payAccountId = $line->account_id;
+        $this->operationAccountId = $line->account_id;
+        $this->operationDate = $this->today()->toDateString();
+        $this->paymentNonce = (string) Str::uuid();
+        $this->operationAmount = Money::toInput($this->outstandingCents());
     }
 
     public function cancelPay(): void
     {
         $this->paying = false;
         $this->payAccountId = null;
+        $this->reset('operationAmount', 'operationDate', 'operationAccountId', 'paymentNonce');
         $this->resetErrorBag();
+    }
+
+    public function confirmPay(PeriodGenerator $periods): void
+    {
+        $this->operationAmount = Money::normalize($this->operationAmount);
+        $outstanding = $this->outstandingCents();
+        $cents = Money::toCents($this->operationAmount);
+
+        if ($cents === null || $cents <= 0) {
+            throw ValidationException::withMessages([
+                'operationAmount' => __('Сумма должна быть больше нуля.'),
+            ]);
+        }
+
+        if ($cents > $outstanding) {
+            throw ValidationException::withMessages([
+                'operationAmount' => __('Сумма больше ближайшего платежа. Для большей суммы откройте «Досрочно».'),
+            ]);
+        }
+
+        $line = $this->payableLine();
+
+        if ($cents === $outstanding && ! $line->transactions()->exists() && $outstanding === (int) $line->amount_cents) {
+            $this->payLine($periods);
+
+            return;
+        }
+
+        $this->payMode = 'parts';
+        $this->operationAccountId = $this->payAccountId;
+        $this->addOperation($periods);
+
+        if ($this->payMode === '') {
+            $this->paying = false;
+            $this->payAccountId = null;
+        }
     }
 
     public function payLine(PeriodGenerator $periods): void
@@ -498,6 +539,8 @@ class DebtShow extends Component
             'payAhead' => $line !== null && $this->lineIsFuture($line),
             'payPast' => $line !== null && $this->lineIsPast($line),
             'payOpen' => $line !== null && ! $line->transactions()->exists(),
+            'payOutstanding' => $next?->outstandingCents() ?? 0,
+            'payNeedsDate' => $this->payFormNeedsDate($line, $next),
             'accounts' => $this->household()->accounts()->orderBy('sort')->orderBy('id')->get(),
             'operationTransactions' => $line?->transactions ?? collect(),
             'kind' => 'expense',
@@ -938,6 +981,29 @@ class DebtShow extends Component
         $this->payMode = '';
         $this->reset('operationAmount', 'operationNote', 'operationReceipt');
         $this->resetErrorBag();
+    }
+
+    private function outstandingCents(): int
+    {
+        $debt = $this->debt()->load('installments.planLine.transactions');
+        $next = $debt->installments->first(fn (DebtInstallment $row): bool => ! $row->isPaid() && (int) $row->total_cents > 0);
+
+        return $next?->outstandingCents() ?? 0;
+    }
+
+    private function payFormNeedsDate(?PlanLine $line, ?DebtInstallment $next): bool
+    {
+        if (! $this->paying || $line === null || $next === null) {
+            return false;
+        }
+
+        if ($line->transactions()->exists()) {
+            return true;
+        }
+
+        $typed = Money::toCents(Money::normalize($this->operationAmount));
+
+        return $typed !== null && $typed < $next->outstandingCents();
     }
 
     private function payableLine(): PlanLine

@@ -53,7 +53,7 @@ class CreditPayoffTest extends TestCase
             ->assertSee('444,55 €')
             ->assertDontSee('425,70 €')
             ->assertDontSee('Плата текущей строки')
-            ->assertSee('это позже сегодняшнего дня');
+            ->assertSee('уже входят в последний платёж');
 
         $this->recordEarly($user, $debt, $account, '420,80', '13.12.2026');
 
@@ -438,7 +438,7 @@ class CreditPayoffTest extends TestCase
             ->assertDontSeeHtml('<p class="mt-2 text-sm text-stone-600">420,80 € + 9,05 € + 14,70 € = 444,55 €</p>')
             ->assertSee('сумма оставшихся платежей')
             ->assertSee('Пояснение: остаток')
-            ->assertSee('Эти суммы вместе дают остаток.')
+            ->assertDontSee('Эти суммы вместе дают остаток.')
             ->assertSee('420,80 € + 9,05 € + 14,70 € = 444,55 € (расчёт)')
             ->assertDontSee('Это проценты внутри платежей, которые ещё предстоят')
             ->call('openEarly')
@@ -509,7 +509,7 @@ class CreditPayoffTest extends TestCase
             ->assertSee('Основная сумма в платежах')
             ->assertSee('690,61 € + 79,39 € = 770,00 €')
             ->assertDontSeeHtml('<p class="mt-2 text-sm text-stone-600">690,61 € + 79,39 € = 770,00 €</p>')
-            ->assertSee('Эти суммы вместе дают остаток.')
+            ->assertDontSee('Эти суммы вместе дают остаток.')
             ->assertSee('690,61 € + 79,39 € = 770,00 € (расчёт)')
             ->assertDontSee('Это проценты внутри платежей, которые ещё предстоят')
             ->assertDontSee('0,71 €')
@@ -642,7 +642,7 @@ class CreditPayoffTest extends TestCase
             ->assertSee('691,33 €')
             ->assertSee('690,62 € + 0,71 € = 691,33 €')
             ->assertDontSeeHtml('<p class="mt-2 text-sm text-stone-600">690,62 € + 0,71 € = 691,33 €</p>')
-            ->assertSee('Эти суммы вместе дают остаток.')
+            ->assertDontSee('Эти суммы вместе дают остаток.')
             ->assertSee('Это проценты, которые уже начислены на сегодня.')
             ->assertDontSee('(расчёт)')
             ->assertDontSee('Основная сумма в платежах')

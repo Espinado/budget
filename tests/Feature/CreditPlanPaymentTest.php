@@ -176,7 +176,7 @@ class CreditPlanPaymentTest extends TestCase
             ->test(DebtShow::class, ['debt' => $debt->fresh()])
             ->assertSee('Оплачено 1 из 3')
             ->assertDontSee('wire:click="startPay" disabled', false)
-            ->assertSee('Ближайший платёж стоит в следующем месяце.');
+            ->assertDontSee('Ближайший платёж стоит в следующем месяце.');
 
         [$user, $other, $otherLine, $otherAccount, $otherPeriod] = $this->schedule('Второй');
         $this->payFull($user, $other, $otherAccount);

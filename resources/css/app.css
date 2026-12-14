@@ -2178,7 +2178,10 @@ html.dark .fm-structure-jump:active {
 }
 
 [id^="plan-expense-"],
-#plan-expenses {
+#plan-expenses,
+[data-focus-fields] input,
+[data-focus-fields] select,
+[data-focus-fields] textarea {
     scroll-margin-top: 6.5rem;
     scroll-margin-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
 }
