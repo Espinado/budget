@@ -25,6 +25,7 @@ class HelpTest extends TestCase
             ->assertSee('Остаток плана прошлых месяцев')
             ->assertSee("1\u{00A0}000 + 500 − 200 = 1\u{00A0}300\u{00A0}€")
             ->assertSee('Структура бюджета» всегда открыта: у каждой группы расходов полное название, полоска доли и процент')
+            ->assertSee('Нажатие на группу в структуре прокручивает план к этой группе расходов.')
             ->assertSee('% от расходов')
             ->assertDontSee('круг и группы расходов')
             ->assertDontSee('Баланс отчётного периода')
@@ -169,6 +170,7 @@ class HelpTest extends TestCase
             ->assertSee('Zīme «i» pie atlikuma rāda šīs summas kopā, ar skaitļiem.', false)
             ->assertSee('Zīme «i» pie procentiem rāda šo aprēķinu.', false)
             ->assertSee('Galvenes labajā pusē ir jautājuma zīme.', false)
-            ->assertSee('Galvenes kreisajā pusē ir Family Money logotips un nosaukums.', false);
+            ->assertSee('Galvenes kreisajā pusē ir Family Money logotips un nosaukums.', false)
+            ->assertSee('Nospiežot grupu struktūrā, plāns ritina pie šīs izdevumu grupas.', false);
     }
 }

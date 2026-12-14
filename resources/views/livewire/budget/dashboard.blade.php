@@ -95,7 +95,11 @@
             if ($planned <= 0) {
                 continue;
             }
-            $structureSlices[] = ['name' => $group->category->name, 'planned' => $planned];
+            $structureSlices[] = [
+                'id' => $group->category->id,
+                'name' => $group->category->name,
+                'planned' => $planned,
+            ];
         }
         usort($structureSlices, fn (array $left, array $right): int => $right['planned'] <=> $left['planned']);
         $structureColors = ['#38bdf8', '#34d399', '#fde68a', '#fb923c', '#fb7185', '#a78bfa', '#94a3b8', '#f472b6', '#2dd4bf'];
@@ -240,13 +244,16 @@
                     <ul class="structure-bars mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
                         @foreach ($structureSlices as $slice)
                             <li class="min-w-0">
-                                <div class="flex items-baseline justify-between gap-1.5">
-                                    <span class="min-w-0 flex-1 break-words leading-snug">{{ $slice['name'] }}</span>
-                                    <span class="shrink-0 tabular-nums text-stone-500">{{ $slice['percent'] }} %</span>
-                                </div>
-                                <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-stone-100" aria-hidden="true">
-                                    <div class="h-full rounded-full" style="width: {{ $slice['share'] }}%; background: {{ $slice['color'] }}"></div>
-                                </div>
+                                <a href="#plan-expense-{{ $slice['id'] }}" class="fm-structure-jump" data-structure-jump="{{ $slice['id'] }}">
+                                    <span class="fm-structure-jump-row">
+                                        <span class="fm-structure-jump-name">{{ $slice['name'] }}</span>
+                                        <span class="fm-structure-jump-percent">{{ $slice['percent'] }} %</span>
+                                    </span>
+                                    <span class="fm-structure-jump-track" aria-hidden="true">
+                                        <span class="fm-structure-jump-fill" style="width: {{ $slice['share'] }}%; background: {{ $slice['color'] }}"></span>
+                                    </span>
+                                    <span class="sr-only">{{ __('% от расходов') }}</span>
+                                </a>
                             </li>
                         @endforeach
                     </ul>

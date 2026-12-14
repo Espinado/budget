@@ -1074,3 +1074,213 @@ document.addEventListener('click', (event) => {
 
 window.addEventListener('resize', placeVisibleTips);
 window.addEventListener('scroll', placeVisibleTips, true);
+
+let structureJumpTimer = 0;
+let structureJumpToken = 0;
+
+function structureReducedMotion() {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function structureJumpId(hash) {
+    const match = String(hash || '').match(/^#plan-expense-(\d+)$/);
+
+    return match ? match[1] : '';
+}
+
+function structureTarget(categoryId) {
+    const target = document.getElementById(`plan-expense-${categoryId}`);
+
+    if (target instanceof HTMLElement) {
+        return target;
+    }
+
+    const fallback = document.getElementById('plan-expenses');
+
+    return fallback instanceof HTMLElement ? fallback : null;
+}
+
+function structureTopInset() {
+    const header = document.querySelector('.fm-app-chrome');
+
+    if (!(header instanceof HTMLElement)) {
+        return 16;
+    }
+
+    const position = getComputedStyle(header).position;
+
+    if (position !== 'sticky' && position !== 'fixed') {
+        return 16;
+    }
+
+    return Math.max(8, header.getBoundingClientRect().bottom + 8);
+}
+
+function structureBottomInset() {
+    return Math.max(16, window.innerHeight - tabBarTop() + 8);
+}
+
+function scrollStructureTarget(target) {
+    const rect = target.getBoundingClientRect();
+    const topInset = structureTopInset();
+    const visibleBottom = window.innerHeight - structureBottomInset();
+    const fullyVisible = rect.top >= topInset && rect.bottom <= visibleBottom;
+
+    if (fullyVisible) {
+        return;
+    }
+
+    window.scrollTo({
+        top: Math.max(0, window.scrollY + rect.top - topInset),
+        behavior: structureReducedMotion() ? 'auto' : 'smooth',
+    });
+}
+
+function highlightStructureTarget(target) {
+    window.clearTimeout(structureJumpTimer);
+    document.querySelectorAll('.is-structure-target').forEach((node) => {
+        node.classList.remove('is-structure-target');
+    });
+    target.classList.add('is-structure-target');
+    structureJumpTimer = window.setTimeout(() => {
+        target.classList.remove('is-structure-target');
+    }, structureReducedMotion() ? 1400 : 1800);
+}
+
+function focusStructureTarget(target) {
+    const control = target.querySelector('button, a[href]');
+
+    if (control instanceof HTMLElement) {
+        control.focus({ preventScroll: true });
+
+        return;
+    }
+
+    if (!target.hasAttribute('tabindex')) {
+        target.setAttribute('tabindex', '-1');
+    }
+
+    target.focus({ preventScroll: true });
+}
+
+function waitForStructureMorph() {
+    return new Promise((resolve) => {
+        if (!window.Livewire) {
+            resolve();
+
+            return;
+        }
+
+        let settled = false;
+        let stop = null;
+        const finish = () => {
+            if (settled) {
+                return;
+            }
+
+            settled = true;
+            if (typeof stop === 'function') {
+                stop();
+            }
+            resolve();
+        };
+
+        const hooked = Livewire.hook('morphed', finish);
+        if (typeof hooked === 'function') {
+            stop = hooked;
+        }
+        window.setTimeout(finish, 1200);
+    });
+}
+
+async function revealStructureCategory(categoryId) {
+    const token = ++structureJumpToken;
+    let target = structureTarget(categoryId);
+
+    if (!(target instanceof HTMLElement)) {
+        return;
+    }
+
+    const toggle = target.querySelector('button[aria-expanded="false"]');
+
+    if (toggle instanceof HTMLButtonElement) {
+        const pending = waitForStructureMorph();
+        toggle.click();
+        await pending;
+
+        if (token !== structureJumpToken) {
+            return;
+        }
+
+        target = structureTarget(categoryId) || target;
+    }
+
+    if (!(target instanceof HTMLElement)) {
+        return;
+    }
+
+    requestAnimationFrame(() => {
+        if (token !== structureJumpToken || !(target instanceof HTMLElement)) {
+            return;
+        }
+
+        scrollStructureTarget(target);
+        highlightStructureTarget(target);
+        focusStructureTarget(target);
+    });
+}
+
+function jumpToStructureCategory(categoryId, updateHash) {
+    if (!categoryId) {
+        return;
+    }
+
+    if (updateHash) {
+        const next = `#plan-expense-${categoryId}`;
+
+        if (window.location.hash !== next) {
+            history.replaceState(null, '', `${window.location.pathname}${window.location.search}${next}`);
+        }
+    }
+
+    revealStructureCategory(categoryId);
+}
+
+document.addEventListener('click', (event) => {
+    const jump = event.target instanceof Element ? event.target.closest('[data-structure-jump]') : null;
+
+    if (!(jump instanceof HTMLAnchorElement)) {
+        return;
+    }
+
+    const categoryId = jump.dataset.structureJump || structureJumpId(jump.hash);
+
+    if (!categoryId) {
+        return;
+    }
+
+    event.preventDefault();
+    jumpToStructureCategory(categoryId, true);
+});
+
+window.addEventListener('hashchange', () => {
+    const categoryId = structureJumpId(window.location.hash);
+
+    if (categoryId) {
+        jumpToStructureCategory(categoryId, false);
+    }
+});
+
+function jumpToStructureHash() {
+    const categoryId = structureJumpId(window.location.hash);
+
+    if (categoryId) {
+        jumpToStructureCategory(categoryId, false);
+    }
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', jumpToStructureHash);
+} else {
+    jumpToStructureHash();
+}
