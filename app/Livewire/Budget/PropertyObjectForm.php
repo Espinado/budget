@@ -535,7 +535,7 @@ class PropertyObjectForm extends Component
         $object = $this->objectId === null ? null : $this->ownedObject();
         $contracts = $object === null
             ? collect()
-            : $object->contracts()->with(['planLines' => fn ($query) => $query->orderBy('expected_on')->orderBy('id')])->get();
+            : $object->contracts()->with(['planLines' => fn ($query) => $query->with('transactions')->orderBy('expected_on')->orderBy('id')])->get();
         $draftDocument = $this->showContract ? $this->draftDocumentPreview() : null;
         $editingContract = $contracts->firstWhere('id', $this->editingContractId);
         $savedContractDocument = $editingContract instanceof PropertyContract
@@ -1151,8 +1151,15 @@ class PropertyObjectForm extends Component
             return $twin;
         }
 
+        $line->loadMissing('period');
+        $paidEarly = $line->origin_period_id !== null
+            && $line->transactions()->exists()
+            && $line->period !== null
+            && $line->period->starts_on->toDateString() < $period->starts_on->toDateString();
+
         $line->update([
-            'period_id' => $period->id,
+            'period_id' => $paidEarly ? $line->period_id : $period->id,
+            'origin_period_id' => $paidEarly ? $period->id : null,
             'category_id' => $child->id,
             'title' => $title,
             'amount_cents' => $cents,
