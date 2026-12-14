@@ -1201,7 +1201,7 @@ async function revealStructureCategory(categoryId) {
         return;
     }
 
-    const toggle = target.querySelector('button[aria-expanded="false"]');
+    const toggle = target.querySelector('button[wire\\:click^="toggleCategory"][aria-expanded="false"]');
 
     if (toggle instanceof HTMLButtonElement) {
         const pending = waitForStructureMorph();

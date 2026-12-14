@@ -84,6 +84,7 @@ class BudgetStructureJumpTest extends TestCase
         $this->assertNotFalse($js);
         $this->assertStringContainsString('data-structure-jump', $js);
         $this->assertStringContainsString('prefers-reduced-motion', $js);
+        $this->assertStringContainsString('toggleCategory', $js);
         $this->assertStringContainsString('aria-expanded="false"', $js);
         $this->assertStringContainsString('fm-tab-bar', $js);
         $this->assertStringContainsString('fm-app-chrome', $js);
