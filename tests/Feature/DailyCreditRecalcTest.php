@@ -95,7 +95,7 @@ class DailyCreditRecalcTest extends TestCase
             12_000,
             [
                 ['sequence' => 1, 'due_on' => '2026-12-10', 'principal_before_cents' => 3_000, 'principal_cents' => 1_000, 'interest_cents' => 30, 'other_cents' => 0, 'fee_cents' => 0, 'total_cents' => 1_030],
-                ['sequence' => 2, 'due_on' => '2027-01-20', 'principal_before_cents' => 2_000, 'principal_cents' => 2_000, 'interest_cents' => 20, 'other_cents' => 0, 'fee_cents' => 490, 'total_cents' => 2_510],
+                ['sequence' => 2, 'due_on' => '2027-01-20', 'principal_before_cents' => 2_000, 'principal_cents' => 2_000, 'interest_cents' => 20, 'other_cents' => 0, 'fee_cents' => 490, 'total_cents' => 10_000],
             ],
             DebtDirection::Borrow,
             kind: DebtKind::Bank,
@@ -114,7 +114,7 @@ class DailyCreditRecalcTest extends TestCase
         $this->assertTrue($result['blocked']);
         $this->assertFalse($result['applied']);
         $this->assertSame(InterestMode::Schedule, $debt->fresh()->interest_mode);
-        $this->assertSame(2_510, (int) $debt->installments()->where('sequence', 2)->value('total_cents'));
+        $this->assertSame(10_000, (int) $debt->installments()->where('sequence', 2)->value('total_cents'));
     }
 
     public function test_lease_buyout_row_stays_after_the_daily_rebuild(): void

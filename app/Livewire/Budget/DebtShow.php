@@ -59,6 +59,8 @@ class DebtShow extends Component
 
     public string $earlyEffect = 'payment';
 
+    private bool $refreshEarlyAmount = false;
+
     public string $rateFixed = '';
 
     public string $rateEuribor = '';
@@ -558,6 +560,30 @@ class DebtShow extends Component
     protected function dayFirstDateFields(): array
     {
         return ['operationDate', 'conditionOn'];
+    }
+
+    public function updatingOperationDate(): void
+    {
+        if ($this->payMode !== 'early') {
+            return;
+        }
+
+        $asOf = AppDate::parse($this->operationDate) ?? $this->today();
+        $quote = app(EarlyPayoff::class)->quote($this->debt()->load(['installments.planLine.transactions', 'household']), $asOf);
+        $typed = Money::toCents(Money::normalize($this->operationAmount));
+        $this->refreshEarlyAmount = $typed === $quote['total_cents'];
+    }
+
+    public function updatedOperationDate(): void
+    {
+        if (! $this->refreshEarlyAmount) {
+            return;
+        }
+
+        $this->refreshEarlyAmount = false;
+        $asOf = AppDate::parse($this->operationDate) ?? $this->today();
+        $quote = app(EarlyPayoff::class)->quote($this->debt()->load(['installments.planLine.transactions', 'household']), $asOf);
+        $this->operationAmount = Money::toInput($quote['total_cents']);
     }
 
     public function updatedEarlyEffect(string $effect): void
