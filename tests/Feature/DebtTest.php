@@ -556,8 +556,8 @@ class DebtTest extends TestCase
         $this->assertSame($beforeCash - 5_000, (int) $cash->fresh()->balance_cents);
         $this->assertSame(1, Transaction::query()->where('account_id', $cash->id)->where('amount_cents', 5_000)->count());
         $this->assertSame(5_000, (int) $second->principal_before_cents);
-        $this->assertSame(3_333, (int) $second->total_cents);
-        $this->assertSame(1_667, (int) $third->total_cents);
+        $this->assertSame(2_500, (int) $second->total_cents);
+        $this->assertSame(2_500, (int) $third->total_cents);
 
         Livewire::actingAs($user)->test(Dashboard::class)
             ->call('deleteTransaction', $payment->id);
@@ -702,9 +702,10 @@ class DebtTest extends TestCase
         $this->assertSame($beforeCash - 13_943, (int) $cash->fresh()->balance_cents);
         $this->assertSame(1, Transaction::query()->where('account_id', $cash->id)->where('amount_cents', 13_943)->count());
         $this->assertSame(43_107, (int) $second->principal_before_cents);
-        $this->assertSame($keptInterest, (int) $second->interest_cents);
-        $this->assertSame($keptTotal, (int) $second->total_cents);
-        $this->assertLessThan(count($rows), $positive);
+        $this->assertNotSame($keptInterest, (int) $second->interest_cents);
+        $this->assertNotSame($keptTotal, (int) $second->total_cents);
+        $this->assertLessThanOrEqual(count($rows), $positive);
+        $this->assertGreaterThan(1, $positive);
 
         Livewire::actingAs($user)->test(Dashboard::class)
             ->call('deleteTransaction', $payment->id);
@@ -738,12 +739,12 @@ class DebtTest extends TestCase
 
         $this->assertSame($beforeCash - $planned - 3_334, (int) $cash->fresh()->balance_cents);
         $this->assertSame(1, Transaction::query()->where('account_id', $cash->id)->where('amount_cents', 3_334)->count());
-        $this->assertSame($planned, (int) $second->total_cents);
-        $this->assertSame($planned, (int) $second->planLine->amount_cents);
+        $this->assertSame(1_667, (int) $second->total_cents);
+        $this->assertSame(1_667, (int) $second->planLine->amount_cents);
         $this->assertSame(3_333, (int) $second->principal_before_cents);
-        $this->assertSame(0, (int) $third->total_cents);
+        $this->assertSame(1_666, (int) $third->total_cents);
         $this->assertSame(3_333, $debt->fresh()->remainingCents());
-        $this->assertSame(2, $debt->installments()->where('total_cents', '>', 0)->count());
+        $this->assertSame(3, $debt->installments()->where('total_cents', '>', 0)->count());
 
         $plannedPayment = Transaction::query()->where('plan_line_id', $line->id)->where('amount_cents', $planned)->firstOrFail();
         Livewire::actingAs($user)->test(Dashboard::class)
@@ -1485,7 +1486,7 @@ class DebtTest extends TestCase
             ->assertSee('После платежа остаток основной суммы станет')
             ->set('operationAmount', '100,00')
             ->assertSee('После платежа остаток основной суммы станет 36 991,00 €')
-            ->assertSee('срок сократится на 0 мес.');
+            ->assertSee('Строка подождёт, пока сумма дойдёт до платежа.');
 
         $this->assertSame($before, $debt->installments()->where('sequence', 2)->firstOrFail()->only(['principal_before_cents', 'interest_cents', 'total_cents']));
     }

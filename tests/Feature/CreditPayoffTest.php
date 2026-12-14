@@ -175,7 +175,7 @@ class CreditPayoffTest extends TestCase
     public function test_luminor_thousand_euro_preview_matches_the_two_removed_months(): void
     {
         [$user, $debt, $account] = $this->luminor();
-        $preview = app(EarlyPayoff::class)->preview($debt->fresh()->load('installments.planLine.transactions'), 100_000);
+        $preview = app(EarlyPayoff::class)->preview($debt->fresh()->load('installments.planLine.transactions'), 100_000, null, EarlyPayoff::EFFECT_TERM);
 
         $this->assertSame(3_615_049, $preview['principal_cents']);
         $this->assertSame(2, $preview['months_shorter']);
@@ -184,8 +184,10 @@ class CreditPayoffTest extends TestCase
             ->test(DebtShow::class, ['debt' => $debt])
             ->call('openEarly')
             ->set('operationAmount', '1000,00')
+            ->set('earlyEffect', 'term')
             ->assertSee('36 150,49 €')
-            ->assertSee('срок сократится на 2 мес.');
+            ->assertSee('Останется платежей')
+            ->assertSee('3');
 
         $this->recordEarly($user, $debt, $account, '1000,00', '13.12.2026');
 
@@ -815,11 +817,12 @@ class CreditPayoffTest extends TestCase
         return [$user, $household, $category, $account];
     }
 
-    private function recordEarly(User $user, Debt $debt, Account $account, string $amount, string $date): void
+    private function recordEarly(User $user, Debt $debt, Account $account, string $amount, string $date, string $effect = 'term'): void
     {
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
             ->call('openEarly')
+            ->set('earlyEffect', $effect)
             ->set('operationAmount', $amount)
             ->set('operationDate', $date)
             ->set('operationAccountId', $account->id)

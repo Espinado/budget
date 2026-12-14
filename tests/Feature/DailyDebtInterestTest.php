@@ -11,6 +11,7 @@ use App\Models\Transaction;
 use App\Models\User;
 use App\Services\Budget\DebtBook;
 use App\Services\Budget\PeriodGenerator;
+use App\Support\CreditCalculator;
 use App\Support\DailyInterest;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DemoBudgetSeeder;
@@ -165,7 +166,7 @@ class DailyDebtInterestTest extends TestCase
         $this->assertSame($rows[1]['principal_before_cents'], $debt->remainingCents());
     }
 
-    public function test_a_second_daily_payment_cuts_principal_and_drops_the_last_month(): void
+    public function test_a_second_daily_payment_lowers_the_later_payments_and_keeps_the_last_month(): void
     {
         $this->seed(DemoBudgetSeeder::class);
         $this->travelTo(CarbonImmutable::parse('2026-11-11 12:00:00', 'Europe/Riga'));
@@ -205,12 +206,13 @@ class DailyDebtInterestTest extends TestCase
         $this->assertSame(9_000, (int) $debt->principal_cents);
         $this->assertSame(0, (int) $debt->accrued_cents);
         $this->assertSame(9_000, $debt->remainingCents());
-        $this->assertSame(5_000, (int) $next->total_cents);
-        $this->assertSame(5_000, (int) $next->planLine->amount_cents);
-        $this->assertSame(0, (int) $last->total_cents);
-        $this->assertSame(4, $debt->installments()->where('total_cents', '>', 0)->count());
-        $this->assertCount(2, $forecast);
-        $this->assertSame(5_000, $forecast[0]['total_cents']);
+        $payment = app(CreditCalculator::class)->annuity(9_000, 4, 38_400);
+        $this->assertSame($payment, (int) $next->total_cents);
+        $this->assertSame($payment, (int) $next->planLine->amount_cents);
+        $this->assertSame($payment, (int) $last->total_cents);
+        $this->assertSame(5, $debt->installments()->where('total_cents', '>', 0)->count());
+        $this->assertCount(4, $forecast);
+        $this->assertSame($payment, $forecast[0]['total_cents']);
         $this->assertSame(9_000, $forecast[0]['principal_before_cents']);
 
         $plannedPayment = Transaction::query()->where('plan_line_id', $line->id)->where('amount_cents', 5_000)->firstOrFail();

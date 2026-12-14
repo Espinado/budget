@@ -36,7 +36,7 @@ final class PeriodSummary
             ->orderBy('name')
             ->get();
 
-        $lines = $period->planLines()->with(['account', 'installment'])->orderBy('expected_on')->orderBy('id')->get();
+        $lines = $period->planLines()->with(['account', 'installment.debt.installments.planLine.transactions'])->orderBy('expected_on')->orderBy('id')->get();
         $transactions = $this->planTransactions($period, $lines);
         $linesByCategory = $lines->groupBy('category_id');
         $transactionsByCategory = $transactions->groupBy('category_id');

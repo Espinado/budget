@@ -310,6 +310,7 @@ class Dashboard extends Component
         $this->detailLineId = null;
         $this->dealsLineId = $line->id;
         $this->reset('operationAmount', 'operationNote', 'operationReceipt');
+        $this->flashCreditNotice($line);
         $this->tellFamily(__('новый ').$this->factPhrase($line->category->type, $cents, $line->category->name));
     }
 
@@ -480,7 +481,8 @@ class Dashboard extends Component
         $this->revealParent($category);
         $this->dealsLineId = $line?->id;
         $this->closeQuick();
-        session()->flash('status', __('Операция записана.'));
+        $notice = $line === null ? null : $this->creditNotice($line);
+        session()->flash('status', $notice ?? __('Операция записана.'));
         $this->tellFamily(__('новый ').$this->factPhrase($category->type, $cents, $category->name));
     }
 
@@ -1174,18 +1176,31 @@ class Dashboard extends Component
 
         $account = $this->requireAccount($this->editAccountId, 'editAccountId');
 
-        $updated = $periods->revise(
-            $transaction,
-            $category,
-            $cents,
-            $editDay,
-            $this->editNote !== '' ? $this->editNote : null,
-            $account,
-        );
+        try {
+            $updated = $periods->revise(
+                $transaction,
+                $category,
+                $cents,
+                $editDay,
+                $this->editNote !== '' ? $this->editNote : null,
+                $account,
+            );
+        } catch (\InvalidArgumentException $exception) {
+            throw ValidationException::withMessages([
+                'editAmount' => $exception->getMessage(),
+            ]);
+        }
 
         $this->detailCategoryId = null;
         $this->detailLineId = null;
         $this->resetEditTransaction();
+        if ($updated->plan_line_id !== null) {
+            $editedLine = PlanLine::query()->find($updated->plan_line_id);
+
+            if ($editedLine !== null) {
+                $this->flashCreditNotice($editedLine);
+            }
+        }
         $this->tellFamily(__('изменена операция ').money($cents).', '.$category->name);
     }
 
@@ -1893,7 +1908,23 @@ class Dashboard extends Component
         return $expected;
     }
 
-    private function refuseCreditOverpay(PlanLine $line, int $cents, CarbonImmutable $date, string $key): void
+    private function flashCreditNotice(PlanLine $line): void
+    {
+        $notice = $this->creditNotice($line);
+
+        if ($notice !== null) {
+            session()->flash('status', $notice);
+        }
+    }
+
+    private function creditNotice(PlanLine $line): ?string
+    {
+        $debt = DebtInstallment::query()->where('plan_line_id', $line->id)->first()?->debt;
+
+        return $debt === null ? null : app(EarlyPayoff::class)->notice($debt->fresh(['installments', 'household']));
+    }
+
+    private function refuseCreditOverpay(PlanLine $line, int $cents, CarbonImmutable $date, string $key, ?Transaction $ignore = null): void
     {
         $debt = DebtInstallment::query()->where('plan_line_id', $line->id)->first()?->debt;
 
@@ -1901,7 +1932,7 @@ class Dashboard extends Component
             return;
         }
 
-        $quote = app(EarlyPayoff::class)->quote($debt, $date);
+        $quote = app(EarlyPayoff::class)->quote($debt->load(['installments.planLine.transactions', 'household']), $date, $ignore);
 
         if ($quote['total_cents'] <= 0) {
             throw ValidationException::withMessages([

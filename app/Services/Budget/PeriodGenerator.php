@@ -14,6 +14,7 @@ use App\Models\Transaction;
 use App\Support\EarlyPayoff;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 final class PeriodGenerator
@@ -388,8 +389,42 @@ final class PeriodGenerator
             throw new InvalidArgumentException(__('Категория не подходит к этой операции.'));
         }
 
+        return DB::transaction(function () use ($transaction, $category, $cents, $date, $note, $account): Transaction {
+            return $this->reviseWithin($transaction, $category, $cents, $date, $note, $account);
+        });
+    }
+
+    private function reviseWithin(
+        Transaction $transaction,
+        Category $category,
+        int $cents,
+        CarbonInterface $date,
+        ?string $note,
+        ?Account $account,
+    ): Transaction {
         $debts = app(DebtBook::class);
         $debts->reopen($transaction);
+
+        if ($transaction->plan_line_id !== null) {
+            $credit = DebtInstallment::query()->where('plan_line_id', $transaction->plan_line_id)->first()?->debt;
+
+            if ($credit !== null) {
+                $quote = app(EarlyPayoff::class)->quote(
+                    $credit->fresh()->load(['installments.planLine.transactions', 'household']),
+                    CarbonImmutable::parse($date)->startOfDay(),
+                    $transaction,
+                );
+
+                if ($quote['total_cents'] <= 0) {
+                    throw new InvalidArgumentException(__('Кредит уже закрыт.'));
+                }
+
+                if ($cents > $quote['total_cents']) {
+                    throw new InvalidArgumentException(__('Сумма больше, чем нужно, чтобы закрыть кредит. Закрытие стоит ').money($quote['total_cents']).'.');
+                }
+            }
+        }
+
         $transaction->account?->apply($transaction->type, -$transaction->amount_cents);
 
         $period = $this->periodFor($transaction->household, $date);

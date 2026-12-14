@@ -57,6 +57,8 @@ class DebtShow extends Component
 
     public string $paymentNonce = '';
 
+    public string $earlyEffect = 'payment';
+
     public string $rateFixed = '';
 
     public string $rateEuribor = '';
@@ -354,6 +356,7 @@ class DebtShow extends Component
         $this->paymentNonce = (string) Str::uuid();
         $this->operationDate = $this->today()->toDateString();
         $this->operationAmount = Money::toInput($quote['total_cents']);
+        $this->earlyEffect = app(EarlyPayoff::class)->effectFor($debt);
         $this->reset('operationNote', 'operationReceipt');
         $this->resetErrorBag();
 
@@ -398,6 +401,10 @@ class DebtShow extends Component
 
         $date = $this->typedDay($this->operationDate, 'operationDate');
         $this->refuseFactOutsideCurrent($date, 'operationDate', $periods);
+
+        if ($this->payMode === 'early') {
+            app(EarlyPayoff::class)->rememberEffect($this->debt(), $this->earlyEffect);
+        }
         $line = $this->payableLine()->load('category');
         $account = $this->requireAccount($this->operationAccountId);
         $quote = app(EarlyPayoff::class)->quote($this->debt()->load(['installments.planLine.transactions', 'household']), $date);
@@ -449,7 +456,8 @@ class DebtShow extends Component
         $this->payMode = '';
         $this->paymentNonce = '';
         $this->reset('operationAmount', 'operationNote', 'operationReceipt');
-        session()->flash('status', __('Записано: ').money($cents).'.');
+        $notice = app(EarlyPayoff::class)->notice($this->debt()->fresh(['installments.planLine.transactions', 'household']));
+        session()->flash('status', $notice ?? (__('Записано: ').money($cents).'.'));
     }
 
     #[On('family-pulse')]
@@ -466,12 +474,13 @@ class DebtShow extends Component
 
         $line = $next?->planLine;
         $progress = $debt->scheduleProgress();
-        $early = $this->payMode === 'early' ? app(EarlyPayoff::class)->quote($debt) : null;
+        $earlyAsOf = AppDate::parse($this->operationDate) ?? $this->today();
+        $early = $this->payMode === 'early' ? app(EarlyPayoff::class)->quote($debt, $earlyAsOf) : null;
         $earlyPreview = null;
 
         if ($early !== null) {
             $typed = Money::toCents(Money::normalize($this->operationAmount));
-            $earlyPreview = $typed === null ? null : app(EarlyPayoff::class)->preview($debt, $typed);
+            $earlyPreview = $typed === null ? null : app(EarlyPayoff::class)->preview($debt, $typed, $earlyAsOf, $this->earlyEffect);
         }
 
         return view('livewire.budget.debt-show', [
@@ -494,6 +503,7 @@ class DebtShow extends Component
             'kind' => 'expense',
             'early' => $early,
             'earlyPreview' => $earlyPreview,
+            'earlyNotice' => app(EarlyPayoff::class)->notice($debt),
         ])->title($debt->counterparty.' — Family Money');
     }
 
@@ -503,6 +513,12 @@ class DebtShow extends Component
     protected function dayFirstDateFields(): array
     {
         return ['operationDate', 'conditionOn'];
+    }
+
+    public function updatedEarlyEffect(string $effect): void
+    {
+        $this->earlyEffect = $effect === EarlyPayoff::EFFECT_TERM ? EarlyPayoff::EFFECT_TERM : EarlyPayoff::EFFECT_PAYMENT;
+        app(EarlyPayoff::class)->rememberEffect($this->debt(), $this->earlyEffect);
     }
 
     public function updatedConditionOn(): void
