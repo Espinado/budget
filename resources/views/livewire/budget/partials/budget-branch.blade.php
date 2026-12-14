@@ -103,6 +103,7 @@
                 @include('livewire.budget.partials.plan-delete')
             @endif
             </div>
+            @include('livewire.budget.partials.early-notice', ['line' => $line])
             @include('livewire.budget.partials.budget-progress', [
                 'planned' => $line->amount_cents,
                 'actual' => $received,

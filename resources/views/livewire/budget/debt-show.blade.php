@@ -6,6 +6,19 @@
         @if (session('status'))
             <p class="mt-3 rounded-2xl bg-emerald-50 px-4 py-3 text-base text-emerald-800">{{ session('status') }}</p>
         @endif
+        @if ($earlyNotice && ! session('status'))
+            <p class="mt-3 rounded-2xl bg-tide-soft px-4 py-3 text-base text-tide">
+                <span class="inline-flex items-center gap-1">
+                    {{ $earlyNotice }}
+                    <details class="forecast-tip">
+                        <summary aria-label="{{ __('Пояснение: пересчёт после оплаты') }}">i</summary>
+                        <div class="forecast-bubble" role="tooltip">
+                            <dl>{{ $earlyNotice }} {{ __('Режим меняется на карточке долга в форме «Досрочно». Если оплату внесли из плана, действует этот режим или «Уменьшить платёж», пока другой не выбран.') }}</dl>
+                        </div>
+                    </details>
+                </span>
+            </p>
+        @endif
     </div>
 
     <section class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5">
@@ -135,7 +148,7 @@
                     <button type="button" wire:click="openParts" @disabled(! $payReady) class="rounded-2xl bg-sky-800 px-4 py-3 text-base font-medium text-white disabled:bg-stone-300">{{ __('Частями') }}</button>
                     <button type="button" wire:click="openEarly" class="rounded-2xl bg-sky-800 px-4 py-3 text-base font-medium text-white">{{ __('Досрочно') }}</button>
                 </div>
-                <p class="text-base text-stone-600">{{ __('«Оплатить» списывает весь ближайший платёж после выбора счёта. «Частями» записывает меньшую сумму: строка ждёт, пока сумма дойдёт до платежа. «Досрочно» записывает сумму сегодня. Сумма закрытия закрывает кредит целиком. Если сумма больше платежа, но меньше закрытия, срок сокращается с конца, ближайшие взносы остаются.') }}</p>
+                <p class="text-base text-stone-600">{{ __('«Оплатить» списывает весь ближайший платёж после выбора счёта. «Частями» записывает меньшую сумму: строка ждёт, пока сумма дойдёт до платежа. «Досрочно» записывает сумму сегодня. Сумма закрытия закрывает кредит целиком. Если сумма больше платежа, но меньше закрытия, можно уменьшить платёж или сократить срок. По умолчанию уменьшается платёж, срок остаётся.') }}</p>
                 @if ($payPast)
                     <p class="text-base text-stone-600">{{ __('Ближайший платёж стоит в более раннем месяце. Оплата сегодня записывается в текущем месяце и закрывает эту строку.') }}</p>
                 @elseif ($payAhead)
@@ -202,14 +215,67 @@
                             <input wire:model.live="operationAmount" data-money inputmode="decimal" autocomplete="off" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 outline-none focus:border-tide">
                         </label>
                         @if ($earlyPreview)
-                            <p class="mt-2 text-base text-stone-600">{{ __('После платежа остаток основной суммы станет') }} {{ money($earlyPreview['principal_cents']) }}, {{ __('срок сократится на') }} {{ $earlyPreview['months_shorter'] }} {{ __('мес.') }}</p>
+                            <p class="mt-2 text-base text-stone-600">{{ __('После платежа остаток основной суммы станет') }} {{ money($earlyPreview['principal_cents']) }}@if ($earlyPreview['waits']). {{ __('Строка подождёт, пока сумма дойдёт до платежа.') }}@elseif ($earlyPreview['closes']). {{ __('Кредит закроется.') }}@elseif (! $earlyPreview['applies']), {{ __('срок сократится на') }} {{ $earlyPreview['months_shorter'] }} {{ __('мес.') }}@endif</p>
+                            @if ($earlyPreview['applies'] && ! $earlyPreview['closes'])
+                                <div class="mt-3 grid grid-cols-2 gap-2">
+                                    <button type="button" wire:click="$set('earlyEffect', 'payment')" class="rounded-2xl px-3 py-3 text-base font-medium {{ $earlyEffect === 'payment' ? 'bg-sky-800 text-white' : 'bg-white text-stone-700 ring-1 ring-stone-200' }}">{{ __('Уменьшить платёж') }}</button>
+                                    <button type="button" wire:click="$set('earlyEffect', 'term')" class="rounded-2xl px-3 py-3 text-base font-medium {{ $earlyEffect === 'term' ? 'bg-sky-800 text-white' : 'bg-white text-stone-700 ring-1 ring-stone-200' }}">{{ __('Сократить срок') }}</button>
+                                </div>
+                                <p class="mt-2 text-base text-stone-600">{{ $earlyEffect === 'term' ? __('Платёж остаётся, срок короче.') : __('Срок тот же, платёж меньше.') }}</p>
+                                <dl class="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 text-base">
+                                    <dt class="text-stone-600">
+                                        <span class="inline-flex items-center gap-1">
+                                            {{ __('Новый платёж') }}
+                                            <details class="forecast-tip">
+                                                <summary aria-label="{{ __('Пояснение: новый платёж') }}">i</summary>
+                                                <div class="forecast-bubble" role="tooltip">
+                                                    <dl>{{ __('После этой оплаты остаток основной суммы') }} {{ money($earlyPreview['principal_cents']) }}, {{ __('останется') }} {{ $earlyPreview['months'] }} {{ __('платежей') }}. {{ $earlyEffect === 'term' ? __('Ближайшие платежи остаются') : __('Платёж пересчитан на этот срок:') }} {{ money($earlyPreview['payment_cents']) }}.</dl>
+                                                </div>
+                                            </details>
+                                        </span>
+                                    </dt>
+                                    <dd class="text-right tabular-nums">{{ money($earlyPreview['payment_cents']) }}</dd>
+                                    <dt class="text-stone-600">{{ __('Останется платежей') }}</dt>
+                                    <dd class="text-right tabular-nums">{{ $earlyPreview['months'] }}</dd>
+                                    @if ($earlyPreview['last_on'])
+                                        <dt class="text-stone-600">{{ __('Последний платёж') }}</dt>
+                                        <dd class="text-right tabular-nums">{{ ru_pay_date($earlyPreview['last_on']) }}</dd>
+                                    @endif
+                                    <dt class="text-stone-600">
+                                        <span class="inline-flex items-center gap-1">
+                                            {{ __('Проценты, если платить в срок') }}
+                                            <details class="forecast-tip">
+                                                <summary aria-label="{{ __('Пояснение: экономия процентов') }}">i</summary>
+                                                <div class="forecast-bubble" role="tooltip">
+                                                    <dl>{{ __('При этом выборе проценты') }} {{ money($earlyPreview['interest_cents']) }}. {{ __('При другом выборе') }} {{ money($earlyPreview['other_interest_cents']) }}. {{ __('Разница') }} {{ money($earlyPreview['interest_saved_cents']) }}.</dl>
+                                                </div>
+                                            </details>
+                                        </span>
+                                    </dt>
+                                    <dd class="text-right tabular-nums">{{ money($earlyPreview['interest_cents']) }}</dd>
+                                    <dt class="text-stone-600">{{ __('Экономия против другого выбора') }}</dt>
+                                    <dd class="text-right tabular-nums">{{ money($earlyPreview['interest_saved_cents']) }}</dd>
+                                    <dt class="text-stone-600">
+                                        <span class="inline-flex items-center gap-1">
+                                            {{ __('Остаток, если платить в срок') }}
+                                            <details class="forecast-tip">
+                                                <summary aria-label="{{ __('Пояснение: остаток после оплаты') }}">i</summary>
+                                                <div class="forecast-bubble" role="tooltip">
+                                                    <dl>{{ __('Сумма оставшихся платежей после этой оплаты:') }} {{ money($earlyPreview['balance_cents']) }}.</dl>
+                                                </div>
+                                            </details>
+                                        </span>
+                                    </dt>
+                                    <dd class="text-right tabular-nums">{{ money($earlyPreview['balance_cents']) }}</dd>
+                                </dl>
+                            @endif
                         @endif
                         @if ($payLine)
-                            <p class="mt-2 text-base text-stone-600">{{ __('Сумма закрытия закрывает кредит целиком. Меньшая сумма больше платежа сокращает срок с конца, ближайшие взносы остаются.') }}</p>
+                            <p class="mt-2 text-base text-stone-600">{{ __('Сумма закрытия закрывает кредит целиком. Если сумма больше платежа, можно уменьшить платёж или сократить срок.') }}</p>
                             <form wire:submit="addOperation" class="mt-3 space-y-2">
                                 <label class="block">
                                     <span class="text-base text-stone-600">{{ __('Дата') }}</span>
-                                    <x-date-input wire:model="operationDate" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 text-base outline-none focus:border-tide" />
+                                    <x-date-input wire:model.live="operationDate" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 text-base outline-none focus:border-tide" />
                                 </label>
                                 <label class="block">
                                     <span class="text-base text-stone-600">{{ __('Счёт') }}</span>

@@ -1707,6 +1707,10 @@ final class DebtBook
         }
 
         $snapshot = [];
+        $reduce = $extra > 0 && app(EarlyPayoff::class)->effectFor($debt) === EarlyPayoff::EFFECT_PAYMENT;
+        $balanceBefore = $daily
+            ? max(0, (int) $debt->principal_cents)
+            : max(0, (int) ($rows->first(fn (DebtInstallment $row): bool => (int) $row->total_cents > 0)?->principal_before_cents ?? 0) - $extra);
 
         foreach ($rows as $row) {
             $snapshot[] = [
@@ -1720,7 +1724,7 @@ final class DebtBook
                 'total_cents' => (int) $row->total_cents,
             ];
 
-            if ($extra <= 0) {
+            if ($reduce || $extra <= 0) {
                 continue;
             }
 
@@ -1751,10 +1755,18 @@ final class DebtBook
             $row->save();
         }
 
+        if ($reduce) {
+            $asOf = CarbonImmutable::parse($transaction->occurred_on)->startOfDay();
+            $next = $debt->installments()->where('sequence', $afterSequence)->first();
+            $draft = $this->previewEarlyTail($debt->fresh(['installments.planLine.transactions']), $next, $extra, $balanceBefore, $asOf, EarlyPayoff::EFFECT_PAYMENT);
+            $this->writeEarlyRows($debt, $draft['rows']);
+        }
+
         $log = $debt->prepay_log ?? [];
         $entry = [
             'transaction_id' => (int) $transaction->id,
             'daily' => $daily,
+            'effect' => app(EarlyPayoff::class)->effectFor($debt),
             'rows' => $snapshot,
         ];
 
@@ -1911,6 +1923,310 @@ final class DebtBook
         $line = $this->periods->addPlanLine($period, $debt->category, $debt->counterparty, (int) $snap['total_cents'], $due);
 
         return (int) $line->id;
+    }
+
+    /**
+     * Schedule after an early repayment, without saving.
+     * Reduce payment keeps the remaining unpaid months and recasts the payment.
+     * Shorten term keeps the current tail: extra principal is taken from later rows and empty months drop from the end.
+     *
+     * @return array{payment_cents: int, months: int, last_on: ?string, balance_cents: int, interest_cents: int, rows: list<array<string, mixed>>}
+     */
+    public function previewEarlyTail(Debt $debt, ?DebtInstallment $next, int $extra, int $balance, CarbonImmutable $asOf, string $effect): array
+    {
+        $debt->loadMissing('installments.planLine.transactions');
+        $later = $debt->installments
+            ->filter(fn (DebtInstallment $row): bool => $next !== null && (int) $row->sequence > (int) $next->sequence && ((int) $row->total_cents > 0 || $row->paidCents() > 0))
+            ->sortBy('sequence')
+            ->values();
+
+        $rows = $effect === EarlyPayoff::EFFECT_TERM
+            ? $this->shortenedEarlyRows($later, $extra, $debt->usesDailyInterest())
+            : $this->reducedEarlyRows($debt, $later, max(0, $balance), $asOf);
+
+        $open = array_values(array_filter($rows, fn (array $row): bool => (int) $row['total_cents'] > 0 && empty($row['paid'])));
+        $interest = 0;
+        $balanceLeft = 0;
+
+        if ($debt->usesDailyInterest() && $effect === EarlyPayoff::EFFECT_PAYMENT) {
+            $forecastDebt = $debt->replicate();
+            $forecastDebt->id = $debt->id;
+            $forecastDebt->setRelation('installments', $debt->installments->map(function (DebtInstallment $row) use ($rows, $next): DebtInstallment {
+                $copy = $row->replicate();
+                $copy->id = $row->id;
+                $copy->paid_transaction_id = $next !== null && (int) $row->id === (int) $next->id ? 1 : $row->paid_transaction_id;
+
+                foreach ($rows as $piece) {
+                    if ((int) $piece['id'] === (int) $row->id) {
+                        $copy->total_cents = (int) $piece['total_cents'];
+                        $copy->fee_cents = (int) $piece['fee_cents'];
+                    }
+                }
+
+                return $copy;
+            }));
+            $forecastDebt->principal_cents = max(0, $balance);
+            $forecast = app(DailyInterest::class)->forecast($forecastDebt, $asOf);
+
+            foreach ($forecast as $piece) {
+                $interest += (int) $piece['interest_cents'];
+                $balanceLeft += (int) $piece['total_cents'];
+            }
+
+            $first = $forecast[0] ?? null;
+
+            return [
+                'payment_cents' => (int) ($first['total_cents'] ?? 0),
+                'months' => count($forecast),
+                'last_on' => $forecast === [] ? null : ($forecast[array_key_last($forecast)]['due_on'] ?? null),
+                'balance_cents' => $balanceLeft,
+                'interest_cents' => $interest,
+                'rows' => $rows,
+            ];
+        }
+
+        foreach ($open as $row) {
+            $interest += (int) $row['interest_cents'];
+            $balanceLeft += max(0, (int) $row['total_cents'] - (int) ($row['paid_cents'] ?? 0));
+        }
+
+        if ($debt->usesDailyInterest()) {
+            $forecastDebt = $debt->replicate();
+            $forecastDebt->principal_cents = max(0, $balance);
+            $forecastDebt->setRelation('installments', $debt->installments->map(function (DebtInstallment $row) use ($rows, $next): DebtInstallment {
+                $copy = $row->replicate();
+                $copy->id = $row->id;
+
+                if ($next !== null && (int) $row->id === (int) $next->id) {
+                    $copy->paid_transaction_id = 1;
+                }
+
+                foreach ($rows as $piece) {
+                    if ((int) $piece['id'] === (int) $row->id) {
+                        $copy->total_cents = (int) $piece['total_cents'];
+                        $copy->principal_before_cents = (int) $piece['principal_before_cents'];
+                        $copy->principal_cents = (int) $piece['principal_cents'];
+                        $copy->interest_cents = (int) $piece['interest_cents'];
+                    }
+                }
+
+                return $copy;
+            }));
+            $forecast = app(DailyInterest::class)->forecast($forecastDebt, $asOf);
+            $interest = 0;
+            $balanceLeft = 0;
+
+            foreach ($forecast as $piece) {
+                $interest += (int) $piece['interest_cents'];
+                $balanceLeft += (int) $piece['total_cents'];
+            }
+
+            $open = $forecast;
+        }
+
+        $first = $open[0] ?? null;
+        $last = $open === [] ? null : $open[array_key_last($open)];
+
+        return [
+            'payment_cents' => (int) ($first['total_cents'] ?? 0),
+            'months' => count($open),
+            'last_on' => is_array($last) ? ($last['due_on'] ?? null) : null,
+            'balance_cents' => $balanceLeft,
+            'interest_cents' => $interest,
+            'rows' => $rows,
+        ];
+    }
+
+    /**
+     * @param  Collection<int, DebtInstallment>  $later
+     * @return list<array<string, mixed>>
+     */
+    private function shortenedEarlyRows(Collection $later, int $extra, bool $daily): array
+    {
+        $rows = [];
+
+        foreach ($later as $row) {
+            $piece = [
+                'id' => (int) $row->id,
+                'due_on' => $row->due_on?->toDateString(),
+                'principal_before_cents' => (int) $row->principal_before_cents,
+                'principal_cents' => (int) $row->principal_cents,
+                'interest_cents' => (int) $row->interest_cents,
+                'other_cents' => (int) $row->other_cents,
+                'fee_cents' => (int) $row->fee_cents,
+                'total_cents' => (int) $row->total_cents,
+                'paid_cents' => $row->paidCents(),
+                'paid' => $row->paidCents() > 0,
+                'clear' => false,
+            ];
+
+            if ($row->paidCents() > 0 || $extra <= 0) {
+                $rows[] = $piece;
+
+                continue;
+            }
+
+            $piece['principal_before_cents'] = max(0, $piece['principal_before_cents'] - $extra);
+
+            if ($piece['principal_before_cents'] <= 0) {
+                $piece['principal_before_cents'] = 0;
+                $piece['principal_cents'] = 0;
+                $piece['interest_cents'] = 0;
+                $piece['other_cents'] = 0;
+                $piece['fee_cents'] = 0;
+                $piece['total_cents'] = 0;
+                $piece['clear'] = true;
+                $rows[] = $piece;
+
+                continue;
+            }
+
+            if (! $daily && $piece['principal_before_cents'] < $piece['principal_cents']) {
+                $cut = $piece['principal_cents'] - $piece['principal_before_cents'];
+                $piece['principal_cents'] = $piece['principal_before_cents'];
+                $piece['total_cents'] = max(0, $piece['total_cents'] - $cut);
+            }
+
+            $rows[] = $piece;
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param  Collection<int, DebtInstallment>  $later
+     * @return list<array<string, mixed>>
+     */
+    private function reducedEarlyRows(Debt $debt, Collection $later, int $balance, CarbonImmutable $asOf): array
+    {
+        $locked = $later->filter(fn (DebtInstallment $row): bool => $row->paidCents() > 0)->values();
+        $open = $later->filter(fn (DebtInstallment $row): bool => $row->paidCents() === 0 && (int) $row->total_cents > 0)->values();
+        $rows = [];
+
+        foreach ($locked as $row) {
+            $rows[] = [
+                'id' => (int) $row->id,
+                'due_on' => $row->due_on?->toDateString(),
+                'principal_before_cents' => (int) $row->principal_before_cents,
+                'principal_cents' => (int) $row->principal_cents,
+                'interest_cents' => (int) $row->interest_cents,
+                'other_cents' => (int) $row->other_cents,
+                'fee_cents' => (int) $row->fee_cents,
+                'total_cents' => (int) $row->total_cents,
+                'paid_cents' => $row->paidCents(),
+                'paid' => true,
+                'clear' => false,
+            ];
+        }
+
+        if ($open->isEmpty() || $balance <= 0) {
+            foreach ($open as $row) {
+                $rows[] = [
+                    'id' => (int) $row->id,
+                    'due_on' => $row->due_on?->toDateString(),
+                    'principal_before_cents' => 0,
+                    'principal_cents' => 0,
+                    'interest_cents' => 0,
+                    'other_cents' => 0,
+                    'fee_cents' => 0,
+                    'total_cents' => 0,
+                    'paid_cents' => 0,
+                    'paid' => false,
+                    'clear' => true,
+                ];
+            }
+
+            return $rows;
+        }
+
+        $lockedPrincipal = (int) $locked
+            ->filter(fn (DebtInstallment $row): bool => ! $row->isPaid())
+            ->sum('principal_cents');
+        $recast = max(0, $balance - ($debt->usesDailyInterest() ? 0 : $lockedPrincipal));
+        $rateDay = $open->first()?->due_on === null ? $asOf : CarbonImmutable::parse($open->first()->due_on)->startOfDay();
+        $rate = $debt->annualRateOn($rateDay);
+        $draft = $debt->usesDailyInterest()
+            ? $this->dailyTermDraft($recast, $open->count(), $rate, (int) $debt->monthly_fee_cents)
+            : $this->scheduleTermDraft(
+                $debt,
+                $open->first(),
+                $recast,
+                $open->count(),
+                $rate,
+                null,
+                (int) $debt->monthly_fee_cents,
+                $open->map(fn (DebtInstallment $row): ?string => $row->due_on?->toDateString())->all(),
+            );
+
+        foreach ($open->values() as $index => $row) {
+            $piece = $draft[$index] ?? null;
+
+            if ($piece === null) {
+                $rows[] = [
+                    'id' => (int) $row->id,
+                    'due_on' => $row->due_on?->toDateString(),
+                    'principal_before_cents' => 0,
+                    'principal_cents' => 0,
+                    'interest_cents' => 0,
+                    'other_cents' => 0,
+                    'fee_cents' => 0,
+                    'total_cents' => 0,
+                    'paid_cents' => 0,
+                    'paid' => false,
+                    'clear' => true,
+                ];
+
+                continue;
+            }
+
+            $rows[] = [
+                'id' => (int) $row->id,
+                'due_on' => $row->due_on?->toDateString(),
+                'principal_before_cents' => $debt->usesDailyInterest() ? (int) $row->principal_before_cents : (int) $piece['principal_before_cents'],
+                'principal_cents' => $debt->usesDailyInterest() ? (int) $row->principal_cents : (int) $piece['principal_cents'],
+                'interest_cents' => $debt->usesDailyInterest() ? (int) $row->interest_cents : (int) $piece['interest_cents'],
+                'other_cents' => (int) ($piece['other_cents'] ?? $row->other_cents),
+                'fee_cents' => (int) $piece['fee_cents'],
+                'total_cents' => (int) $piece['total_cents'],
+                'paid_cents' => 0,
+                'paid' => false,
+                'clear' => false,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     */
+    private function writeEarlyRows(Debt $debt, array $rows): void
+    {
+        $debt->loadMissing(['household', 'category', 'installments']);
+
+        foreach ($rows as $piece) {
+            $row = $debt->installments->firstWhere('id', $piece['id']);
+
+            if ($row === null || ! empty($piece['paid'])) {
+                continue;
+            }
+
+            if (! empty($piece['clear']) || (int) $piece['total_cents'] <= 0) {
+                $this->clearInstallment($row);
+
+                continue;
+            }
+
+            $row->update([
+                'principal_before_cents' => (int) $piece['principal_before_cents'],
+                'principal_cents' => (int) $piece['principal_cents'],
+                'interest_cents' => (int) $piece['interest_cents'],
+                'other_cents' => (int) $piece['other_cents'],
+                'fee_cents' => (int) $piece['fee_cents'],
+                'total_cents' => (int) $piece['total_cents'],
+            ]);
+            $this->syncTermPlanLine($debt, $row->fresh());
+        }
     }
 
     private function rewriteTail(Debt $debt, int $afterSequence, int $balance): void
