@@ -340,7 +340,7 @@ final class PeriodGenerator
         $period = $this->periodFor($household, $date);
 
         if ($planLine && ! $this->creditPlanLine($planLine)) {
-            $planLine = $this->homeEarlyPlanLine($planLine, $period);
+            $planLine = $this->homeEarlyPlanLine($planLine, $period, $cents);
         }
 
         if ($planLine && $this->creditPlanLine($planLine)) {
@@ -421,12 +421,20 @@ final class PeriodGenerator
             $line = PlanLine::query()->whereKey($planLineId)->first();
 
             if ($line !== null && (int) $line->category_id === (int) $category->id && ! $this->creditPlanLine($line)) {
-                $line = $this->homeEarlyPlanLine($line, $period);
+                $line = $this->homeEarlyPlanLine($line, $period, $cents, (int) $transaction->id);
             }
 
+            $line?->loadMissing('period');
             $stillFits = $line !== null
-                && (int) $line->period_id === (int) $period->id
-                && (int) $line->category_id === (int) $category->id;
+                && (int) $line->category_id === (int) $category->id
+                && (
+                    (int) $line->period_id === (int) $period->id
+                    || (
+                        ! $this->creditPlanLine($line)
+                        && $line->period !== null
+                        && $period->starts_on->toDateString() < $line->period->starts_on->toDateString()
+                    )
+                );
             $planLineId = $stillFits ? $planLineId : null;
         }
 
@@ -474,7 +482,7 @@ final class PeriodGenerator
             }
         }
 
-        if ($previousLineId !== null && (int) $previousLineId !== (int) $transaction->plan_line_id) {
+        if ($previousLineId !== null) {
             $this->releaseEarlyPlanLine((int) $previousLineId);
         }
 
@@ -482,11 +490,13 @@ final class PeriodGenerator
     }
 
     /**
-     * A payment dated before the plan month moves that line into the payment month.
-     * A later month leaves the line where it is and records the fact without it.
-     * Credit installments stay on their schedule month.
+     * A payment dated before the plan month moves that line into the payment month
+     * only when linked payments cover the planned amount. A partial payment stays
+     * linked and leaves the line in its scheduled month. A later month leaves the
+     * line where it is and records the fact without it. Credit installments stay
+     * on their schedule month.
      */
-    private function homeEarlyPlanLine(PlanLine $planLine, BudgetPeriod $paymentPeriod): ?PlanLine
+    private function homeEarlyPlanLine(PlanLine $planLine, BudgetPeriod $paymentPeriod, int $paymentCents, ?int $ignoreTransactionId = null): ?PlanLine
     {
         $planLine->loadMissing('period');
         $linePeriod = $planLine->period;
@@ -496,6 +506,10 @@ final class PeriodGenerator
         }
 
         if ($paymentPeriod->starts_on->toDateString() < $linePeriod->starts_on->toDateString()) {
+            if (! $this->earlyPaymentsCover($planLine, $paymentCents, $ignoreTransactionId)) {
+                return $planLine;
+            }
+
             $planLine->update([
                 'origin_period_id' => $planLine->origin_period_id ?? $planLine->period_id,
                 'period_id' => $paymentPeriod->id,
@@ -519,7 +533,7 @@ final class PeriodGenerator
 
         $line = PlanLine::query()->find($planLineId);
 
-        if ($line === null || $line->origin_period_id === null || $line->transactions()->exists()) {
+        if ($line === null || $line->origin_period_id === null || $this->earlyPaymentsCover($line, 0)) {
             return;
         }
 
@@ -928,6 +942,15 @@ final class PeriodGenerator
         if ($outside) {
             throw new InvalidArgumentException(__('В периоде есть операции за пределами новых дат.'));
         }
+    }
+
+    private function earlyPaymentsCover(PlanLine $planLine, int $paymentCents, ?int $ignoreTransactionId = null): bool
+    {
+        $paid = (int) $planLine->transactions()
+            ->when($ignoreTransactionId !== null, fn ($query) => $query->whereKeyNot($ignoreTransactionId))
+            ->sum('amount_cents');
+
+        return $paid + $paymentCents >= (int) $planLine->amount_cents;
     }
 
     private function creditPlanLine(PlanLine $planLine): bool

@@ -255,7 +255,7 @@
                                 <p class="mt-1 text-base text-stone-600">{{ $contract->note }}</p>
                             @endif
                             @foreach ($contract->planLines as $line)
-                                <p class="mt-1 text-base text-ink">{{ $line->origin_period_id && $line->transactions->isNotEmpty() ? $line->transactions->sortBy('occurred_on')->last()->occurred_on->format('d.m.Y').' · '.money($line->amount_cents).' · '.__('оплачен') : $line->expected_on?->format('d.m.Y').' · '.money($line->amount_cents) }}</p>
+                                <p class="mt-1 text-base text-ink">{{ $line->origin_period_id && (int) $line->transactions->sum('amount_cents') >= (int) $line->amount_cents ? $line->transactions->sortBy('occurred_on')->last()->occurred_on->format('d.m.Y').' · '.money($line->amount_cents).' · '.__('оплачен') : $line->expected_on?->format('d.m.Y').' · '.money($line->amount_cents) }}</p>
                             @endforeach
                         </div>
                     </div>

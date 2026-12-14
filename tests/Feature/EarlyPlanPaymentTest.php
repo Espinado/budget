@@ -286,6 +286,61 @@ class EarlyPlanPaymentTest extends TestCase
         $this->assertSame(0, $march->planLines()->whereKey($line->id)->count());
     }
 
+    public function test_a_partial_early_payment_leaves_the_line_pending_in_march(): void
+    {
+        [$user, $household, $account, $march, $line, $object] = $this->marchTax(withObject: true);
+        $february = app(PeriodGenerator::class)->periodFor($household, CarbonImmutable::parse('2027-02-10'));
+
+        Livewire::actingAs($user)
+            ->withQueryParams(['period' => $march->id])
+            ->test(Dashboard::class)
+            ->call('toggleDetail', $line->id)
+            ->set('operationAmount', '30,00')
+            ->set('operationDate', '10.02.2027')
+            ->set('operationAccountId', $account->id)
+            ->call('addOperation')
+            ->assertHasNoErrors();
+
+        $line->refresh();
+        $payment = Transaction::query()->where('plan_line_id', $line->id)->firstOrFail();
+
+        $this->assertSame((int) $march->id, (int) $line->period_id);
+        $this->assertNull($line->origin_period_id);
+        $this->assertSame((int) $february->id, (int) $payment->period_id);
+        $this->assertSame(3_000, (int) $payment->amount_cents);
+        $this->assertSame(12_000, app(PeriodSummary::class)->figures($march)->plannedExpense);
+        $this->assertSame(3_000, app(PeriodSummary::class)->figures($february)->actualExpense);
+
+        Livewire::actingAs($user)
+            ->withQueryParams(['period' => $march->id])
+            ->test(Dashboard::class)
+            ->assertSee('Налог на недвижимость');
+
+        Livewire::actingAs($user)
+            ->test(PropertyObjectForm::class, ['propertyObject' => $object->fresh()])
+            ->assertSee('15.03.2027')
+            ->assertDontSee('оплачен');
+
+        Livewire::actingAs($user)
+            ->withQueryParams(['period' => $march->id])
+            ->test(Dashboard::class)
+            ->call('toggleDetail', $line->id)
+            ->set('operationAmount', '90,00')
+            ->set('operationDate', '11.02.2027')
+            ->set('operationAccountId', $account->id)
+            ->call('addOperation')
+            ->assertHasNoErrors();
+
+        $line->refresh();
+
+        $this->assertSame((int) $february->id, (int) $line->period_id);
+        $this->assertSame((int) $march->id, (int) $line->origin_period_id);
+        $this->assertSame(0, $march->planLines()->whereKey($line->id)->count());
+        $this->assertSame(12_000, app(PeriodSummary::class)->figures($february)->plannedExpense);
+        $this->assertSame(12_000, app(PeriodSummary::class)->figures($february)->actualExpense);
+        $this->assertSame(0, app(PeriodSummary::class)->figures($march)->plannedExpense);
+    }
+
     public function test_a_same_month_payment_keeps_the_line_in_that_month(): void
     {
         $this->travelTo(CarbonImmutable::parse('2027-03-10 12:00:00', 'Europe/Riga'));
