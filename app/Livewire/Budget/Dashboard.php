@@ -450,8 +450,17 @@ class Dashboard extends Component
             ->orderBy('id')
             ->get();
         $line = null;
+        $chosen = $this->quickLineId
+            ? PlanLine::query()
+                ->whereKey($this->quickLineId)
+                ->where('category_id', $category->id)
+                ->whereHas('period', fn ($query) => $query->where('household_id', $this->household()->id))
+                ->first()
+            : null;
 
-        if ($lines->count() > 1) {
+        if ($chosen instanceof PlanLine) {
+            $line = $chosen;
+        } elseif ($lines->count() > 1) {
             $line = $lines->firstWhere('id', (int) $this->quickLineId);
 
             if ($line === null) {
@@ -1476,9 +1485,11 @@ class Dashboard extends Component
 
         $transaction->loadMissing('category');
         $phrase = $this->factPhrase($transaction->type, (int) $transaction->amount_cents, $transaction->category->name ?? __('без категории'));
+        $lineId = $transaction->plan_line_id;
         app(DebtBook::class)->reopen($transaction);
         $transaction->account?->apply($transaction->type, -$transaction->amount_cents);
         $transaction->delete();
+        app(PeriodGenerator::class)->releaseEarlyPlanLine($lineId);
         $this->tellFamily(__('удалён ').$phrase);
 
         if ($this->editingTransactionId === $transactionId) {
@@ -1540,7 +1551,7 @@ class Dashboard extends Component
     public function render(PeriodSummary $summary, PeriodCalendar $calendar)
     {
         $this->presentDayFirstDates();
-        $period = $this->period()->load(['planLines.account', 'planLines.transactions', 'household.accounts']);
+        $period = $this->period()->load(['planLines.account', 'planLines.transactions', 'planLines.installment', 'household.accounts']);
         $groups = $summary->groups($period);
         $now = CarbonImmutable::now($period->household->timezone ?: 'Europe/Riga');
         $today = $now->startOfDay();

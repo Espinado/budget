@@ -8,12 +8,17 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['period_id', 'category_id', 'account_id', 'template_id', 'source_line_id', 'title', 'amount_cents', 'expected_on'])]
+#[Fillable(['period_id', 'origin_period_id', 'category_id', 'account_id', 'template_id', 'source_line_id', 'title', 'amount_cents', 'expected_on'])]
 class PlanLine extends Model
 {
     public function period(): BelongsTo
     {
         return $this->belongsTo(BudgetPeriod::class, 'period_id');
+    }
+
+    public function originPeriod(): BelongsTo
+    {
+        return $this->belongsTo(BudgetPeriod::class, 'origin_period_id');
     }
 
     public function category(): BelongsTo

@@ -189,7 +189,7 @@
                     'percent' => $linePercent,
                     'click' => $monthOpen ? 'editLine('.$line->id.')' : null,
                     'label' => 'Изменить план '.$line->title,
-                    'record' => $monthCurrent ? $line->id : null,
+                    'record' => ($monthCurrent || ($monthFuture && $line->installment === null)) ? $line->id : null,
                     'pay' => $creditPay ? $line->id : null,
                     'payTitle' => $line->title,
                     'payCents' => (int) $line->amount_cents,
