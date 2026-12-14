@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Budget;
 
+use App\Enums\AccountRole;
 use App\Enums\CashflowType;
 use App\Enums\PropertyObjectKind;
 use App\Livewire\Budget\Concerns\RecordsDebt;
@@ -14,14 +15,14 @@ use App\Models\Household;
 use App\Models\PlanLine;
 use App\Models\PlanTemplate;
 use App\Models\PropertyContract;
-use App\Models\Transaction;
 use App\Models\PropertyObject;
+use App\Models\Transaction;
 use App\Services\Budget\PeriodGenerator;
-use App\Support\AppDate;
 use App\Support\CategoryTree;
 use App\Support\ContractDocuments;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
@@ -74,12 +75,6 @@ class PropertyObjectForm extends Component
     /** @var list<array{amount: string, date: string}> */
     public array $contractParts = [['amount' => '', 'date' => '']];
 
-    public ?int $contractDatePicker = null;
-
-    public int $contractPickerYear = 2026;
-
-    public int $contractPickerMonth = 1;
-
     public mixed $contractDocument = null;
 
     public ?int $editingContractId = null;
@@ -115,6 +110,7 @@ class PropertyObjectForm extends Component
         $this->showExpense = true;
         $this->showContract = false;
         $this->showNew = false;
+        $this->expenseDate = $this->today()->toDateString();
     }
 
     public function openContract(): void
@@ -133,7 +129,7 @@ class PropertyObjectForm extends Component
         foreach ($contract->planLines()->orderBy('expected_on')->orderBy('id')->get() as $line) {
             $parts[] = [
                 'amount' => Money::toInput((int) $line->amount_cents),
-                'date' => $line->expected_on?->format('d.m.Y') ?? '',
+                'date' => $line->expected_on?->toDateString() ?? '',
             ];
         }
 
@@ -146,7 +142,6 @@ class PropertyObjectForm extends Component
         $this->contractTitle = $contract->title;
         $this->contractNote = (string) ($contract->note ?? '');
         $this->contractParts = $parts === [] ? [['amount' => '', 'date' => '']] : $parts;
-        $this->contractDatePicker = null;
         $this->resetErrorBag();
     }
 
@@ -208,151 +203,12 @@ class PropertyObjectForm extends Component
 
     public function addContractPart(): void
     {
-        $this->contractParts[] = ['amount' => '', 'date' => ''];
+        $this->contractParts[] = ['amount' => '', 'date' => $this->today()->toDateString()];
     }
 
     public function updated(string $name, mixed $value): void
     {
         $this->normalizeMoneyUpdated($name, $value);
-        $this->followOpenContractDate($name, $value);
-    }
-
-    private function followOpenContractDate(string $name, mixed $value): void
-    {
-        $index = $this->contractDatePicker;
-
-        if ($index === null) {
-            return;
-        }
-
-        $typed = null;
-
-        if (preg_match('/^contractParts\.(\d+)\.date$/', $name, $match) === 1) {
-            if ((int) $match[1] !== $index) {
-                return;
-            }
-
-            $typed = $value;
-        } elseif ($name === 'contractParts' && is_array($value)) {
-            $part = $value[$index] ?? null;
-            $typed = is_array($part) ? ($part['date'] ?? null) : null;
-        }
-
-        if (! is_string($typed)) {
-            return;
-        }
-
-        $parsed = AppDate::parse($typed);
-
-        if ($parsed === null) {
-            return;
-        }
-
-        $this->contractPickerYear = (int) $parsed->year;
-        $this->contractPickerMonth = (int) $parsed->month;
-    }
-
-    public function openContractDate(int $index): void
-    {
-        if (! isset($this->contractParts[$index]) || ! is_array($this->contractParts[$index])) {
-            return;
-        }
-
-        if ($this->contractDatePicker === $index) {
-            $this->contractDatePicker = null;
-
-            return;
-        }
-
-        $parsed = AppDate::parse((string) ($this->contractParts[$index]['date'] ?? ''));
-        $cursor = $parsed ?? CarbonImmutable::now('Europe/Riga');
-        $this->contractPickerYear = (int) $cursor->year;
-        $this->contractPickerMonth = (int) $cursor->month;
-        $this->contractDatePicker = $index;
-    }
-
-    public function shiftContractDateMonth(int $delta): void
-    {
-        if ($this->contractDatePicker === null) {
-            return;
-        }
-
-        $cursor = CarbonImmutable::create(
-            $this->contractPickerYear,
-            $this->contractPickerMonth,
-            1,
-            0,
-            0,
-            0,
-            'Europe/Riga',
-        )->addMonths(max(-24, min(24, $delta)));
-
-        if ($cursor->year < 1900 || $cursor->year > 2100) {
-            return;
-        }
-
-        $this->contractPickerYear = (int) $cursor->year;
-        $this->contractPickerMonth = (int) $cursor->month;
-    }
-
-    public function pickContractDate(int $day): void
-    {
-        $index = $this->contractDatePicker;
-
-        if ($index === null || ! isset($this->contractParts[$index]) || ! is_array($this->contractParts[$index])) {
-            return;
-        }
-
-        if (! checkdate($this->contractPickerMonth, $day, $this->contractPickerYear)) {
-            return;
-        }
-
-        $this->contractParts[$index]['date'] = sprintf('%02d.%02d.%04d', $day, $this->contractPickerMonth, $this->contractPickerYear);
-        $this->contractDatePicker = null;
-    }
-
-    /**
-     * @return list<string>
-     */
-    public function contractPickerWeekdays(): array
-    {
-        if (app()->getLocale() === 'lv') {
-            return ['Pr', 'Ot', 'Tr', 'Ce', 'Pk', 'Se', 'Sv'];
-        }
-
-        return ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
-    }
-
-    public function contractPickerHeading(): string
-    {
-        $months = app()->getLocale() === 'lv'
-            ? [1 => 'Janvāris', 2 => 'Februāris', 3 => 'Marts', 4 => 'Aprīlis', 5 => 'Maijs', 6 => 'Jūnijs', 7 => 'Jūlijs', 8 => 'Augusts', 9 => 'Septembris', 10 => 'Oktobris', 11 => 'Novembris', 12 => 'Decembris']
-            : [1 => 'Январь', 2 => 'Февраль', 3 => 'Март', 4 => 'Апрель', 5 => 'Май', 6 => 'Июнь', 7 => 'Июль', 8 => 'Август', 9 => 'Сентябрь', 10 => 'Октябрь', 11 => 'Ноябрь', 12 => 'Декабрь'];
-
-        return ($months[$this->contractPickerMonth] ?? '').' '.$this->contractPickerYear;
-    }
-
-    /**
-     * @return list<int|null>
-     */
-    public function contractPickerCells(): array
-    {
-        $first = CarbonImmutable::create(
-            $this->contractPickerYear,
-            $this->contractPickerMonth,
-            1,
-            0,
-            0,
-            0,
-            'Europe/Riga',
-        );
-        $cells = array_fill(0, $first->dayOfWeekIso - 1, null);
-
-        for ($day = 1; $day <= $first->daysInMonth; $day++) {
-            $cells[] = $day;
-        }
-
-        return $cells;
     }
 
     public function openCredit(): void
@@ -443,7 +299,7 @@ class PropertyObjectForm extends Component
             $cents = Money::toCents((string) ($part['amount'] ?? ''));
             $date = $this->parseDate((string) ($part['date'] ?? ''));
 
-            if (($part['amount'] ?? '') === '' && ($part['date'] ?? '') === '') {
+            if (($part['amount'] ?? '') === '') {
                 continue;
             }
 
@@ -530,10 +386,14 @@ class PropertyObjectForm extends Component
         $this->dropContractDocument = false;
         $this->contractTitle = '';
         $this->contractNote = '';
-        $this->contractParts = [['amount' => '', 'date' => '']];
+        $this->contractParts = [['amount' => '', 'date' => $this->today()->toDateString()]];
         $this->contractDocument = null;
-        $this->contractDatePicker = null;
         $this->resetErrorBag();
+    }
+
+    private function today(): CarbonImmutable
+    {
+        return CarbonImmutable::now($this->household()->timezone ?: 'Europe/Riga')->startOfDay();
     }
 
     protected function afterDebtRecorded(Debt $debt): void
@@ -699,7 +559,7 @@ class PropertyObjectForm extends Component
             'replacingDocument' => $editingContract instanceof PropertyContract
                 && ! $this->dropContractDocument
                 && $editingContract->hasViewableDocument(),
-            'operatingAccounts' => $household->accounts()->where('role', \App\Enums\AccountRole::Operating)->orderBy('sort')->orderBy('id')->get(),
+            'operatingAccounts' => $household->accounts()->where('role', AccountRole::Operating)->orderBy('sort')->orderBy('id')->get(),
             'preview' => $this->showNew ? $this->preview() : null,
         ])->title(__('Карточка объекта — Family Money'));
     }
@@ -833,7 +693,7 @@ class PropertyObjectForm extends Component
     }
 
     /**
-     * @return \Illuminate\Support\Collection<int, Category>
+     * @return Collection<int, Category>
      */
     private function parentChoices(Household $household, ?int $objectCategoryId)
     {
@@ -1636,7 +1496,7 @@ class PropertyObjectForm extends Component
     }
 
     /**
-     * @param  \Illuminate\Support\Collection<int, Category>  $byId
+     * @param  Collection<int, Category>  $byId
      */
     private function categoryMatchesSearch($byId, Category $category, string $search): bool
     {
@@ -1663,7 +1523,7 @@ class PropertyObjectForm extends Component
 
     /**
      * @param  array<int, Category>  $visible
-     * @param  \Illuminate\Support\Collection<int, Category>  $byId
+     * @param  Collection<int, Category>  $byId
      */
     private function includeWithAncestors(array &$visible, $byId, Category $category): void
     {

@@ -32,7 +32,7 @@ class ConditionChangeDateTest extends TestCase
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
             ->call('toggleConditions')
-            ->assertSet('conditionOn', '25.10.2026')
+            ->assertSet('conditionOn', '2026-10-25')
             ->assertSee('Платежи с датой раньше указанной остаются как есть. Новая ставка, новая плата и новый срок начинаются в указанную дату, а не в день платежа.')
             ->assertSee('Пустое поле значит, что платы нет.')
             ->assertSee('Плата за выдачу относится только к первому платежу.');
@@ -45,7 +45,7 @@ class ConditionChangeDateTest extends TestCase
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
             ->call('toggleConditions')
-            ->assertSet('conditionOn', '16.11.2026')
+            ->assertSet('conditionOn', '2026-11-16')
             ->assertSee('Новая плата тоже начинается в эту дату.')
             ->assertSee('Пустое поле значит, что платы нет.')
             ->assertSee('Плата за выдачу относится только к первому платежу.');

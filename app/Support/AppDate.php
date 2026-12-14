@@ -25,6 +25,19 @@ final class AppDate
         return self::parse($value)?->format('d.m.Y') ?? $value;
     }
 
+    public static function iso(mixed $date): string
+    {
+        if ($date instanceof DateTimeInterface) {
+            return $date->format('Y-m-d');
+        }
+
+        if (! is_string($date) || trim($date) === '') {
+            return '';
+        }
+
+        return self::parse($date)?->toDateString() ?? $date;
+    }
+
     public static function parse(string $raw): ?CarbonImmutable
     {
         $raw = trim($raw);
