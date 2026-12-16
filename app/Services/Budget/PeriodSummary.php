@@ -3,6 +3,7 @@
 namespace App\Services\Budget;
 
 use App\Enums\CashflowType;
+use App\Enums\PlanFulfillment;
 use App\Models\BudgetPeriod;
 use App\Models\Category;
 use App\Models\PlanLine;
@@ -36,7 +37,12 @@ final class PeriodSummary
             ->orderBy('name')
             ->get();
 
-        $lines = $period->planLines()->with(['account', 'installment.debt.installments.planLine.transactions'])->orderBy('expected_on')->orderBy('id')->get();
+        $lines = $period->planLines()
+            ->with(['account', 'installment.debt.installments.planLine.transactions'])
+            ->where('fulfillment', '!=', PlanFulfillment::SavingsTransfer->value)
+            ->orderBy('expected_on')
+            ->orderBy('id')
+            ->get();
         $transactions = $this->planTransactions($period, $lines);
         $linesByCategory = $lines->groupBy('category_id');
         $transactionsByCategory = $transactions->groupBy('category_id');
@@ -83,7 +89,15 @@ final class PeriodSummary
      */
     public function carryNet(BudgetPeriod $period): int
     {
-        return $this->unbookedNet($period);
+        return $this->unbookedNet($period) - $this->savingsOutstanding($period);
+    }
+
+    public function savingsOutstanding(BudgetPeriod $period): int
+    {
+        return (int) $period->planLines()
+            ->where('fulfillment', PlanFulfillment::SavingsTransfer->value)
+            ->get(['amount_cents', 'fulfilled_cents'])
+            ->sum(fn (PlanLine $line): int => $line->outstandingCents());
     }
 
     public function openingCents(BudgetPeriod $period): int
@@ -133,6 +147,7 @@ final class PeriodSummary
     private function planned(BudgetPeriod $period, CashflowType $type): int
     {
         return (int) $period->planLines()
+            ->where('fulfillment', '!=', PlanFulfillment::SavingsTransfer->value)
             ->whereHas('category', fn ($query) => $query->where('type', $type))
             ->sum('amount_cents');
     }
@@ -145,6 +160,7 @@ final class PeriodSummary
     private function unbooked(BudgetPeriod $period, CashflowType $type): int
     {
         $lines = $period->planLines()
+            ->where('fulfillment', '!=', PlanFulfillment::SavingsTransfer->value)
             ->whereHas('category', fn ($query) => $query->where('type', $type))
             ->get(['id', 'category_id', 'amount_cents']);
 

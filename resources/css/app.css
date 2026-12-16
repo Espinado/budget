@@ -130,6 +130,11 @@ body {
     color: var(--ink);
 }
 
+.budget-sheet > table > tbody > tr.budget-section-savings > td {
+    background: var(--sky-soft);
+    color: var(--sky-text);
+}
+
 .budget-sheet > table > tbody > tr.budget-section:first-child > td {
     border-top-width: 0;
 }
@@ -195,6 +200,10 @@ body {
 
 .budget-sheet > table > tbody > tr.budget-section-expense > td.budget-section-title {
     color: var(--ink);
+}
+
+.budget-sheet > table > tbody > tr.budget-section-savings > td.budget-section-title {
+    color: var(--sky-text);
 }
 
 .budget-sheet > table > tbody > tr.budget-subcategory > td:first-child {
@@ -1039,6 +1048,11 @@ span.budget-ratio {
     .budget-sheet > table > tbody > tr.budget-section-expense > td.budget-section-title {
         color: var(--ink);
         border-bottom-color: color-mix(in srgb, var(--ink) 12%, transparent);
+    }
+
+    .budget-sheet > table > tbody > tr.budget-section-savings > td.budget-section-title {
+        color: var(--sky-text);
+        border-bottom-color: color-mix(in srgb, var(--sky-text) 28%, transparent);
     }
 
     .budget-sheet > table > tbody > tr > td:first-child button.budget-figure,

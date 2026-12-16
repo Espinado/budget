@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'household_id',
     'from_account_id',
     'to_account_id',
+    'plan_line_id',
     'amount_cents',
     'occurred_on',
     'note',
@@ -30,6 +31,11 @@ class Transfer extends Model
     public function toAccount(): BelongsTo
     {
         return $this->belongsTo(Account::class, 'to_account_id');
+    }
+
+    public function planLine(): BelongsTo
+    {
+        return $this->belongsTo(PlanLine::class);
     }
 
     protected function casts(): array

@@ -3,6 +3,7 @@
 namespace App\Services\Budget;
 
 use App\Enums\CashflowType;
+use App\Enums\PlanFulfillment;
 use App\Models\Account;
 use App\Models\BudgetPeriod;
 use App\Models\Category;
@@ -145,6 +146,7 @@ final class PeriodGenerator
                     'amount_cents' => $line->amount_cents,
                     'expected_on' => $expectedOn?->toDateString(),
                     'account_id' => $line->account?->id,
+                    'fulfillment' => $line->fulfillment ?? PlanFulfillment::Expense,
                 ]);
                 $unlinked = $unlinked->reject(fn (PlanLine $existing) => (int) $existing->id === (int) $match->id)->values();
                 $this->lastCopiedCount++;
@@ -159,6 +161,7 @@ final class PeriodGenerator
                 $line->amount_cents,
                 $expectedOn,
                 account: $line->account,
+                fulfillment: $line->fulfillment,
             );
             $created->update(['source_line_id' => $line->id]);
             $this->lastCopiedCount++;
@@ -852,7 +855,7 @@ final class PeriodGenerator
         return $this->addPlanLine($period, $category, $title, $cents, null, null, $account);
     }
 
-    public function addPlanLine(BudgetPeriod $period, Category $category, string $title, int $cents, ?CarbonInterface $expectedOn = null, ?PlanTemplate $template = null, ?Account $account = null): PlanLine
+    public function addPlanLine(BudgetPeriod $period, Category $category, string $title, int $cents, ?CarbonInterface $expectedOn = null, ?PlanTemplate $template = null, ?Account $account = null, ?PlanFulfillment $fulfillment = null): PlanLine
     {
         if ($cents < 0) {
             throw new InvalidArgumentException(__('Сумма плана не может быть отрицательной.'));
@@ -865,6 +868,7 @@ final class PeriodGenerator
             'template_id' => $template?->id,
             'title' => $title,
             'amount_cents' => $cents,
+            'fulfillment' => $fulfillment ?? $template?->fulfillment ?? PlanFulfillment::Expense,
             'expected_on' => $expectedOn?->toDateString() ?? $this->calendar->expectedOn(
                 $period->starts_on,
                 $period->ends_on,
@@ -1123,10 +1127,15 @@ final class PeriodGenerator
             ->whereDate('starts_on', '>', $from->ends_on->toDateString())
             ->pluck('id');
 
-        PlanLine::query()
+        $future = PlanLine::query()
             ->where('template_id', $template->id)
-            ->whereIn('period_id', $futureIds)
-            ->delete();
+            ->whereIn('period_id', $futureIds);
+
+        if ($template->fulfillment === PlanFulfillment::SavingsTransfer) {
+            $future->where('fulfilled_cents', 0);
+        }
+
+        $future->delete();
     }
 
     private function syncTemplateLine(PlanTemplate $template, BudgetPeriod $period): void
@@ -1162,17 +1171,19 @@ final class PeriodGenerator
                 'title' => $template->title,
                 'amount_cents' => $template->amount_cents,
                 'expected_on' => $expected,
+                'fulfillment' => $template->fulfillment ?? PlanFulfillment::Expense,
             ]);
 
             return;
         }
 
+        $savings = $template->fulfillment === PlanFulfillment::SavingsTransfer;
         $categoryAlreadyPlanned = PlanLine::query()
             ->where('period_id', $period->id)
             ->where('category_id', $template->category_id)
             ->exists();
 
-        if ($categoryAlreadyPlanned) {
+        if (! $savings && $categoryAlreadyPlanned) {
             return;
         }
 

@@ -3,6 +3,7 @@
 namespace App\Livewire\Budget;
 
 use App\Enums\AccountRole;
+use App\Enums\PlanFulfillment;
 use App\Livewire\Concerns\NormalizesMoneyInput;
 use App\Livewire\Concerns\PresentsDayFirstDates;
 use App\Models\Account;
@@ -318,6 +319,11 @@ class Settings extends Component
     public function editCategory(int $categoryId): void
     {
         $category = $this->ownedCategory($categoryId);
+
+        if ($category->icon === Category::SAVINGS_PLAN_ICON) {
+            return;
+        }
+
         $this->editingCategoryId = $category->id;
         $this->editCategoryName = $category->name;
         $this->editCategoryParentId = $category->parent_id;
@@ -434,6 +440,10 @@ class Settings extends Component
     public function deleteCategory(int $categoryId): void
     {
         $category = $this->ownedCategory($categoryId);
+
+        if ($category->icon === Category::SAVINGS_PLAN_ICON) {
+            return;
+        }
         $childIds = $category->children()->pluck('id');
 
         if ($childIds->isNotEmpty()) {
@@ -475,7 +485,7 @@ class Settings extends Component
 
         $household = $this->household();
         $period = $this->period();
-        $visibleIds = $household->categories()->whereNull('archived_at')->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $visibleIds = $household->categories()->withoutSavingsPlan()->whereNull('archived_at')->pluck('id')->map(fn ($id) => (int) $id)->all();
         $wantedIds = collect($this->templateCategoryIds)
             ->map(fn ($id) => (int) $id)
             ->unique()
@@ -552,6 +562,17 @@ class Settings extends Component
 
         $this->loadRepeating($household, $period);
         session()->flash('status', __('Повторяющиеся категории сохранены. Они есть в плане этого месяца и следующих.'));
+    }
+
+    public function retireSavingsTemplate(int $templateId, PeriodGenerator $periods): void
+    {
+        $template = PlanTemplate::query()
+            ->where('household_id', $this->household()->id)
+            ->where('fulfillment', PlanFulfillment::SavingsTransfer)
+            ->findOrFail($templateId);
+
+        $periods->retireTemplate($template, $this->period());
+        session()->flash('status', __('Повтор «Отложить» убран со следующего месяца.'));
     }
 
     public function addAccount(): void
@@ -907,7 +928,8 @@ class Settings extends Component
         return view('livewire.budget.settings', [
             'period' => $period,
             'household' => $household,
-            'categories' => $household->categories()->with('parent')->withCount(['children', 'planLines', 'transactions', 'templates'])->whereNull('archived_at')->orderBy('sort')->get(),
+            'categories' => $household->categories()->withoutSavingsPlan()->with('parent')->withCount(['children', 'planLines', 'transactions', 'templates'])->whereNull('archived_at')->orderBy('sort')->get(),
+            'savingsTemplates' => $household->templates()->where('fulfillment', PlanFulfillment::SavingsTransfer->value)->where('active', true)->orderBy('id')->get(),
             'accounts' => $household->accounts()->withCount(['outgoingTransfers', 'incomingTransfers'])->orderBy('sort')->get(),
             'previewStart' => $previewStart,
             'previewEnd' => $previewEnd,
@@ -941,6 +963,10 @@ class Settings extends Component
         $dates = [];
 
         foreach ($household->templates()->with('category')->where('active', true)->orderBy('id')->get() as $template) {
+            if ($template->fulfillment === PlanFulfillment::SavingsTransfer) {
+                continue;
+            }
+
             $id = (int) $template->category_id;
 
             if (in_array($id, $ids, true) || $template->category === null) {

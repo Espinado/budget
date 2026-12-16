@@ -323,6 +323,19 @@
             </div>
             <button type="submit" class="mt-3 w-full rounded-2xl bg-emerald-600 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Сохранить') }}</button>
         </form>
+        @if ($savingsTemplates->isNotEmpty())
+            <div class="mt-4 border-t border-stone-100 pt-4">
+                <h3 class="text-base font-medium">{{ __('Отложить каждый месяц') }}</h3>
+                <ul class="mt-2 space-y-2">
+                    @foreach ($savingsTemplates as $template)
+                        <li wire:key="savings-template-{{ $template->id }}" class="flex flex-wrap items-center justify-between gap-2 text-base">
+                            <span class="min-w-0">{{ $template->title }} · {{ money($template->amount_cents) }}</span>
+                            <button type="button" wire:click="retireSavingsTemplate({{ $template->id }})" class="shrink-0 font-medium text-rose-700">{{ __('Убрать повтор') }}</button>
+                        </li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
     </section>
     @endif
 
