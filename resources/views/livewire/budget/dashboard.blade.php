@@ -76,10 +76,16 @@
         $previousBalance = $cashNow + $priorPlanNet;
         $planIncome = (int) $figures->plannedIncome;
         $planExpense = (int) $figures->plannedExpense + (int) $expenseGroups->sum(fn ($group) => $group->overspend());
-        $periodBalance = $planIncome - $planExpense;
+        $savingsLines = $period->planLines
+            ->filter(fn ($line) => $line->fulfillment === \App\Enums\PlanFulfillment::SavingsTransfer)
+            ->sortBy(fn ($line) => sprintf('%s-%08d', $line->expected_on?->toDateString() ?? '9999-99-99', $line->id))
+            ->values();
+        $planSavings = (int) $savingsLines->sum('amount_cents');
+        $stillSavings = (int) $savingsLines->sum(fn ($line) => $line->outstandingCents());
+        $periodBalance = $planIncome - $planExpense - $planSavings;
         // Closed months: operating wallets as of period end (savings excluded).
         // cashNow is already reconstructed through ends_on in Dashboard::postedBalances.
-        $forecast = $periodEnded ? $cashNow : $previousBalance + $stillIncome - $stillExpense;
+        $forecast = $periodEnded ? $cashNow : $previousBalance + $stillIncome - $stillExpense - $stillSavings;
         $structureSlices = [];
         foreach ($expenseGroups as $group) {
             if ($group->category->parent_id !== null) {
@@ -161,6 +167,12 @@
                     <dt class="min-w-0">{{ __('Расход') }}</dt>
                     <dd class="shrink-0 whitespace-nowrap tabular-nums">{{ money($planExpense) }}</dd>
                 </div>
+                @if ($planSavings > 0)
+                    <div class="flex items-start justify-between gap-3 pl-3 text-sky-800">
+                        <dt class="min-w-0">{{ __('Отложить') }}</dt>
+                        <dd class="shrink-0 whitespace-nowrap tabular-nums">{{ money($planSavings) }}</dd>
+                    </div>
+                @endif
             </dl>
             <a href="{{ route('debts') }}" class="fm-debts-link mt-3">
                 <span class="fm-debts-link-head">
@@ -217,6 +229,12 @@
                                         <dt>{{ __('Ожидаемые расходы') }}</dt>
                                         <dd class="shrink-0 whitespace-nowrap tabular-nums">−{{ money($stillExpense) }}</dd>
                                     </div>
+                                    @if ($stillSavings > 0)
+                                        <div class="flex items-start justify-between gap-3">
+                                            <dt>{{ __('Ещё отложить') }}</dt>
+                                            <dd class="shrink-0 whitespace-nowrap tabular-nums">−{{ money($stillSavings) }}</dd>
+                                        </div>
+                                    @endif
                                     <div class="flex items-start justify-between gap-3 border-t border-stone-200 pt-1.5 font-semibold {{ $forecast < 0 ? 'text-rose-700' : 'text-emerald-700' }}">
                                         <dt>{{ __('Итого') }}</dt>
                                         <dd class="shrink-0 whitespace-nowrap tabular-nums" data-forecast-total>{{ money($forecast) }}</dd>
@@ -342,6 +360,7 @@
             <tbody>
                 @include('livewire.budget.partials.budget-rows', ['groups' => $incomeGroups, 'kind' => 'income'])
                 @include('livewire.budget.partials.budget-rows', ['groups' => $expenseGroups, 'kind' => 'expense'])
+                @include('livewire.budget.partials.savings-plan')
             </tbody>
         </table>
     </div>
@@ -349,11 +368,16 @@
     @if ($showPlan)
         <form id="plan-entry" wire:submit="addPlanLine" class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5" style="scroll-margin-top: 1rem">
             <h2 class="font-medium">Запись в {{ ru_month($period->starts_on) }}</h2>
-            <x-segmented class="mt-3" :label="__('Тип записи')">
+            <x-segmented class="mt-3" :label="__('Тип записи')" :columns="3">
                 <x-segmented-option wire:click="$set('newPlanType', 'expense')" :active="$newPlanType === 'expense'">{{ __('Расход') }}</x-segmented-option>
                 <x-segmented-option wire:click="$set('newPlanType', 'income')" :active="$newPlanType === 'income'">{{ __('Приход') }}</x-segmented-option>
+                <x-segmented-option wire:click="$set('newPlanType', 'savings')" :active="$newPlanType === 'savings'">{{ __('Отложить') }}</x-segmented-option>
             </x-segmented>
+            @if ($newPlanType === 'savings')
+                <p class="mt-3 text-base text-stone-600">{{ __('Сумма резервируется в «останется», а кнопка «Отложить» переводит её на выбранный накопительный счёт без расхода.') }}</p>
+            @endif
             <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                @if ($newPlanType !== 'savings')
                 <div class="block min-w-0">
                     <span class="text-base text-stone-600">{{ __('Категория') }}</span>
                     @include('livewire.budget.partials.category-picker', [
@@ -363,6 +387,7 @@
                         'placeholder' => 'Выберите',
                     ])
                 </div>
+                @endif
                 <label class="block min-w-0">
                     <span class="text-base text-stone-600">{{ __('Примечание, можно пусто') }}</span>
                     <input wire:model="newPlanTitle" maxlength="80" class="mt-1 w-full min-w-0 rounded-2xl border border-stone-200 px-3 py-2.5 outline-none focus:border-tide {{ $errors->has('newPlanTitle') ? 'field-invalid' : '' }}" placeholder="{{ __('Например, страховка машины') }}">
@@ -380,6 +405,12 @@
             @error('newPlanAmount') <p class="mt-2 text-base text-rose-700">{{ $message }}</p> @enderror
             @error('newPlanDate') <p class="mt-2 text-base text-rose-700">{{ $message }}</p> @enderror
             @error('newPlanTitle') <p class="mt-2 text-base text-rose-700">{{ $message }}</p> @enderror
+            @if ($newPlanType === 'savings')
+                <label class="mt-3 flex items-center gap-2 text-base">
+                    <input type="checkbox" wire:model="newPlanRepeat" class="h-4 w-4">
+                    <span>{{ __('Каждый месяц') }}</span>
+                </label>
+            @endif
             <div class="mt-3 flex flex-wrap gap-2">
                 <button type="submit" class="rounded-2xl bg-emerald-600 px-4 py-2.5 text-base font-medium text-white">{{ __('Добавить') }}</button>
                 <button type="button" wire:click="togglePlan" class="rounded-2xl bg-rose-600 px-4 py-2.5 text-base font-medium text-white">{{ __('Отмена') }}</button>

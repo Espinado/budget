@@ -704,6 +704,7 @@ class PropertyObjectForm extends Component
         $categories = Category::query()
             ->where('household_id', $household->id)
             ->where('type', CashflowType::Expense)
+            ->withoutSavingsPlan()
             ->orderBy('name')
             ->orderBy('id')
             ->get(['id', 'name', 'parent_id']);
@@ -1432,6 +1433,7 @@ class PropertyObjectForm extends Component
         $categories = Category::query()
             ->where('household_id', $householdId)
             ->where('type', CashflowType::Expense)
+            ->withoutSavingsPlan()
             ->get(['id', 'name', 'parent_id']);
         $byId = $categories->keyBy(fn (Category $category): int => (int) $category->id);
         $takenBy = $this->takenLines($householdId, $excludeObjectId);

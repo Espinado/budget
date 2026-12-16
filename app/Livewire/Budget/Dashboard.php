@@ -6,6 +6,7 @@ use App\Enums\AccountRole;
 use App\Enums\CashflowType;
 use App\Enums\DebtDirection;
 use App\Enums\DebtKind;
+use App\Enums\PlanFulfillment;
 use App\Livewire\Concerns\NormalizesMoneyInput;
 use App\Livewire\Concerns\PresentsDayFirstDates;
 use App\Models\Account;
@@ -16,6 +17,7 @@ use App\Models\Debt;
 use App\Models\DebtInstallment;
 use App\Models\Household;
 use App\Models\PlanLine;
+use App\Models\PlanTemplate;
 use App\Models\Transaction;
 use App\Models\Transfer;
 use App\Rules\AppDay;
@@ -126,6 +128,7 @@ class Dashboard extends Component
         $this->cancelOperation();
         $this->cancelLine();
         $this->cancelPay();
+        $this->cancelSavingsTransfer();
         $this->resetEditTransaction();
     }
 
@@ -322,6 +325,7 @@ class Dashboard extends Component
 
     public function payLine(int $lineId, PeriodGenerator $periods): void
     {
+        $this->cancelSavingsTransfer();
         $this->resetErrorBag();
         $line = $this->ownedLine($lineId)->load(['category.parent', 'account', 'period']);
         $error = 'pay.'.$line->id;
@@ -620,6 +624,152 @@ class Dashboard extends Component
         $this->tellFamily(__('перевод ').money($cents).__(' с ').$from->name.__(' на ').$to->name);
     }
 
+    public ?int $savingLineId = null;
+
+    public ?int $saveFromId = null;
+
+    public ?int $saveToId = null;
+
+    public string $saveAmount = '';
+
+    public string $saveDate = '';
+
+    public function openSavingsTransfer(int $lineId): void
+    {
+        if ((int) $this->savingLineId === $lineId) {
+            $this->cancelSavingsTransfer();
+
+            return;
+        }
+
+        $line = $this->ownedLine($lineId)->loadMissing('period');
+
+        if (! $line->isSavingsTransfer() || $line->outstandingCents() <= 0) {
+            return;
+        }
+
+        if ($this->periodHasEnded($line->period)) {
+            session()->flash('status', __('Прошлый месяц уже закрыт. Менять его нельзя.'));
+
+            return;
+        }
+
+        $this->cancelPay();
+        $this->closeTransfer();
+        $this->detailCategoryId = null;
+        $this->detailLineId = null;
+        $this->savingLineId = $line->id;
+        $this->saveAmount = Money::toInput($line->outstandingCents());
+        $this->saveDate = $this->today()->toDateString();
+        $this->saveToId = null;
+        $operating = $this->household()->accounts()->where('role', AccountRole::Operating)->orderBy('sort')->orderBy('id')->get();
+        $preferred = $operating->firstWhere('id', $line->account_id);
+        $this->saveFromId = $preferred?->id ?? ($operating->count() === 1 ? $operating->first()->id : null);
+        $this->resetErrorBag(['saveFromId', 'saveToId', 'saveAmount', 'saveDate']);
+    }
+
+    public function cancelSavingsTransfer(): void
+    {
+        $this->savingLineId = null;
+        $this->reset('saveFromId', 'saveToId', 'saveAmount', 'saveDate');
+        $this->resetErrorBag(['saveFromId', 'saveToId', 'saveAmount', 'saveDate']);
+    }
+
+    public function transferSavings(): void
+    {
+        if ($this->savingLineId === null) {
+            return;
+        }
+
+        $this->saveAmount = Money::normalize($this->saveAmount);
+
+        $this->validate([
+            'saveFromId' => ['required', 'integer'],
+            'saveToId' => ['required', 'integer'],
+            'saveAmount' => ['required', 'regex:/^\d+([.,]\d{1,2})?$/'],
+            'saveDate' => ['required', new AppDay],
+        ], [
+            'saveFromId.required' => __('Выберите расчётный счёт'),
+            'saveToId.required' => __('Выберите накопительный счёт.'),
+            'saveAmount.required' => __('Укажите сумму перевода.'),
+            'saveAmount.regex' => __('Сумма в евро, до двух знаков после запятой.'),
+            'saveDate.required' => __('Укажите дату.'),
+        ]);
+
+        $cents = Money::toCents($this->saveAmount);
+
+        if ($cents === null || $cents <= 0) {
+            throw ValidationException::withMessages([
+                'saveAmount' => __('Сумма должна быть больше нуля.'),
+            ]);
+        }
+
+        $line = $this->ownedLine((int) $this->savingLineId)->loadMissing('period');
+
+        if (! $line->isSavingsTransfer()) {
+            $this->cancelSavingsTransfer();
+
+            return;
+        }
+
+        $this->refuseClosedPeriod($line->period, 'saveAmount');
+        $day = $this->typedDay($this->saveDate, 'saveDate');
+        $this->refuseFactOutsideCurrent($day, 'saveDate', app(PeriodGenerator::class));
+        $from = $this->ownedAccount((int) $this->saveFromId);
+        $to = $this->ownedAccount((int) $this->saveToId);
+
+        if ($from->role !== AccountRole::Operating) {
+            throw ValidationException::withMessages([
+                'saveFromId' => __('Выберите расчётный счёт'),
+            ]);
+        }
+
+        if ($to->role !== AccountRole::Savings) {
+            throw ValidationException::withMessages([
+                'saveToId' => __('Выберите накопительный счёт.'),
+            ]);
+        }
+
+        DB::transaction(function () use ($line, $from, $to, $cents, $day): void {
+            $locked = PlanLine::query()->whereKey($line->id)->lockForUpdate()->firstOrFail();
+
+            if (! $locked->isSavingsTransfer()) {
+                return;
+            }
+
+            $covered = min($cents, $locked->outstandingCents());
+
+            Transfer::query()->create([
+                'household_id' => $this->household()->id,
+                'from_account_id' => $from->id,
+                'to_account_id' => $to->id,
+                'plan_line_id' => $locked->id,
+                'amount_cents' => $cents,
+                'occurred_on' => $day->toDateString(),
+                'note' => $locked->title,
+                'created_by' => auth()->id(),
+            ]);
+
+            $from->decrement('balance_cents', $cents);
+            $to->increment('balance_cents', $cents);
+
+            if ($covered > 0) {
+                $locked->increment('fulfilled_cents', $covered);
+            }
+        });
+
+        $line->refresh();
+        $left = $line->outstandingCents();
+        $this->cancelSavingsTransfer();
+        session()->flash(
+            'status',
+            $left === 0
+                ? __('Отложено :amount.', ['amount' => money($cents)])
+                : __('Отложено :amount, ещё :left.', ['amount' => money($cents), 'left' => money($left)]),
+        );
+        $this->tellFamily(__('отложено ').money($cents).__(' с ').$from->name.__(' на ').$to->name);
+    }
+
     public string $operationNote = '';
 
     public ?int $operationAccountId = null;
@@ -637,6 +787,8 @@ class Dashboard extends Component
     public string $newPlanAmount = '';
 
     public string $newPlanDate = '';
+
+    public bool $newPlanRepeat = false;
 
     public string $newPlanIcon = 'out';
 
@@ -919,13 +1071,19 @@ class Dashboard extends Component
     {
         $this->newPlanAmount = Money::normalize($this->newPlanAmount);
 
-        $this->validate([
-            'newPlanType' => ['required', 'in:income,expense'],
-            'newPlanCategoryId' => ['required', 'integer', 'min:1'],
+        $rules = [
+            'newPlanType' => ['required', 'in:income,expense,savings'],
             'newPlanTitle' => ['nullable', 'string', 'max:80'],
             'newPlanAmount' => ['required', 'regex:/^\d+([.,]\d{1,2})?$/'],
             'newPlanDate' => ['nullable', new AppDay(__('Проверьте дату.'))],
-        ], [
+            'newPlanRepeat' => ['boolean'],
+        ];
+
+        if ($this->newPlanType !== 'savings') {
+            $rules['newPlanCategoryId'] = ['required', 'integer', 'min:1'];
+        }
+
+        $this->validate($rules, [
             'newPlanCategoryId.required' => __('Выберите категорию.'),
             'newPlanCategoryId.min' => __('Выберите категорию.'),
             'newPlanAmount.required' => __('Укажите сумму.'),
@@ -961,11 +1119,46 @@ class Dashboard extends Component
             }
         }
 
+        if ($this->newPlanType === 'savings') {
+            $category = Category::savingsPlanFor($this->household());
+            $title = trim((string) $this->newPlanTitle) !== '' ? trim((string) $this->newPlanTitle) : __('Отложить');
+
+            if ($this->newPlanRepeat) {
+                $template = PlanTemplate::query()->create([
+                    'household_id' => $this->household()->id,
+                    'category_id' => $category->id,
+                    'title' => $title,
+                    'amount_cents' => $cents,
+                    'expected_day' => $expectedOn?->day,
+                    'active' => true,
+                    'fulfillment' => PlanFulfillment::SavingsTransfer,
+                ]);
+                $periods->placeTemplate($template->fresh('category'), $period);
+            } else {
+                $periods->addPlanLine(
+                    $period,
+                    $category,
+                    $title,
+                    $cents,
+                    $expectedOn,
+                    fulfillment: PlanFulfillment::SavingsTransfer,
+                );
+            }
+
+            $this->syncPeriod($period);
+            $this->reset('newPlanTitle', 'newPlanAmount', 'newPlanCategoryId', 'newPlanDate', 'newPlanRepeat');
+            $this->showPlan = false;
+            $this->tellFamily(__('новая строка плана ').money($cents).', '.$title.', '.ru_month($period->starts_on));
+
+            return;
+        }
+
         $type = CashflowType::from($this->newPlanType);
         $category = Category::query()
             ->where('household_id', $this->household()->id)
             ->where('type', $type)
             ->whereNull('archived_at')
+            ->withoutSavingsPlan()
             ->find($this->newPlanCategoryId);
 
         if ($category === null) {
@@ -978,7 +1171,7 @@ class Dashboard extends Component
         $periods->addPlanLine($period, $category, $title, $cents, $expectedOn);
         $this->syncPeriod($period);
         $this->revealParent($category);
-        $this->reset('newPlanTitle', 'newPlanAmount', 'newPlanCategoryId', 'newPlanDate');
+        $this->reset('newPlanTitle', 'newPlanAmount', 'newPlanCategoryId', 'newPlanDate', 'newPlanRepeat');
         $this->newPlanIcon = CategoryIcons::fallback($this->newPlanType);
         $this->showPlan = false;
         $this->tellFamily(__('новая строка плана ').money($cents).', '.$title.', '.ru_month($period->starts_on));
@@ -987,6 +1180,10 @@ class Dashboard extends Component
     public function updatedNewPlanType(): void
     {
         $this->newPlanCategoryId = null;
+
+        if ($this->newPlanType !== 'savings') {
+            $this->newPlanRepeat = false;
+        }
     }
 
     public function addIncomeCategory(PeriodGenerator $periods): void
@@ -1340,6 +1537,13 @@ class Dashboard extends Component
 
         $line = $this->ownedLine($this->editingLineId)->load('category', 'period');
         $this->refuseClosedPeriod($line->period, 'lineAmount');
+
+        if ($line->isSavingsTransfer() && $cents < (int) $line->fulfilled_cents) {
+            throw ValidationException::withMessages([
+                'lineAmount' => __('Сумма меньше уже отложенного.'),
+            ]);
+        }
+
         $category = Category::query()
             ->where('household_id', $this->household()->id)
             ->where('type', $line->category->type)
@@ -1406,6 +1610,12 @@ class Dashboard extends Component
             return;
         }
 
+        if ($line->isSavingsTransfer() && $cents < (int) $line->fulfilled_cents) {
+            $this->addError('planAmounts.'.$lineId, __('Сумма меньше уже отложенного.'));
+
+            return;
+        }
+
         $before = (int) $line->amount_cents;
         $this->savingPlan = true;
         $line->update(['amount_cents' => $cents]);
@@ -1443,7 +1653,7 @@ class Dashboard extends Component
 
     private function planLineHasEntries(PlanLine $line): bool
     {
-        if ($line->transactions()->exists()) {
+        if ((int) $line->fulfilled_cents > 0 || $line->transactions()->exists()) {
             return true;
         }
 
@@ -1545,7 +1755,7 @@ class Dashboard extends Component
      */
     protected function dayFirstDateFields(): array
     {
-        return ['quickDate', 'transferDate', 'entryDate', 'operationDate', 'editDate', 'newPlanDate', 'lineDate'];
+        return ['quickDate', 'transferDate', 'entryDate', 'operationDate', 'editDate', 'newPlanDate', 'lineDate', 'saveDate'];
     }
 
     public function render(PeriodSummary $summary, PeriodCalendar $calendar)
@@ -1656,6 +1866,7 @@ class Dashboard extends Component
             'categories' => Category::query()
                 ->where('household_id', $period->household_id)
                 ->whereNull('archived_at')
+                ->withoutSavingsPlan()
                 ->with('parent')
                 ->orderBy('sort')
                 ->get(),
@@ -1663,6 +1874,7 @@ class Dashboard extends Component
                 ->where('household_id', $period->household_id)
                 ->where('type', $this->entryType)
                 ->whereNull('archived_at')
+                ->withoutSavingsPlan()
                 ->with('parent')
                 ->orderBy('sort')
                 ->get(),
