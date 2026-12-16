@@ -368,16 +368,19 @@
     @if ($showPlan)
         <form id="plan-entry" wire:submit="addPlanLine" class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5" style="scroll-margin-top: 1rem">
             <h2 class="font-medium">Запись в {{ ru_month($period->starts_on) }}</h2>
-            <x-segmented class="mt-3" :label="__('Тип записи')" :columns="3">
+            <x-segmented class="mt-3" :label="__('Тип записи')" :columns="$savingsAccounts->isNotEmpty() ? 3 : 2">
                 <x-segmented-option wire:click="$set('newPlanType', 'expense')" :active="$newPlanType === 'expense'">{{ __('Расход') }}</x-segmented-option>
                 <x-segmented-option wire:click="$set('newPlanType', 'income')" :active="$newPlanType === 'income'">{{ __('Приход') }}</x-segmented-option>
-                <x-segmented-option wire:click="$set('newPlanType', 'savings')" :active="$newPlanType === 'savings'">{{ __('Отложить') }}</x-segmented-option>
+                @if ($savingsAccounts->isNotEmpty())
+                    <x-segmented-option wire:click="$set('newPlanType', 'savings')" :active="$newPlanType === 'savings'">{{ __('Отложить') }}</x-segmented-option>
+                @endif
             </x-segmented>
-            @if ($newPlanType === 'savings')
-                <p class="mt-3 text-base text-stone-600">{{ __('Сумма резервируется в «останется», а кнопка «Отложить» переводит её на выбранный накопительный счёт без расхода.') }}</p>
+            @if ($newPlanType === 'savings' && $savingsAccounts->isNotEmpty())
+                <p class="mt-3 text-base text-stone-600">{{ __('Сумма резервируется в «останется», а кнопка «Отложить» переводит её без расхода.') }}</p>
+                <p class="mt-1 text-base text-stone-600">{{ __('Счёт выберете при переводе.') }}</p>
             @endif
             <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                @if ($newPlanType !== 'savings')
+                @if ($newPlanType !== 'savings' || $savingsAccounts->isEmpty())
                 <div class="block min-w-0">
                     <span class="text-base text-stone-600">{{ __('Категория') }}</span>
                     @include('livewire.budget.partials.category-picker', [
@@ -401,11 +404,12 @@
                     <x-date-input wire:model="newPlanDate" class="mt-1 w-full min-w-0 rounded-2xl border border-stone-200 px-3 py-2.5 outline-none focus:border-tide {{ $errors->has('newPlanDate') ? 'field-invalid' : '' }}" />
                 </label>
             </div>
+            @error('newPlanType') <p class="mt-2 text-base text-rose-700">{{ $message }}</p> @enderror
             @error('newPlanCategoryId') <p class="mt-2 text-base text-rose-700">{{ $message }}</p> @enderror
             @error('newPlanAmount') <p class="mt-2 text-base text-rose-700">{{ $message }}</p> @enderror
             @error('newPlanDate') <p class="mt-2 text-base text-rose-700">{{ $message }}</p> @enderror
             @error('newPlanTitle') <p class="mt-2 text-base text-rose-700">{{ $message }}</p> @enderror
-            @if ($newPlanType === 'savings')
+            @if ($newPlanType === 'savings' && $savingsAccounts->isNotEmpty())
                 <label class="mt-3 flex items-center gap-2 text-base">
                     <input type="checkbox" wire:model="newPlanRepeat" class="h-4 w-4">
                     <span>{{ __('Каждый месяц') }}</span>

@@ -1120,6 +1120,12 @@ class Dashboard extends Component
         }
 
         if ($this->newPlanType === 'savings') {
+            if (! $this->householdHasSavingsAccount()) {
+                throw ValidationException::withMessages([
+                    'newPlanType' => __('Сначала добавьте накопительный счёт.'),
+                ]);
+            }
+
             $category = Category::savingsPlanFor($this->household());
             $title = trim((string) $this->newPlanTitle) !== '' ? trim((string) $this->newPlanTitle) : __('Отложить');
 
@@ -1767,6 +1773,11 @@ class Dashboard extends Component
         $today = $now->startOfDay();
         $figures = $summary->figures($period);
         $accounts = $period->household->accounts()->orderBy('sort')->get();
+
+        if ($this->newPlanType === 'savings' && ! $accounts->contains(fn (Account $account): bool => $account->role === AccountRole::Savings)) {
+            $this->newPlanType = 'expense';
+            $this->newPlanRepeat = false;
+        }
         $through = $today->toDateString() > $period->ends_on->toDateString()
             ? CarbonImmutable::parse($period->ends_on)->startOfDay()
             : null;
@@ -2062,6 +2073,11 @@ class Dashboard extends Component
     private function household(): Household
     {
         return auth()->user()->currentHousehold();
+    }
+
+    private function householdHasSavingsAccount(): bool
+    {
+        return $this->household()->accounts()->where('role', AccountRole::Savings)->exists();
     }
 
     private function typedDay(string $raw, string $key): CarbonImmutable
