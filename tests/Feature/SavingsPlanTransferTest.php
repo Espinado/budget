@@ -12,6 +12,7 @@ use App\Models\BudgetPeriod;
 use App\Models\Category;
 use App\Models\Household;
 use App\Models\PlanLine;
+use App\Models\PlanTemplate;
 use App\Models\Transaction;
 use App\Models\Transfer;
 use App\Models\User;
@@ -337,6 +338,95 @@ class SavingsPlanTransferTest extends TestCase
         $this->assertSame(6_000, $copied->amount_cents);
         $this->assertSame(0, (int) $copied->fulfilled_cents);
         $this->assertSame(0, app(PeriodSummary::class)->figures($next)->plannedExpense);
+    }
+
+    public function test_create_form_says_the_savings_account_is_chosen_when_transferring(): void
+    {
+        ['user' => $user, 'period' => $period] = $this->family();
+
+        Livewire::actingAs($user)
+            ->withQueryParams(['period' => $period->id])
+            ->test(Dashboard::class)
+            ->call('togglePlan')
+            ->set('newPlanType', 'savings')
+            ->assertSee('Сумма резервируется в «останется», а кнопка «Отложить» переводит её без расхода.', false)
+            ->assertSee('Счёт выберете при переводе.', false)
+            ->assertDontSee('на выбранный накопительный счёт', false)
+            ->assertSeeHtml('wire:click="$set(\'newPlanType\', \'savings\')"');
+
+        app()->setLocale('lv');
+
+        Livewire::actingAs($user)
+            ->withQueryParams(['period' => $period->id])
+            ->test(Dashboard::class)
+            ->call('togglePlan')
+            ->set('newPlanType', 'savings')
+            ->assertSee('Summa tiek rezervēta «paliks» skaitlī, un poga «Atlikt» to pārskaita bez izdevuma.', false)
+            ->assertSee('Kontu izvēlēsieties pārskaitījumā.', false)
+            ->assertDontSee('Счёт выберете при переводе.', false);
+    }
+
+    public function test_create_form_hides_set_aside_when_the_household_has_no_savings_account(): void
+    {
+        ['user' => $user, 'period' => $period, 'piggy' => $piggy, 'jar' => $jar] = $this->family();
+        $piggy->update(['role' => AccountRole::Operating]);
+        $jar->update(['role' => AccountRole::Operating]);
+
+        Livewire::actingAs($user)
+            ->withQueryParams(['period' => $period->id])
+            ->test(Dashboard::class)
+            ->call('togglePlan')
+            ->assertSee('Расход')
+            ->assertSee('Приход')
+            ->assertDontSee('Отложить', false)
+            ->assertDontSee('Счёт выберете при переводе.', false)
+            ->assertDontSeeHtml('wire:click="$set(\'newPlanType\', \'savings\')"');
+    }
+
+    public function test_set_aside_option_returns_after_a_savings_account_is_added(): void
+    {
+        ['user' => $user, 'period' => $period, 'piggy' => $piggy, 'jar' => $jar] = $this->family();
+        $piggy->update(['role' => AccountRole::Operating]);
+        $jar->update(['role' => AccountRole::Operating]);
+        $piggy->update(['role' => AccountRole::Savings]);
+
+        Livewire::actingAs($user)
+            ->withQueryParams(['period' => $period->id])
+            ->test(Dashboard::class)
+            ->call('togglePlan')
+            ->assertSee('Отложить')
+            ->assertSeeHtml('wire:click="$set(\'newPlanType\', \'savings\')"');
+    }
+
+    public function test_savings_plan_line_is_rejected_when_the_household_has_no_savings_account(): void
+    {
+        ['user' => $user, 'household' => $household, 'period' => $period, 'piggy' => $piggy, 'jar' => $jar] = $this->family();
+        $piggy->update(['role' => AccountRole::Operating]);
+        $jar->update(['role' => AccountRole::Operating]);
+
+        Livewire::actingAs($user)
+            ->withQueryParams(['period' => $period->id])
+            ->test(Dashboard::class)
+            ->call('togglePlan')
+            ->update(
+                calls: [[
+                    'method' => 'addPlanLine',
+                    'params' => [],
+                    'path' => '',
+                ]],
+                updates: [
+                    'newPlanType' => 'savings',
+                    'newPlanTitle' => 'На отпуск',
+                    'newPlanAmount' => '10,00',
+                    'newPlanRepeat' => true,
+                ],
+            )
+            ->assertHasErrors(['newPlanType' => 'Сначала добавьте накопительный счёт.'])
+            ->assertSet('newPlanType', 'expense')
+            ->assertDontSeeHtml('wire:click="$set(\'newPlanType\', \'savings\')"');
+
+        $this->assertSame(0, PlanLine::query()->count());
+        $this->assertSame(0, PlanTemplate::query()->where('household_id', $household->id)->count());
     }
 
     public function test_latvian_help_describes_set_aside_as_a_transfer(): void
