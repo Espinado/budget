@@ -67,7 +67,7 @@ final class PeriodGenerator
         return $this->fillGap($household, $day);
     }
 
-    public function periodAfter(BudgetPeriod $period): BudgetPeriod
+    public function periodAfter(BudgetPeriod $period, bool $seedTemplates = true): BudgetPeriod
     {
         $period->loadMissing('household');
         $start = CarbonImmutable::parse($period->ends_on)->addDay();
@@ -96,7 +96,7 @@ final class PeriodGenerator
             throw new InvalidArgumentException(__('Нельзя построить следующий период: соседний период перекрывает дату.'));
         }
 
-        return $this->createFromBounds($period->household, $start, $end, $custom);
+        return $this->createFromBounds($period->household, $start, $end, $custom, $seedTemplates);
     }
 
     public function copyPlanOntoNext(BudgetPeriod $period): BudgetPeriod
@@ -375,15 +375,20 @@ final class PeriodGenerator
             foreach ($futures as $future) {
                 if ($this->periodHasProtectedContent($future)) {
                     $preserved = true;
-                    $preservedLineIds = array_merge(
-                        $preservedLineIds,
-                        $future->planLines()->pluck('id')->map(fn ($id) => (int) $id)->all(),
-                    );
+                    // Keep debt/user/partial lines only. Pristine template copies die with the
+                    // period so the bridge is seeded once — otherwise Jan+Feb shells and a
+                    // fresh copyTemplates() stack 2–3× plan amounts into the longer period.
+                    $keepLineIds = $this->protectedPlanLineIds($future);
+                    $preservedLineIds = array_merge($preservedLineIds, $keepLineIds);
                     $preservedTxIds = array_merge(
                         $preservedTxIds,
                         $future->transactions()->pluck('id')->map(fn ($id) => (int) $id)->all(),
                     );
-                    PlanLine::query()->where('period_id', $future->id)->update(['period_id' => $current->id]);
+
+                    if ($keepLineIds !== []) {
+                        PlanLine::query()->whereIn('id', $keepLineIds)->update(['period_id' => $current->id]);
+                    }
+
                     Transaction::query()->where('period_id', $future->id)->update(['period_id' => $current->id]);
                 }
 
@@ -391,6 +396,8 @@ final class PeriodGenerator
             }
 
             $bridgePeriod = null;
+            /** @var list<BudgetPeriod> $seededPeriods */
+            $seededPeriods = [];
 
             if ($preview['bridge'] !== null) {
                 $bridgePeriod = $this->createFromBounds(
@@ -398,21 +405,29 @@ final class PeriodGenerator
                     $preview['bridge']['start'],
                     $preview['bridge']['end'],
                     true,
+                    false,
                 );
+                $seededPeriods[] = $bridgePeriod;
             }
 
             $nextSeed = $bridgePeriod ?? $current;
-            $this->periodAfter($nextSeed);
+            $seededPeriods[] = $this->periodAfter($nextSeed, false);
 
             if ($preservedLineIds !== [] || $preservedTxIds !== []) {
                 $this->rehomeIdsByDate($household, $preservedLineIds, $preservedTxIds);
 
-                $fallback = $bridgePeriod ?? $this->periodAfter($current->fresh());
+                $fallback = $bridgePeriod ?? $seededPeriods[array_key_last($seededPeriods)];
 
                 PlanLine::query()
                     ->whereIn('id', $preservedLineIds)
                     ->where('period_id', $current->id)
                     ->update(['period_id' => $fallback->id]);
+            }
+
+            // Seed templates after rehome so syncTemplateLine sees existing category /
+            // template lines (debt, user edits) and does not create duplicate shells.
+            foreach ($seededPeriods as $period) {
+                $this->copyTemplates($period->fresh());
             }
 
             return [
@@ -439,21 +454,36 @@ final class PeriodGenerator
             return true;
         }
 
+        return $this->protectedPlanLineIds($period) !== [];
+    }
+
+    /**
+     * Plan lines that must survive future-period rebuild (debts, objects, user edits).
+     * Pristine active-template copies are omitted — they are re-seeded via copyTemplates.
+     *
+     * @return list<int>
+     */
+    private function protectedPlanLineIds(BudgetPeriod $period): array
+    {
         $lineIds = $period->planLines()->pluck('id');
 
         if ($lineIds->isEmpty()) {
-            return false;
+            return [];
         }
 
-        if (DebtInstallment::query()->whereIn('plan_line_id', $lineIds)->exists()) {
-            return true;
-        }
+        $linked = DebtInstallment::query()
+            ->whereIn('plan_line_id', $lineIds)
+            ->pluck('plan_line_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
 
-        if (DB::table('property_object_plan_lines')->whereIn('plan_line_id', $lineIds)->exists()) {
-            return true;
-        }
+        $objectLinked = DB::table('property_object_plan_lines')
+            ->whereIn('plan_line_id', $lineIds)
+            ->pluck('plan_line_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
 
-        return $period->planLines()
+        $edited = $period->planLines()
             ->where(function ($query): void {
                 $query->whereNull('template_id')
                     ->orWhere('fulfilled_cents', '>', 0)
@@ -462,7 +492,11 @@ final class PeriodGenerator
                     ->orWhereNotNull('origin_amount_cents')
                     ->orWhereNotNull('source_line_id');
             })
-            ->exists();
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        return array_values(array_unique([...$linked, ...$objectLinked, ...$edited]));
     }
 
     /**
@@ -1288,8 +1322,13 @@ final class PeriodGenerator
             ->first();
     }
 
-    private function createFromBounds(Household $household, CarbonInterface $start, CarbonInterface $end, bool $custom = false): BudgetPeriod
-    {
+    private function createFromBounds(
+        Household $household,
+        CarbonInterface $start,
+        CarbonInterface $end,
+        bool $custom = false,
+        bool $seedTemplates = true,
+    ): BudgetPeriod {
         $period = BudgetPeriod::create([
             'household_id' => $household->id,
             'starts_on' => $start->toDateString(),
@@ -1300,7 +1339,9 @@ final class PeriodGenerator
             'status' => 'open',
         ]);
 
-        $this->copyTemplates($period);
+        if ($seedTemplates) {
+            $this->copyTemplates($period);
+        }
 
         return $period;
     }

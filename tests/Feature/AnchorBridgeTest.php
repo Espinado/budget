@@ -3,8 +3,13 @@
 namespace Tests\Feature;
 
 use App\Enums\CashflowType;
+use App\Enums\DebtDirection;
+use App\Enums\DebtKind;
 use App\Livewire\Budget\Settings;
+use App\Models\Debt;
+use App\Models\DebtInstallment;
 use App\Models\Household;
+use App\Models\PlanLine;
 use App\Models\User;
 use App\Services\Budget\PeriodCalendar;
 use App\Services\Budget\PeriodGenerator;
@@ -166,6 +171,103 @@ class AnchorBridgeTest extends TestCase
         $this->assertSame($bridge->id, $line->period_id);
         $this->assertSame($bridge->id, $transaction->period_id);
         $this->assertSame(10_000, $account->fresh()->balance_cents);
+    }
+
+    public function test_bridge_does_not_stack_template_copies_when_futures_have_debts(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-15 12:00:00', 'Europe/Riga'));
+
+        [$household, $generator] = $this->householdWithAnchor(1);
+        $income = $household->categories()->create([
+            'type' => CashflowType::Income,
+            'name' => 'Зарплата',
+            'sort' => 1,
+            'color' => '#0f6e6b',
+        ]);
+        $credit = $household->categories()->create([
+            'type' => CashflowType::Expense,
+            'name' => 'Кредит',
+            'sort' => 2,
+            'color' => '#b45309',
+        ]);
+        $household->templates()->create([
+            'category_id' => $income->id,
+            'title' => 'Зарплата',
+            'amount_cents' => 465_000,
+            'expected_day' => 1,
+            'active' => true,
+        ]);
+
+        $current = $generator->periodFor($household, CarbonImmutable::parse('2026-12-15'));
+        $january = $generator->periodAfter($current);
+        $february = $generator->periodAfter($january);
+
+        $this->assertSame(1, $january->planLines()->where('category_id', $income->id)->count());
+        $this->assertSame(1, $february->planLines()->where('category_id', $income->id)->count());
+
+        $debt = Debt::query()->create([
+            'household_id' => $household->id,
+            'category_id' => $credit->id,
+            'direction' => DebtDirection::Borrow,
+            'kind' => DebtKind::Bank,
+            'counterparty' => 'Банк',
+        ]);
+        $janDebtLine = $generator->addPlanLine(
+            $january,
+            $credit,
+            'Банк',
+            12_000,
+            CarbonImmutable::parse('2027-01-10'),
+        );
+        DebtInstallment::query()->create([
+            'debt_id' => $debt->id,
+            'sequence' => 1,
+            'due_on' => '2027-01-10',
+            'principal_before_cents' => 100_000,
+            'principal_cents' => 10_000,
+            'interest_cents' => 2_000,
+            'other_cents' => 0,
+            'fee_cents' => 0,
+            'total_cents' => 12_000,
+            'plan_line_id' => $janDebtLine->id,
+        ]);
+        $febDebtLine = $generator->addPlanLine(
+            $february,
+            $credit,
+            'Банк',
+            12_000,
+            CarbonImmutable::parse('2027-02-10'),
+        );
+        DebtInstallment::query()->create([
+            'debt_id' => $debt->id,
+            'sequence' => 2,
+            'due_on' => '2027-02-10',
+            'principal_before_cents' => 90_000,
+            'principal_cents' => 10_000,
+            'interest_cents' => 2_000,
+            'other_cents' => 0,
+            'fee_cents' => 0,
+            'total_cents' => 12_000,
+            'plan_line_id' => $febDebtLine->id,
+        ]);
+
+        $generator->applyAnchorFromNext($household, 11);
+
+        $bridge = $household->periods()
+            ->whereDate('starts_on', '2027-01-01')
+            ->whereDate('ends_on', '2027-02-10')
+            ->firstOrFail();
+
+        $this->assertSame(
+            1,
+            $bridge->planLines()->where('category_id', $income->id)->count(),
+            'Bridge must keep a single salary template, not Jan+Feb shells plus a fresh copy.',
+        );
+        $this->assertSame(465_000, (int) $bridge->planLines()->where('category_id', $income->id)->sum('amount_cents'));
+        $this->assertSame(2, $bridge->planLines()->where('category_id', $credit->id)->count());
+        $this->assertSame($bridge->id, $janDebtLine->fresh()->period_id);
+        $this->assertSame($bridge->id, $febDebtLine->fresh()->period_id);
+        $this->assertSame(1, PlanLine::query()->where('template_id', $household->templates()->first()->id)->where('period_id', $bridge->id)->count());
     }
 
     public function test_settings_save_anchor_shows_preview_and_persists_bridge(): void
