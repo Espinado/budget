@@ -151,7 +151,7 @@ class Settings extends Component
         $this->fillFrom($household, $period);
     }
 
-    public function saveAnchor(): void
+    public function saveAnchor(PeriodGenerator $periods): void
     {
         $this->validate([
             'anchorDay' => ['required', 'integer', 'between:1,31'],
@@ -159,8 +159,25 @@ class Settings extends Component
             'anchorDay.between' => __('День от 1 до 31.'),
         ]);
 
-        $this->household()->update(['anchor_day' => $this->anchorDay]);
-        session()->flash('status', __('Якорный день сохранён. Уже созданные периоды остались на своих датах.'));
+        try {
+            $result = $periods->applyAnchorFromNext($this->household(), (int) $this->anchorDay);
+        } catch (InvalidArgumentException $exception) {
+            $this->addError('anchorDay', $exception->getMessage());
+
+            return;
+        }
+
+        $household = $this->household()->fresh();
+        $period = $periods->periodFor($household, CarbonImmutable::now($household->timezone));
+        $this->fillFrom($household, $period);
+
+        if ($result['preserved']) {
+            session()->flash('status', __('День начала периода сохранён. Текущий период не менялся; будущие перестроены. Строки и операции из будущих периодов сохранены.'));
+
+            return;
+        }
+
+        session()->flash('status', __('День начала периода сохранён. Текущий период не менялся; следующие перестроены без пропуска дат.'));
     }
 
     public function saveBounds(PeriodGenerator $periods): void
@@ -914,16 +931,13 @@ class Settings extends Component
         return ['templateDates'];
     }
 
-    public function render(PeriodCalendar $calendar, PeriodSummary $summary)
+    public function render(PeriodSummary $summary, PeriodGenerator $periods)
     {
         $this->presentDayFirstDates();
         $household = $this->household();
         $period = $this->period();
         $anchor = max(1, min(31, (int) $this->anchorDay));
-        [$previewStart, $previewEnd] = $calendar->boundsFor(
-            CarbonImmutable::now($household->timezone),
-            $anchor,
-        );
+        $anchorPreview = $periods->previewAnchorChange($household, $anchor);
 
         return view('livewire.budget.settings', [
             'period' => $period,
@@ -931,8 +945,7 @@ class Settings extends Component
             'categories' => $household->categories()->withoutSavingsPlan()->with('parent')->withCount(['children', 'planLines', 'transactions', 'templates'])->whereNull('archived_at')->orderBy('sort')->get(),
             'savingsTemplates' => $household->templates()->where('fulfillment', PlanFulfillment::SavingsTransfer->value)->where('active', true)->orderBy('id')->get(),
             'accounts' => $household->accounts()->withCount(['outgoingTransfers', 'incomingTransfers'])->orderBy('sort')->get(),
-            'previewStart' => $previewStart,
-            'previewEnd' => $previewEnd,
+            'anchorPreview' => $anchorPreview,
             'resolvedOpening' => $summary->openingCents($period),
             'hasPrevious' => $this->hasPrevious($period),
             'lastMember' => $household->users()->where('users.id', '!=', auth()->id())->doesntExist(),

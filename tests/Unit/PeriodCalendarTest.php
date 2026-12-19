@@ -79,4 +79,18 @@ class PeriodCalendarTest extends TestCase
         $this->assertSame(0, $this->calendar->spendableDays($start, $end, CarbonImmutable::parse('2026-11-01', 'Europe/Riga')));
         $this->assertSame(31, $this->calendar->spendableDays($start, $end, CarbonImmutable::parse('2026-09-20', 'Europe/Riga')));
     }
+
+    public function test_bridge_merges_gap_through_first_full_new_anchor_cycle(): void
+    {
+        $bridge = $this->calendar->bridgeBounds(CarbonImmutable::parse('2027-01-01'), 11);
+
+        $this->assertNotNull($bridge);
+        $this->assertSame('2027-01-01', $bridge[0]->toDateString());
+        $this->assertSame('2027-02-10', $bridge[1]->toDateString());
+    }
+
+    public function test_bridge_is_null_when_start_is_already_the_anchor_day(): void
+    {
+        $this->assertNull($this->calendar->bridgeBounds(CarbonImmutable::parse('2027-02-11'), 11));
+    }
 }

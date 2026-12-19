@@ -11,7 +11,7 @@
     $pageLead = match ($section) {
         'categories' => __('Категории и то, что повторяется каждый период.'),
         'accounts' => __('Расчётные и накопительные счета.'),
-        'settings' => __('Профиль, семья и удаление аккаунта.'),
+        'settings' => __('Профиль, семья, день начала периода и удаление аккаунта.'),
         default => __('Профиль, семья, счета, категории и повторяющиеся строки плана.'),
     };
 @endphp
@@ -25,6 +25,7 @@
             @if ($showSettings)
                 <a href="#settings-profile" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Профиль') }}</a>
                 <a href="#settings-family" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Семья') }}</a>
+                <a href="#settings-period" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Период') }}</a>
             @endif
             @if ($section === 'settings')
                 <a href="{{ route('accounts', $periodQuery) }}" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Счета') }}</a>
@@ -116,6 +117,26 @@
             @error('memberName') <p class="text-base text-rose-700">{{ $message }}</p> @enderror
             @error('memberEmail') <p class="text-base text-rose-700">{{ $message }}</p> @enderror
             <button type="submit" class="w-full rounded-2xl bg-sky-800 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Пригласить') }}</button>
+        </form>
+    </section>
+
+    <section id="settings-period" class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5">
+        <h2 class="text-lg font-medium">{{ __('День начала периода') }}</h2>
+        <p class="mt-1 text-base text-stone-600">{{ __('Текущий период не меняется. Следующий станет переходным, чтобы не было пропуска дат, дальше — обычные циклы.') }}</p>
+        <form wire:submit="saveAnchor" class="mt-4 grid grid-cols-1 gap-3 sm:max-w-md">
+            <label class="block">
+                <span class="text-base text-stone-600">{{ __('День месяца (1–31)') }}</span>
+                <input type="number" min="1" max="31" wire:model.live="anchorDay" class="mt-1 w-full rounded-2xl border border-stone-200 px-3 py-3 tabular-nums {{ $errors->has('anchorDay') ? 'field-invalid' : '' }}">
+            </label>
+            @error('anchorDay') <p class="text-base text-rose-700">{{ $message }}</p> @enderror
+            <div class="space-y-1 text-base text-stone-700">
+                <p>{{ __('Сейчас') }}: {{ app_date($anchorPreview['current']['start']) }} — {{ app_date($anchorPreview['current']['end']) }}</p>
+                @if ($anchorPreview['bridge'] !== null)
+                    <p>{{ __('Переходный') }}: {{ app_date($anchorPreview['bridge']['start']) }} — {{ app_date($anchorPreview['bridge']['end']) }}</p>
+                @endif
+                <p>{{ __('Дальше') }}: {{ app_date($anchorPreview['next']['start']) }} — {{ app_date($anchorPreview['next']['end']) }}</p>
+            </div>
+            <button type="submit" class="w-full rounded-2xl bg-emerald-600 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Сохранить') }}</button>
         </form>
     </section>
     @endif

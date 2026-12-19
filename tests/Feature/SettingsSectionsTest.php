@@ -30,6 +30,7 @@ class SettingsSectionsTest extends TestCase
             ->assertDontSee('id="settings-theme"', false)
             ->assertSee('id="fm-header-theme"', false)
             ->assertSee('Семья')
+            ->assertSee('День начала периода')
             ->assertSee('Удалить аккаунт')
             ->assertDontSee(route('privacy'), false)
             ->assertSee(route('accounts'), false)
