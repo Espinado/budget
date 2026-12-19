@@ -44,7 +44,7 @@
     </div>
 
     @if (session('status'))
-        <p class="rounded-2xl bg-tide-soft px-4 py-3 text-base text-tide">{{ session('status') }}</p>
+        <p id="settings-status" class="rounded-2xl bg-tide-soft px-4 py-3 text-base text-tide" role="status">{{ session('status') }}</p>
     @endif
 
     @if ($showSettings)
@@ -64,7 +64,7 @@
                 @error('profileEmail') <p class="text-base text-rose-700">{{ $message }}</p> @enderror
                 @error('currentPassword') <p class="text-base text-rose-700">{{ $message }}</p> @enderror
                 <div class="flex flex-wrap gap-2">
-                    <button type="submit" class="w-full rounded-2xl bg-emerald-600 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Сохранить') }}</button>
+                    <x-save-button target="saveEmail" class="w-full rounded-2xl bg-emerald-600 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Сохранить') }}</x-save-button>
                     <button type="button" wire:click="cancelEmailForm" class="w-full rounded-2xl bg-rose-600 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Отмена') }}</button>
                 </div>
             </form>
@@ -85,7 +85,7 @@
                 @error('currentPassword') <p class="text-base text-rose-700">{{ $message }}</p> @enderror
                 @error('newPassword') <p class="text-base text-rose-700">{{ $message }}</p> @enderror
                 <div class="flex flex-wrap gap-2">
-                    <button type="submit" class="w-full rounded-2xl bg-emerald-600 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Сохранить') }}</button>
+                    <x-save-button target="savePassword" class="w-full rounded-2xl bg-emerald-600 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Сохранить') }}</x-save-button>
                     <button type="button" wire:click="cancelPasswordForm" class="w-full rounded-2xl bg-rose-600 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Отмена') }}</button>
                 </div>
             </form>
@@ -136,7 +136,7 @@
                 @endif
                 <p>{{ __('Дальше') }}: {{ app_date($anchorPreview['next']['start']) }} — {{ app_date($anchorPreview['next']['end']) }}</p>
             </div>
-            <button type="submit" class="w-full rounded-2xl bg-emerald-600 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Сохранить') }}</button>
+            <x-save-button target="saveAnchor" class="w-full rounded-2xl bg-emerald-600 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Сохранить') }}</x-save-button>
         </form>
     </section>
     @endif
@@ -183,7 +183,7 @@
                                                 <span class="whitespace-nowrap">{{ __('Изменить остаток') }}</span>
                                                 <input wire:model="editAccountBalance" data-money inputmode="decimal" placeholder="0,00" class="w-28 rounded-2xl border border-stone-200 bg-white px-3 py-2 tabular-nums {{ $errors->has('editAccountBalance') ? 'field-invalid' : '' }}" aria-label="{{ __('Изменить остаток') }}">
                                             </label>
-                                            <button type="submit" class="rounded-full bg-emerald-600 px-3 py-1.5 text-base font-medium text-white">{{ __('Сохранить') }}</button>
+                                            <x-save-button target="saveAccount" class="rounded-full bg-emerald-600 px-3 py-1.5 text-base font-medium text-white">{{ __('Сохранить') }}</x-save-button>
                                             <button type="button" wire:click="cancelAccountEdit" class="rounded-full bg-rose-600 px-3 py-1.5 text-base font-medium text-white">{{ __('Отмена') }}</button>
                                             @error('editAccountName') <p class="basis-full text-base text-rose-700">{{ $message }}</p> @enderror
                                             @error('editAccountRole') <p class="basis-full text-base text-rose-700">{{ $message }}</p> @enderror
@@ -228,7 +228,7 @@
                         <input wire:model="accountAnnualRate" inputmode="decimal" placeholder="0" class="w-24 rounded-2xl border border-stone-200 px-3 py-3 tabular-nums {{ $errors->has('accountAnnualRate') ? 'field-invalid' : '' }}" aria-label="{{ __('Годовая ставка') }}">
                     </label>
                 @endif
-                <button type="submit" class="rounded-2xl bg-emerald-600 px-4 py-3 text-base font-medium text-white">{{ __('Сохранить') }}</button>
+                <x-save-button target="addAccount" class="rounded-2xl bg-emerald-600 px-4 py-3 text-base font-medium text-white">{{ __('Сохранить') }}</x-save-button>
                 <button type="button" wire:click="cancelNewAccount" class="rounded-2xl bg-rose-600 px-4 py-3 text-base font-medium text-white">{{ __('Отмена') }}</button>
             </form>
             @error('accountName') <p class="mt-2 text-base text-rose-700">{{ $message }}</p> @enderror
@@ -277,7 +277,7 @@
                 </div>
                 @include('livewire.budget.partials.icon-picker', ['iconProperty' => 'categoryIcon', 'iconValue' => $categoryIcon])
                 <div class="flex w-full flex-wrap gap-2">
-                    <button type="submit" class="w-full rounded-2xl bg-emerald-600 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Сохранить') }}</button>
+                    <x-save-button target="addCategory" class="w-full rounded-2xl bg-emerald-600 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Сохранить') }}</x-save-button>
                     <button type="button" wire:click="cancelNewCategory" class="w-full rounded-2xl bg-rose-600 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Отмена') }}</button>
                 </div>
             </form>
@@ -342,7 +342,7 @@
                     </div>
                 @endforeach
             </div>
-            <button type="submit" class="mt-3 w-full rounded-2xl bg-emerald-600 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Сохранить') }}</button>
+            <x-save-button target="syncTemplates" class="mt-3 w-full rounded-2xl bg-emerald-600 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Сохранить') }}</x-save-button>
         </form>
         @if ($savingsTemplates->isNotEmpty())
             <div class="mt-4 border-t border-stone-100 pt-4">

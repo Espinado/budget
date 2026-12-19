@@ -21,7 +21,7 @@
                     'label' => __('Материнская категория'),
                 ])
             </div>
-            <button type="submit" class="rounded-full bg-sky-800 px-3 py-1.5 text-base font-medium text-white">{{ __('Сохранить') }}</button>
+            <x-save-button target="saveCategory" class="rounded-full bg-sky-800 px-3 py-1.5 text-base font-medium text-white">{{ __('Сохранить') }}</x-save-button>
             <button type="button" wire:click="cancelCategoryEdit" class="rounded-full bg-rose-600 px-3 py-1.5 text-base font-medium text-white">{{ __('Отмена') }}</button>
         </form>
         @error('editCategoryName') <p class="mt-1 basis-full text-base text-rose-700">{{ $message }}</p> @enderror
