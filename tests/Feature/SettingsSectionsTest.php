@@ -31,6 +31,8 @@ class SettingsSectionsTest extends TestCase
             ->assertSee('id="fm-header-theme"', false)
             ->assertSee('Семья')
             ->assertSee('День начала периода')
+            ->assertSeeHtml('wire:target="saveAnchor"')
+            ->assertSee('Сохранение…')
             ->assertSee('Удалить аккаунт')
             ->assertDontSee(route('privacy'), false)
             ->assertSee(route('accounts'), false)

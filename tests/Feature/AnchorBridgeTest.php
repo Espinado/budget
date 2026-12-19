@@ -288,8 +288,12 @@ class AnchorBridgeTest extends TestCase
             ->assertSee('10/02/2027')
             ->assertSee('11/02/2027')
             ->assertSee('10/03/2027')
+            ->assertSeeHtml('wire:target="saveAnchor"')
+            ->assertSeeHtml('wire:loading.attr="disabled"')
+            ->assertSee('Сохранение…', false)
             ->call('saveAnchor')
-            ->assertHasNoErrors();
+            ->assertHasNoErrors()
+            ->assertSee('День начала периода сохранён');
 
         $household->refresh();
         $current->refresh();

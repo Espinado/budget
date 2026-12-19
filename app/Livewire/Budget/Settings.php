@@ -173,11 +173,11 @@ class Settings extends Component
 
         if ($result['preserved']) {
             session()->flash('status', __('День начала периода сохранён. Текущий период не менялся; будущие перестроены. Строки и операции из будущих периодов сохранены.'));
-
-            return;
+        } else {
+            session()->flash('status', __('День начала периода сохранён. Текущий период не менялся; следующие перестроены без пропуска дат.'));
         }
 
-        session()->flash('status', __('День начала периода сохранён. Текущий период не менялся; следующие перестроены без пропуска дат.'));
+        $this->js('queueMicrotask(() => document.getElementById("settings-status")?.scrollIntoView({ behavior: "smooth", block: "nearest" }))');
     }
 
     public function saveBounds(PeriodGenerator $periods): void
