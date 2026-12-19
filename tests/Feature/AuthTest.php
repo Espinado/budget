@@ -6,6 +6,7 @@ use App\Enums\AccountRole;
 use App\Models\Household;
 use App\Models\User;
 use App\Notifications\ResetPasswordNotification;
+use App\Support\DefaultCategories;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
@@ -29,6 +30,7 @@ class AuthTest extends TestCase
         $this->assertAuthenticatedAs($user);
         $this->assertSame('EUR', $household->currency);
         $this->assertSame('Europe/Riga', $household->timezone);
+        $this->assertSame(1, $household->anchor_day);
         $this->assertSame(0, $household->accounts()->where('name', 'Наличные деньги')->value('balance_cents'));
         $this->assertSame(
             ['Наличные деньги', 'Дебетная карта', 'Кредитная карта', 'Копилка'],
@@ -63,9 +65,9 @@ class AuthTest extends TestCase
             ['Топливо', 'Обслуживание', 'Покупка расходных материалов', 'Парковка', 'Пропуск'],
             $car->children()->orderBy('sort')->orderBy('id')->pluck('name')->all(),
         );
-        \App\Support\DefaultCategories::ensureCar($household->fresh());
-        \App\Support\DefaultCategories::ensureMedicine($household->fresh());
-        \App\Support\DefaultCategories::ensureHobby($household->fresh());
+        DefaultCategories::ensureCar($household->fresh());
+        DefaultCategories::ensureMedicine($household->fresh());
+        DefaultCategories::ensureHobby($household->fresh());
         $this->assertSame(1, $household->categories()->where('name', 'Автомобиль')->count());
         $this->assertSame(5, $car->children()->count());
         $this->assertSame(1, $household->categories()->where('name', 'Медицина')->whereNull('parent_id')->count());
@@ -86,7 +88,9 @@ class AuthTest extends TestCase
             ->assertSee('Наличные деньги')
             ->assertSee('Дебетная карта')
             ->assertSee('Кредитная карта')
-            ->assertSee('Копилка');
+            ->assertSee('Копилка')
+            ->assertSee('День начала периода')
+            ->assertSee('Первый период');
     }
 
     public function test_remember_me_keeps_the_login(): void
