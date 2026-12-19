@@ -100,3 +100,34 @@ function ru_month(mixed $date): string
 {
     return app_month($date);
 }
+
+/**
+ * Day + month for “remain by” labels (e.g. «31 декабря», «31. decembrim»).
+ * Uses the viewed period’s ends_on, not the calendar month name alone.
+ */
+function app_day_month(mixed $date): string
+{
+    $day = Carbon::parse($date)->locale(app()->getLocale());
+
+    if (app()->getLocale() === 'lv') {
+        // Dative month after «līdz» (Paliks līdz 31. decembrim).
+        $months = [
+            1 => 'janvārim',
+            2 => 'februārim',
+            3 => 'martam',
+            4 => 'aprīlim',
+            5 => 'maijam',
+            6 => 'jūnijam',
+            7 => 'jūlijam',
+            8 => 'augustam',
+            9 => 'septembrim',
+            10 => 'oktobrim',
+            11 => 'novembrim',
+            12 => 'decembrim',
+        ];
+
+        return $day->day.'. '.$months[$day->month];
+    }
+
+    return $day->isoFormat('D MMMM');
+}

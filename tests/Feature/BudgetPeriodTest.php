@@ -38,7 +38,7 @@ class BudgetPeriodTest extends TestCase
         $this->actingAs($user)
             ->get('/budget')
             ->assertOk()
-            ->assertSee('Останется к концу месяца')
+            ->assertSee('Останется к 31 октября')
             ->assertSee('Как считается остаток')
             ->assertDontSee('>Как считается<', false)
             ->assertSee('Структура бюджета')
@@ -144,7 +144,7 @@ class BudgetPeriodTest extends TestCase
             ->assertOk()
             ->assertSee('172,74')
             ->assertSee('360,25')
-            ->assertSee('Останется к концу месяца')
+            ->assertSee('Останется к 31 октября')
             ->assertSee('Как считается остаток')
             ->assertDontSee('>Как считается<', false)
             ->assertSee('Ожидаемые доходы')
@@ -183,7 +183,7 @@ class BudgetPeriodTest extends TestCase
             ->assertSee('Ноябрь 2026')
             ->assertSee('Кредит')
             ->assertSee('Ипотека')
-            ->assertSee('Останется к концу месяца')
+            ->assertSee('Останется к 30 ноября')
             ->assertSee('Остаток Октябрь 2026')
             ->assertSee('1 394,21')
             ->assertSee('+1 033,96')
@@ -299,7 +299,7 @@ class BudgetPeriodTest extends TestCase
             ->assertOk()
             ->assertSee('Остаток Октябрь 2026')
             ->assertSee(money($operating))
-            ->assertSee('Останется к концу месяца')
+            ->assertSee('Останется к 30 ноября')
             ->assertDontSee('Остаток Ноябрь 2026')
             ->assertDontSee('Столько денег было в кошельках в конце месяца.');
     }
@@ -434,7 +434,7 @@ class BudgetPeriodTest extends TestCase
             ->assertOk()
             ->assertDontSee('Всего денег на счетах')
             ->assertDontSee('Накопления')
-            ->assertSee('Останется к концу месяца')
+            ->assertSee('Останется к 30 ноября')
             ->assertSee('894,21')
             ->assertSee('Остаток Октябрь 2026')
             ->assertSee('−139,75')
@@ -451,7 +451,7 @@ class BudgetPeriodTest extends TestCase
             ->assertOk()
             ->assertDontSee('Остаток '.ru_month($next->starts_on))
             ->assertDontSee('Остаток '.ru_month($current->starts_on))
-            ->assertSee('Останется к концу месяца')
+            ->assertSee('Останется к 31 декабря')
             ->assertSee('План месяца')
             ->assertDontSee('Сводка и баланс этого месяца не считаются.');
     }
@@ -478,7 +478,7 @@ class BudgetPeriodTest extends TestCase
             ->assertSee('172,74')
             ->assertSee('1 206,70')
             ->assertSee('Остаток Октябрь 2026')
-            ->assertSee('Останется к концу месяца')
+            ->assertSee('Останется к 30 ноября')
             ->assertDontSee('Остаток Ноябрь 2026')
             ->assertDontSee('−312,49');
     }
@@ -525,7 +525,7 @@ class BudgetPeriodTest extends TestCase
             ->assertOk()
             ->assertSee('Остаток Октябрь 2026')
             ->assertSee(money($operating))
-            ->assertSee('Останется к концу месяца')
+            ->assertSee('Останется к 30 ноября')
             ->assertDontSee('Остаток Ноябрь 2026')
             ->assertDontSee('Столько денег было в кошельках в конце месяца.');
     }
@@ -715,7 +715,7 @@ class BudgetPeriodTest extends TestCase
             ->get('/budget?period='.$later->id)
             ->assertOk()
             ->assertSee('План месяца')
-            ->assertSee('Останется к концу месяца')
+            ->assertSee('Останется к 31 декабря')
             ->assertSee('0,00')
             ->assertDontSee('Сводка и баланс этого месяца не считаются.');
     }
