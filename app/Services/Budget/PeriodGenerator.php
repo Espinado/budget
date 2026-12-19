@@ -299,6 +299,207 @@ final class PeriodGenerator
         $this->rehomeByDate($household);
     }
 
+    /**
+     * Preview of apply-from-next-with-bridge for Settings.
+     *
+     * @return array{
+     *     current: array{start: CarbonImmutable, end: CarbonImmutable},
+     *     bridge: array{start: CarbonImmutable, end: CarbonImmutable}|null,
+     *     next: array{start: CarbonImmutable, end: CarbonImmutable}
+     * }
+     */
+    public function previewAnchorChange(Household $household, int $anchorDay, ?CarbonInterface $asOf = null): array
+    {
+        $anchorDay = max(1, min(31, $anchorDay));
+        $asOf = CarbonImmutable::parse(($asOf ?? CarbonImmutable::now($household->timezone))->toDateString());
+        $current = $this->currentPeriod($household, $asOf);
+        $bridgeStart = CarbonImmutable::parse($current->ends_on)->addDay();
+        $bridge = $this->calendar->bridgeBounds($bridgeStart, $anchorDay);
+
+        if ($bridge === null) {
+            [$nextStart, $nextEnd] = $this->calendar->boundsFor($bridgeStart, $anchorDay);
+
+            return [
+                'current' => [
+                    'start' => CarbonImmutable::parse($current->starts_on->toDateString()),
+                    'end' => CarbonImmutable::parse($current->ends_on->toDateString()),
+                ],
+                'bridge' => null,
+                'next' => ['start' => $nextStart, 'end' => $nextEnd],
+            ];
+        }
+
+        [$bridgeFrom, $bridgeTo] = $bridge;
+        $nextStart = CarbonImmutable::parse($bridgeTo)->addDay();
+        [$normalStart, $normalEnd] = $this->calendar->boundsFor($nextStart, $anchorDay);
+
+        return [
+            'current' => [
+                'start' => CarbonImmutable::parse($current->starts_on->toDateString()),
+                'end' => CarbonImmutable::parse($current->ends_on->toDateString()),
+            ],
+            'bridge' => ['start' => $bridgeFrom, 'end' => $bridgeTo],
+            'next' => ['start' => $normalStart, 'end' => $normalEnd],
+        ];
+    }
+
+    /**
+     * Save a new anchor day without rewriting the current (or past) period.
+     * Rebuilds empty future periods around a bridge, then normal cycles.
+     * Futures with transactions, debt installments, or user plan lines are
+     * preserved via temporary rehome so data is not orphaned.
+     *
+     * @return array{preserved: bool, bridge: bool}
+     */
+    public function applyAnchorFromNext(Household $household, int $anchorDay, ?CarbonInterface $asOf = null): array
+    {
+        $anchorDay = max(1, min(31, $anchorDay));
+        $asOf = CarbonImmutable::parse(($asOf ?? CarbonImmutable::now($household->timezone))->toDateString());
+
+        return DB::transaction(function () use ($household, $anchorDay, $asOf): array {
+            $current = $this->currentPeriod($household, $asOf);
+            $preview = $this->previewAnchorChange($household, $anchorDay, $asOf);
+            $household->update(['anchor_day' => $anchorDay]);
+            $household->refresh();
+
+            $futures = $household->periods()
+                ->whereDate('starts_on', '>', $current->ends_on->toDateString())
+                ->orderBy('starts_on')
+                ->orderBy('id')
+                ->get();
+
+            $preservedLineIds = [];
+            $preservedTxIds = [];
+            $preserved = false;
+
+            foreach ($futures as $future) {
+                if ($this->periodHasProtectedContent($future)) {
+                    $preserved = true;
+                    $preservedLineIds = array_merge(
+                        $preservedLineIds,
+                        $future->planLines()->pluck('id')->map(fn ($id) => (int) $id)->all(),
+                    );
+                    $preservedTxIds = array_merge(
+                        $preservedTxIds,
+                        $future->transactions()->pluck('id')->map(fn ($id) => (int) $id)->all(),
+                    );
+                    PlanLine::query()->where('period_id', $future->id)->update(['period_id' => $current->id]);
+                    Transaction::query()->where('period_id', $future->id)->update(['period_id' => $current->id]);
+                }
+
+                $future->delete();
+            }
+
+            $bridgePeriod = null;
+
+            if ($preview['bridge'] !== null) {
+                $bridgePeriod = $this->createFromBounds(
+                    $household,
+                    $preview['bridge']['start'],
+                    $preview['bridge']['end'],
+                    true,
+                );
+            }
+
+            $nextSeed = $bridgePeriod ?? $current;
+            $this->periodAfter($nextSeed);
+
+            if ($preservedLineIds !== [] || $preservedTxIds !== []) {
+                $this->rehomeIdsByDate($household, $preservedLineIds, $preservedTxIds);
+
+                $fallback = $bridgePeriod ?? $this->periodAfter($current->fresh());
+
+                PlanLine::query()
+                    ->whereIn('id', $preservedLineIds)
+                    ->where('period_id', $current->id)
+                    ->update(['period_id' => $fallback->id]);
+            }
+
+            return [
+                'preserved' => $preserved,
+                'bridge' => $bridgePeriod !== null,
+            ];
+        });
+    }
+
+    private function currentPeriod(Household $household, CarbonImmutable $asOf): BudgetPeriod
+    {
+        return $this->containing($household, $asOf)
+            ?? $household->periods()
+                ->whereDate('starts_on', '<=', $asOf->toDateString())
+                ->orderByDesc('starts_on')
+                ->orderByDesc('id')
+                ->first()
+            ?? $this->periodFor($household, $asOf);
+    }
+
+    private function periodHasProtectedContent(BudgetPeriod $period): bool
+    {
+        if ($period->transactions()->exists()) {
+            return true;
+        }
+
+        $lineIds = $period->planLines()->pluck('id');
+
+        if ($lineIds->isEmpty()) {
+            return false;
+        }
+
+        if (DebtInstallment::query()->whereIn('plan_line_id', $lineIds)->exists()) {
+            return true;
+        }
+
+        if (DB::table('property_object_plan_lines')->whereIn('plan_line_id', $lineIds)->exists()) {
+            return true;
+        }
+
+        return $period->planLines()
+            ->where(function ($query): void {
+                $query->whereNull('template_id')
+                    ->orWhere('fulfilled_cents', '>', 0)
+                    ->orWhereNotNull('origin_period_id')
+                    ->orWhereNotNull('remainder_line_id')
+                    ->orWhereNotNull('origin_amount_cents')
+                    ->orWhereNotNull('source_line_id');
+            })
+            ->exists();
+    }
+
+    /**
+     * @param  list<int>  $lineIds
+     * @param  list<int>  $transactionIds
+     */
+    private function rehomeIdsByDate(Household $household, array $lineIds, array $transactionIds): void
+    {
+        foreach (PlanLine::query()->whereIn('id', $lineIds)->get() as $line) {
+            if ($line->origin_period_id !== null) {
+                continue;
+            }
+
+            $date = $line->expected_on
+                ? CarbonImmutable::parse($line->expected_on)
+                : null;
+
+            if ($date === null) {
+                continue;
+            }
+
+            $home = $this->periodFor($household, $date);
+
+            if ((int) $home->id !== (int) $line->period_id) {
+                $line->update(['period_id' => $home->id]);
+            }
+        }
+
+        foreach (Transaction::query()->whereIn('id', $transactionIds)->get() as $transaction) {
+            $home = $this->periodFor($household, CarbonImmutable::parse($transaction->occurred_on));
+
+            if ((int) $home->id !== (int) $transaction->period_id) {
+                $transaction->update(['period_id' => $home->id]);
+            }
+        }
+    }
+
     private function rehomeByDate(Household $household): void
     {
         $lines = PlanLine::query()

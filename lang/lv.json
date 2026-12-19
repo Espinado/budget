@@ -1364,5 +1364,14 @@
     "С учётом досрочного взноса": "Ņemot vērā pirmstermiņa iemaksu",
     "платёж прежний": "maksājums paliek",
     "срок прежний": "termiņš paliek",
-    "Срок": "Termiņš"
+    "Срок": "Termiņš",
+    "Профиль, семья, день начала периода и удаление аккаунта.": "Profils, ģimene, perioda sākuma diena un konta dzēšana.",
+    "День начала периода": "Perioda sākuma diena",
+    "Текущий период не меняется. Следующий станет переходным, чтобы не было пропуска дат, дальше — обычные циклы.": "Pašreizējais periods nemainās. Nākamais būs pārejas periods bez datumu pārtraukuma, tālāk — parastie cikli.",
+    "День месяца (1–31)": "Mēneša diena (1–31)",
+    "Сейчас": "Tagad",
+    "Переходный": "Pārejas",
+    "Дальше": "Tālāk",
+    "День начала периода сохранён. Текущий период не менялся; следующие перестроены без пропуска дат.": "Perioda sākuma diena saglabāta. Pašreizējais periods nav mainīts; nākamie pārbūvēti bez datumu pārtraukuma.",
+    "День начала периода сохранён. Текущий период не менялся; будущие перестроены. Строки и операции из будущих периодов сохранены.": "Perioda sākuma diena saglabāta. Pašreizējais periods nav mainīts; nākamie pārbūvēti. Rindas un operācijas no nākamajiem periodiem saglabātas."
 }

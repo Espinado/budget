@@ -27,6 +27,46 @@ final class PeriodCalendar
         return [$start, $nextStart->subDay()];
     }
 
+    /**
+     * First payday (anchor day, clamped to month length) on or after the date.
+     */
+    public function anchorOnOrAfter(CarbonInterface $date, int $anchorDay): CarbonImmutable
+    {
+        $anchorDay = max(1, min(31, $anchorDay));
+        $day = CarbonImmutable::parse($date->toDateString())->startOfDay();
+        $candidate = $this->onDay($day->startOfMonth(), $anchorDay);
+
+        if ($candidate->toDateString() >= $day->toDateString()) {
+            return $candidate;
+        }
+
+        return $this->onDay($day->addMonthNoOverflow()->startOfMonth(), $anchorDay);
+    }
+
+    /**
+     * Bridge from the day after the current period through the end of the first
+     * full new-anchor cycle when that day is not already a payday.
+     *
+     * Example: after 1–31.12 with new anchor 11 → 01.01–10.02 (gap + Jan 11–Feb 10).
+     * Returns null when bridgeStart is already the new payday (no custom bridge).
+     *
+     * @return array{0: CarbonImmutable, 1: CarbonImmutable}|null
+     */
+    public function bridgeBounds(CarbonInterface $bridgeStart, int $anchorDay): ?array
+    {
+        $anchorDay = max(1, min(31, $anchorDay));
+        $start = CarbonImmutable::parse($bridgeStart->toDateString())->startOfDay();
+        $firstAnchor = $this->anchorOnOrAfter($start, $anchorDay);
+
+        if ($firstAnchor->toDateString() === $start->toDateString()) {
+            return null;
+        }
+
+        $secondAnchor = $this->onDay($firstAnchor->addMonthNoOverflow()->startOfMonth(), $anchorDay);
+
+        return [$start, $secondAnchor->subDay()];
+    }
+
     public function inclusiveDays(CarbonInterface $start, CarbonInterface $end): int
     {
         $from = new DateTimeImmutable($start->toDateString());
