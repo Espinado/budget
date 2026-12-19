@@ -8,6 +8,9 @@ use App\Livewire\Budget\Settings;
 use App\Models\Account;
 use App\Models\Household;
 use App\Models\User;
+use App\Services\Budget\PeriodCalendar;
+use App\Services\Budget\PeriodGenerator;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -34,6 +37,7 @@ class AccountTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(OpeningBalances::class)
+            ->assertSet('anchorDay', 1)
             ->set('accountAmounts.'.$cash->id, '150,00')
             ->set('accountAmounts.'.$credit->id, '20.50')
             ->call('save')
@@ -42,8 +46,58 @@ class AccountTest extends TestCase
 
         $this->assertSame(15_000, $cash->fresh()->balance_cents);
         $this->assertSame(2_050, $credit->fresh()->balance_cents);
+        $this->assertSame(1, $user->currentHousehold()->fresh()->anchor_day);
         $this->assertFalse(session()->has('show_opening_balances'));
         $this->get('/budget')->assertOk()->assertSee('id="install-banner"', false);
+    }
+
+    public function test_registration_opening_balances_can_set_non_default_period_anchor(): void
+    {
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-19', 'Europe/Riga'));
+
+        $this->post('/register', [
+            'name' => 'Анна',
+            'email' => 'anna-anchor@example.com',
+            'password' => 'secret-pass',
+            'password_confirmation' => 'secret-pass',
+        ])->assertRedirect(route('opening'));
+
+        $user = User::query()->where('email', 'anna-anchor@example.com')->firstOrFail();
+        $household = $user->currentHousehold();
+        $this->assertSame(1, $household->anchor_day);
+        $this->assertSame(0, $household->periods()->count());
+
+        [$expectedStart, $expectedEnd] = app(PeriodCalendar::class)->boundsFor(
+            CarbonImmutable::parse('2026-12-19', 'Europe/Riga'),
+            11,
+        );
+
+        Livewire::actingAs($user)
+            ->test(OpeningBalances::class)
+            ->assertSet('anchorDay', 1)
+            ->assertSee('01/12/2026')
+            ->assertSee('31/12/2026')
+            ->set('anchorDay', 11)
+            ->assertSee(app_date($expectedStart))
+            ->assertSee(app_date($expectedEnd))
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertRedirect(route('dashboard'));
+
+        $household->refresh();
+        $this->assertSame(11, $household->anchor_day);
+
+        $period = app(PeriodGenerator::class)->periodFor(
+            $household,
+            CarbonImmutable::parse('2026-12-19', 'Europe/Riga'),
+        );
+
+        $this->assertSame($expectedStart->toDateString(), $period->starts_on->toDateString());
+        $this->assertSame($expectedEnd->toDateString(), $period->ends_on->toDateString());
+        $this->assertFalse($period->custom_bounds);
+        $this->assertSame(1, $household->periods()->count());
+
+        CarbonImmutable::setTestNow();
     }
 
     public function test_accounts_can_be_renamed_and_a_balance_blocks_deletion(): void
