@@ -424,10 +424,13 @@ final class PeriodGenerator
                     ->update(['period_id' => $fallback->id]);
             }
 
-            // Seed templates after rehome so syncTemplateLine sees existing category /
-            // template lines (debt, user edits) and does not create duplicate shells.
+            // Collapse copyPlanOntoNext chains that lack expected_on (they all fall
+            // back onto the bridge), then fill any missing template categories
+            // without overwriting surviving amounts (household templates may be 0).
             foreach ($seededPeriods as $period) {
-                $this->copyTemplates($period->fresh());
+                $fresh = $period->fresh();
+                $this->collapseRedundantPlanShells($fresh);
+                $this->fillMissingTemplates($fresh);
             }
 
             return [
@@ -485,6 +488,9 @@ final class PeriodGenerator
 
         $edited = $period->planLines()
             ->where(function ($query): void {
+                // Hand-entered or debt-like (no template). copyPlanOntoNext shells
+                // with source_line_id are included so amounts survive, then
+                // collapseRedundantPlanShells keeps one per category on the bridge.
                 $query->whereNull('template_id')
                     ->orWhere('fulfilled_cents', '>', 0)
                     ->orWhereNotNull('origin_period_id')
@@ -497,6 +503,84 @@ final class PeriodGenerator
             ->all();
 
         return array_values(array_unique([...$linked, ...$objectLinked, ...$edited]));
+    }
+
+    /**
+     * One unpaid shell per category on a period. Debt / partial / remainder lines stay.
+     * Needed after bridge rehome: months of copyPlanOntoNext tips without expected_on
+     * all land on the longer period and inflate the plan.
+     */
+    private function collapseRedundantPlanShells(BudgetPeriod $period): void
+    {
+        $lineIds = $period->planLines()->pluck('id');
+
+        if ($lineIds->isEmpty()) {
+            return;
+        }
+
+        $debtIds = DebtInstallment::query()
+            ->whereIn('plan_line_id', $lineIds)
+            ->pluck('plan_line_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $lines = $period->planLines()->orderByDesc('id')->get();
+
+        foreach ($lines->groupBy(fn (PlanLine $line) => (int) $line->category_id) as $group) {
+            $essential = $group->filter(function (PlanLine $line) use ($debtIds): bool {
+                return in_array((int) $line->id, $debtIds, true)
+                    || (int) $line->fulfilled_cents > 0
+                    || $line->remainder_line_id !== null
+                    || $line->origin_period_id !== null
+                    || $line->origin_amount_cents !== null;
+            });
+
+            $shells = $group->reject(
+                fn (PlanLine $line) => $essential->contains(fn (PlanLine $keep) => (int) $keep->id === (int) $line->id),
+            );
+
+            if ($shells->count() <= 1) {
+                continue;
+            }
+
+            $keep = $shells->first();
+
+            foreach ($shells as $shell) {
+                if ((int) $shell->id === (int) $keep->id) {
+                    continue;
+                }
+
+                $shell->delete();
+            }
+        }
+    }
+
+    /**
+     * Add active templates that are missing on the period without rewriting amounts
+     * on lines that already survived rehome/collapse.
+     */
+    private function fillMissingTemplates(BudgetPeriod $period): void
+    {
+        $templates = PlanTemplate::query()
+            ->where('household_id', $period->household_id)
+            ->where('active', true)
+            ->get();
+
+        foreach ($templates as $template) {
+            $exists = PlanLine::query()
+                ->where('period_id', $period->id)
+                ->where(function ($query) use ($template): void {
+                    $query->where('template_id', $template->id)
+                        ->orWhere('category_id', $template->category_id);
+                })
+                ->exists();
+
+            if ($exists) {
+                continue;
+            }
+
+            $this->syncTemplateLine($template, $period);
+        }
     }
 
     /**

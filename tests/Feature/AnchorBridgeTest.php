@@ -270,6 +270,76 @@ class AnchorBridgeTest extends TestCase
         $this->assertSame(1, PlanLine::query()->where('template_id', $household->templates()->first()->id)->where('period_id', $bridge->id)->count());
     }
 
+    public function test_bridge_collapses_copy_chain_shells_without_expected_on(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-15 12:00:00', 'Europe/Riga'));
+
+        [$household, $generator] = $this->householdWithAnchor(1);
+        $savings = $household->categories()->create([
+            'type' => CashflowType::Expense,
+            'name' => 'Indexo',
+            'sort' => 1,
+            'color' => '#0f6e6b',
+        ]);
+        $credit = $household->categories()->create([
+            'type' => CashflowType::Expense,
+            'name' => 'Кредит',
+            'sort' => 2,
+            'color' => '#b45309',
+        ]);
+
+        $current = $generator->periodFor($household, CarbonImmutable::parse('2026-12-15'));
+        $january = $generator->periodAfter($current);
+        $february = $generator->periodAfter($january);
+        $march = $generator->periodAfter($february);
+
+        $first = $generator->addPlanLine($january, $savings, 'Indexo', 7_000);
+        $first->update(['expected_on' => null, 'source_line_id' => null, 'template_id' => null]);
+        $second = $generator->addPlanLine($february, $savings, 'Indexo', 7_000);
+        $second->update(['expected_on' => null, 'source_line_id' => $first->id, 'template_id' => null]);
+        $third = $generator->addPlanLine($march, $savings, 'Indexo', 7_000);
+        $third->update(['expected_on' => null, 'source_line_id' => $second->id, 'template_id' => null]);
+
+        $debt = Debt::query()->create([
+            'household_id' => $household->id,
+            'category_id' => $credit->id,
+            'direction' => DebtDirection::Borrow,
+            'kind' => DebtKind::Bank,
+            'counterparty' => 'Банк',
+        ]);
+        $debtLine = $generator->addPlanLine(
+            $january,
+            $credit,
+            'Банк',
+            12_000,
+            CarbonImmutable::parse('2027-01-10'),
+        );
+        DebtInstallment::query()->create([
+            'debt_id' => $debt->id,
+            'sequence' => 1,
+            'due_on' => '2027-01-10',
+            'principal_before_cents' => 100_000,
+            'principal_cents' => 10_000,
+            'interest_cents' => 2_000,
+            'other_cents' => 0,
+            'fee_cents' => 0,
+            'total_cents' => 12_000,
+            'plan_line_id' => $debtLine->id,
+        ]);
+
+        $generator->applyAnchorFromNext($household, 11);
+
+        $bridge = $household->periods()
+            ->whereDate('starts_on', '2027-01-01')
+            ->whereDate('ends_on', '2027-02-10')
+            ->firstOrFail();
+
+        $this->assertSame(1, $bridge->planLines()->where('category_id', $savings->id)->count());
+        $this->assertSame(7_000, (int) $bridge->planLines()->where('category_id', $savings->id)->sum('amount_cents'));
+        $this->assertSame(1, $bridge->planLines()->where('category_id', $credit->id)->count());
+        $this->assertSame($bridge->id, $debtLine->fresh()->period_id);
+    }
+
     public function test_settings_save_anchor_shows_preview_and_persists_bridge(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-15 12:00:00', 'Europe/Riga'));
