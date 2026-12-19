@@ -201,7 +201,7 @@
                     @if ($periodEnded)
                         {{ __('Остаток') }} {{ ru_month($period->starts_on) }}
                     @else
-                        {{ __('Останется к концу месяца') }}
+                        {{ __('Останется к :date', ['date' => app_day_month($period->ends_on)]) }}
                     @endif
                 </p>
                 <div class="mt-2 flex items-center gap-2">

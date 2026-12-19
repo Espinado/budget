@@ -18,7 +18,7 @@ class HelpTest extends TestCase
             ->assertSee('Всего денег на счетах')
             ->assertSee('План месяца')
             ->assertSee('Сколько останется')
-            ->assertSee('Останется к концу месяца')
+            ->assertSee('останется к 31 декабря')
             ->assertSee('Деньги на счетах')
             ->assertSee('Ожидаемые доходы')
             ->assertSee('Ожидаемые расходы')
