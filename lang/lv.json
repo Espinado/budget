@@ -1377,5 +1377,13 @@
     "Переходный": "Pārejas",
     "Дальше": "Tālāk",
     "День начала периода сохранён. Текущий период не менялся; следующие перестроены без пропуска дат.": "Perioda sākuma diena saglabāta. Pašreizējais periods nav mainīts; nākamie pārbūvēti bez datumu pārtraukuma.",
-    "День начала периода сохранён. Текущий период не менялся; будущие перестроены. Строки и операции из будущих периодов сохранены.": "Perioda sākuma diena saglabāta. Pašreizējais periods nav mainīts; nākamie pārbūvēti. Rindas un operācijas no nākamajiem periodiem saglabātas."
+    "День начала периода сохранён. Текущий период не менялся; будущие перестроены. Строки и операции из будущих периодов сохранены.": "Perioda sākuma diena saglabāta. Pašreizējais periods nav mainīts; nākamie pārbūvēti. Rindas un operācijas no nākamajiem periodiem saglabātas.",
+    "Изменить дату платежа": "Mainīt maksājuma datumu",
+    "День платежа": "Maksājuma diena",
+    "Неоплаченные платежи переносятся на этот день. Оплаченные не меняются.": "Neapmaksātie maksājumi tiek pārcelti uz šo dienu. Apmaksātie nemainās.",
+    "Укажите день от 1 до 31.": "Norādiet dienu no 1 līdz 31.",
+    "День платежа сохранён.": "Maksājuma diena saglabāta.",
+    "День платежа сохранён. Неоплаченные платежи перенесены.": "Maksājuma diena saglabāta. Neapmaksātie maksājumi pārcelti.",
+    "День платежа сохранён. Ближайший платёж ": "Maksājuma diena saglabāta. Tuvākais maksājums ",
+    ": день платежа ": ": maksājuma diena "
 }

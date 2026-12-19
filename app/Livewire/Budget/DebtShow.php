@@ -79,12 +79,83 @@ class DebtShow extends Component
 
     public string $balanceTotal = '';
 
+    public bool $editingPaymentDay = false;
+
+    public string $paymentDay = '';
+
     public function mount(Debt $debt): void
     {
         abort_unless((int) $debt->household_id === (int) $this->household()->id, 404);
         $this->debtId = $debt->id;
         $this->fillRates($debt);
         $this->fillFees($debt);
+    }
+
+    public function togglePaymentDay(): void
+    {
+        $debt = $this->debt();
+
+        if (! $this->canChangePaymentDay($debt)) {
+            return;
+        }
+
+        if ($this->editingPaymentDay) {
+            $this->closePaymentDay();
+
+            return;
+        }
+
+        $this->fillPaymentDay($debt);
+        $this->resetErrorBag('paymentDay');
+        $this->editingPaymentDay = true;
+    }
+
+    public function cancelPaymentDay(): void
+    {
+        $this->closePaymentDay();
+    }
+
+    public function savePaymentDay(DebtBook $book): void
+    {
+        $debt = $this->debt();
+
+        if (! $this->canChangePaymentDay($debt)) {
+            return;
+        }
+
+        if (! preg_match('/^\d+$/', trim($this->paymentDay))) {
+            throw ValidationException::withMessages([
+                'paymentDay' => __('Укажите день от 1 до 31.'),
+            ]);
+        }
+
+        $day = (int) $this->paymentDay;
+
+        if ($day < 1 || $day > 31) {
+            throw ValidationException::withMessages([
+                'paymentDay' => __('Укажите день от 1 до 31.'),
+            ]);
+        }
+
+        $result = $book->changePaymentDay($debt, $day);
+        $debt->refresh()->load('installments');
+
+        if ($result === 'paid') {
+            session()->flash('status', __('Этот долг уже выплачен.'));
+        } elseif ($result === 'same') {
+            session()->flash('status', __('День платежа сохранён.'));
+        } else {
+            $next = $debt->installments->first(fn (DebtInstallment $row): bool => ! $row->isPaid() && (int) $row->total_cents > 0);
+            FamilyActivity::tell($debt->household, auth()->user()->name.__(': день платежа ').$debt->counterparty.__(' теперь ').$day);
+            session()->flash(
+                'status',
+                $next?->due_on === null
+                    ? __('День платежа сохранён. Неоплаченные платежи перенесены.')
+                    : __('День платежа сохранён. Ближайший платёж ').ru_pay_date($next->due_on).'.',
+            );
+        }
+
+        $this->closePaymentDay();
     }
 
     public function toggleConditions(): void
@@ -559,6 +630,7 @@ class DebtShow extends Component
             'canChangeRate' => $this->canChangeRate($debt),
             'canEditFees' => $this->canEditFees($debt),
             'canChangeTerm' => $this->canChangeTerm($debt),
+            'canChangePaymentDay' => $this->canChangePaymentDay($debt),
             'currentTerm' => $this->editingConditions ? $bookTerm = app(DebtBook::class)->remainingTerm($debt, $this->parsedConditionDate()) : 0,
             'dailyPosition' => $daily?->position($debt),
             'forecast' => $forecast,
@@ -959,6 +1031,36 @@ class DebtShow extends Component
         $debt->loadMissing('installments.planLine.transactions');
 
         return $debt->installments->contains(fn (DebtInstallment $row): bool => ! $row->isPaid() && (int) $row->total_cents > 0);
+    }
+
+    private function canChangePaymentDay(Debt $debt): bool
+    {
+        $debt->loadMissing('installments.planLine.transactions');
+
+        return $debt->installments->contains(
+            fn (DebtInstallment $row): bool => ! $row->isPaid()
+                && (int) $row->total_cents > 0
+                && $row->due_on !== null
+                && $row->paidCents() === 0,
+        );
+    }
+
+    private function fillPaymentDay(Debt $debt): void
+    {
+        $debt->loadMissing('installments.planLine.transactions');
+        $next = $debt->installments->first(
+            fn (DebtInstallment $row): bool => ! $row->isPaid()
+                && (int) $row->total_cents > 0
+                && $row->due_on !== null,
+        );
+        $this->paymentDay = $next?->due_on === null ? '' : (string) (int) $next->due_on->day;
+    }
+
+    private function closePaymentDay(): void
+    {
+        $this->paymentDay = '';
+        $this->resetErrorBag('paymentDay');
+        $this->editingPaymentDay = false;
     }
 
     private function fillTerm(Debt $debt): void

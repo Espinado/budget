@@ -512,6 +512,84 @@ final class DebtBook
     }
 
     /**
+     * День ежемесячного платежа: неоплаченные строки с датой переносятся на этот день
+     * того же месяца. Оплаченные и частично оплаченные строки не трогаем.
+     * Связанные строки плана без операций получают новую дату и период бюджета.
+     * У минимума проценты за дни пересчитываются. У ежедневных — прогноз поверх дат.
+     *
+     * @return 'updated'|'same'|'paid'
+     */
+    public function changePaymentDay(Debt $debt, int $day): string
+    {
+        $day = max(1, min(31, $day));
+        $debt->loadMissing(['installments.planLine.transactions', 'household', 'category']);
+
+        $open = $debt->installments
+            ->filter(fn (DebtInstallment $row): bool => ! $row->isPaid()
+                && (int) $row->total_cents > 0
+                && $row->due_on !== null
+                && $row->paidCents() === 0)
+            ->sortBy('sequence')
+            ->values();
+
+        if ($open->isEmpty()) {
+            return 'paid';
+        }
+
+        $currentDay = (int) $open->first()->due_on->day;
+
+        if ($currentDay === $day && $open->every(function (DebtInstallment $row) use ($day): bool {
+            $due = CarbonImmutable::parse($row->due_on)->startOfDay();
+
+            return (int) $due->day === min($day, $due->daysInMonth);
+        })) {
+            return 'same';
+        }
+
+        $moved = false;
+
+        foreach ($open as $row) {
+            $due = CarbonImmutable::parse($row->due_on)->startOfDay();
+            $newDue = $due->day(min($day, $due->daysInMonth));
+
+            if ($newDue->toDateString() === $due->toDateString()) {
+                continue;
+            }
+
+            $row->update(['due_on' => $newDue->toDateString()]);
+            $this->syncTermPlanLine($debt, $row->fresh(['planLine.transactions']));
+            $moved = true;
+        }
+
+        if (! $moved) {
+            return 'same';
+        }
+
+        $debt->refresh()->load(['installments.planLine.transactions', 'household']);
+
+        if ($debt->schedule === 'minimum') {
+            $first = $open->first();
+            $prior = $debt->installments
+                ->filter(fn (DebtInstallment $row): bool => (int) $row->sequence < (int) $first->sequence)
+                ->sortByDesc('sequence')
+                ->first();
+            $balance = (int) $first->principal_before_cents;
+            $later = $debt->installments
+                ->filter(fn (DebtInstallment $row): bool => (int) $row->sequence >= (int) $first->sequence
+                    && ! $row->isPaid()
+                    && $row->paidCents() === 0
+                    && (int) $row->total_cents > 0)
+                ->sortBy('sequence')
+                ->values();
+            $this->rewriteMinimum($debt, $prior !== null ? (int) $prior->sequence : 0, $balance, $later);
+        } elseif ($debt->usesDailyInterest()) {
+            $this->overlayDailyForecast($debt->fresh(['installments.planLine.transactions', 'household']));
+        }
+
+        return 'updated';
+    }
+
+    /**
      * Новая ставка начинается в дату смены, а не в день платежа.
      * Платёж раньше этой даты остаётся. Платёж, чей период содержит дату,
      * складывает проценты по дням: до даты старая ставка, с даты новая.
@@ -3494,13 +3572,33 @@ final class DebtBook
             return;
         }
 
+        $debt->loadMissing(['household', 'category']);
         $due = CarbonImmutable::parse($row->due_on)->startOfDay();
 
         if ($row->plan_line_id !== null) {
-            PlanLine::query()
+            $line = PlanLine::query()
                 ->whereKey($row->plan_line_id)
                 ->whereDoesntHave('transactions')
-                ->update(['amount_cents' => (int) $row->total_cents]);
+                ->first();
+
+            if ($line === null) {
+                return;
+            }
+
+            $fields = [
+                'amount_cents' => (int) $row->total_cents,
+                'expected_on' => $due->toDateString(),
+            ];
+
+            if ($this->showsOnPlan($debt->household, $due)) {
+                $period = $this->periods->periodFor($debt->household, $due);
+
+                if ((int) $line->period_id !== (int) $period->id) {
+                    $fields['period_id'] = $period->id;
+                }
+            }
+
+            $line->update($fields);
 
             return;
         }

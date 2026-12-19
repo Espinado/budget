@@ -297,6 +297,25 @@
             <p class="mt-2 text-base text-stone-600">{{ __('Доля процентов зависит от дня оплаты.') }}</p>
         @endif
         @include('livewire.budget.partials.debt-schedule')
+        @if ($canChangePaymentDay)
+            <div class="mt-4">
+                <button type="button" wire:click="togglePaymentDay" data-focus-open aria-expanded="{{ $editingPaymentDay ? 'true' : 'false' }}" class="w-full rounded-2xl bg-sky-800 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Изменить дату платежа') }}</button>
+                @if ($editingPaymentDay)
+                    <form wire:submit="savePaymentDay" data-focus-fields class="mt-4 space-y-2">
+                        <p class="text-base text-stone-600">{{ __('Неоплаченные платежи переносятся на этот день. Оплаченные не меняются.') }}</p>
+                        <label class="block">
+                            <span class="text-base text-stone-600">{{ __('День платежа') }}</span>
+                            <input wire:model="paymentDay" inputmode="numeric" autocomplete="off" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 outline-none focus:border-tide {{ $errors->has('paymentDay') ? 'field-invalid' : '' }}">
+                        </label>
+                        @error('paymentDay') <p class="text-base text-rose-700">{{ $message }}</p> @enderror
+                        <div class="flex flex-col gap-2 sm:flex-row">
+                            <x-save-button target="savePaymentDay" class="w-full rounded-2xl bg-emerald-600 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Сохранить') }}</x-save-button>
+                            <button type="button" wire:click="cancelPaymentDay" class="w-full rounded-2xl bg-rose-600 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Отмена') }}</button>
+                        </div>
+                    </form>
+                @endif
+            </div>
+        @endif
         @if ($canEditFees || $canChangeRate || $canChangeTerm)
             <div class="mt-4">
                 <button type="button" wire:click="toggleConditions" data-focus-open aria-expanded="{{ $editingConditions ? 'true' : 'false' }}" class="w-full rounded-2xl bg-sky-800 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Изменить условия') }}</button>
@@ -347,7 +366,7 @@
                         @if ($errors->has('feeMonthly') || $errors->has('feeIssuance') || $errors->has('rateFixed') || $errors->has('rateEuribor') || $errors->has('termMonths'))
                             <p class="text-base text-rose-700 sm:col-span-2">{{ $errors->first('feeMonthly') ?: $errors->first('feeIssuance') ?: $errors->first('rateFixed') ?: $errors->first('rateEuribor') ?: $errors->first('termMonths') }}</p>
                         @endif
-                        <button type="submit" class="w-full rounded-2xl bg-emerald-600 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Сохранить') }}</button>
+                        <x-save-button target="saveConditions" class="w-full rounded-2xl bg-emerald-600 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Сохранить') }}</x-save-button>
                         <button type="button" wire:click="cancelConditions" class="w-full rounded-2xl bg-rose-600 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Отмена') }}</button>
                     </form>
                 @endif
