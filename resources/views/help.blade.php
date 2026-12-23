@@ -75,7 +75,7 @@
             <h2 class="text-lg font-medium">{{ __('Навигация') }}</h2>
             <div class="help-wrap mt-3 md:flow-root">
                 <figure class="help-shot mb-3 w-full max-w-sm md:float-left md:mr-5 md:mb-4">
-                    <img src="{{ asset('images/help/header.jpg') }}?v=5" alt="{{ __('Шапка на узком телефоне: сверху логотип и полное название Family Money, ниже знак вопроса, язык и значок темы.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img src="{{ asset('images/help/header.jpg') }}?v=6" alt="{{ __('Шапка на узком телефоне: сверху логотип и полное название Family Money, ниже знак вопроса, язык и значок темы.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('На узком телефоне знак вопроса стоит во второй строке шапки. Он открывает эту помощь.') }}</figcaption>
                 </figure>
                 <div class="space-y-3 text-lg text-stone-700">
