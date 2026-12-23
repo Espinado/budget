@@ -86,6 +86,10 @@ class ExpenseDraftTest extends TestCase
         $this->assertStringContainsString("url.pathname.startsWith('/vault')", $script);
         $this->assertStringContainsString("url.pathname.startsWith('/storage/')", $script);
         $this->assertStringContainsString("url.pathname === '/login'", $script);
+
+        $drafts = (string) file_get_contents(public_path('offline-budget.js'));
+        $this->assertStringContainsString('async function readReceipt(key)', $drafts);
+        $this->assertMatchesRegularExpression('/async function readReceipt\(key\) \{[\s\S]*?catch \(error\) \{\s*return null;/', $drafts);
     }
 
     public function test_accepted_draft_records_an_expense_and_the_server_moves_the_balance(): void

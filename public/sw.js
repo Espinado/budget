@@ -1,5 +1,5 @@
-const VERSION = 'family-money-8';
-const CACHE = 'family-money-budget-8';
+const VERSION = 'family-money-9';
+const CACHE = 'family-money-budget-9';
 
 self.addEventListener('activate', (event) => {
     event.waitUntil((async () => {

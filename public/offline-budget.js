@@ -262,14 +262,18 @@
     }
 
     async function readReceipt(key) {
-        const db = await openReceipts();
+        try {
+            const db = await openReceipts();
 
-        return new Promise((resolve, reject) => {
-            const tx = db.transaction('receipts', 'readonly');
-            const request = tx.objectStore('receipts').get(key);
-            request.onsuccess = () => resolve(request.result || null);
-            request.onerror = () => reject(request.error);
-        });
+            return await new Promise((resolve, reject) => {
+                const tx = db.transaction('receipts', 'readonly');
+                const request = tx.objectStore('receipts').get(key);
+                request.onsuccess = () => resolve(request.result || null);
+                request.onerror = () => reject(request.error);
+            });
+        } catch (error) {
+            return null;
+        }
     }
 
     async function forgetReceipt(key) {
