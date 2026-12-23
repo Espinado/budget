@@ -1783,16 +1783,9 @@ body.has-tab-bar .fm-scroll-top {
     display: none;
 }
 
-.fm-language-select.is-enhanced .fm-language-native {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
+.fm-language-select.is-enhanced .fm-language-native,
+.fm-language-select.is-enhanced.is-compact .fm-language-native {
+    display: none;
 }
 
 .fm-language-select.is-enhanced.is-field .fm-language-trigger {
