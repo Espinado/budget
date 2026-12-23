@@ -731,6 +731,12 @@ class Dashboard extends Component
             return null;
         }
 
+        $category->loadMissing('parent');
+
+        if (Solvency::tracksCreditPlan($category)) {
+            return null;
+        }
+
         if ($transaction->plan_line_id !== null && DebtInstallment::query()->where('plan_line_id', $transaction->plan_line_id)->exists()) {
             return null;
         }

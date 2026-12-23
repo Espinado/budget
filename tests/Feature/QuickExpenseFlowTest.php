@@ -306,6 +306,25 @@ class QuickExpenseFlowTest extends TestCase
             ->test(Dashboard::class)
             ->call('openQuick', 'expense')
             ->assertDontSee('Как в прошлый раз');
+
+        $mortgage = $household->categories()->where('name', 'Ипотека')->firstOrFail();
+        Transaction::query()->create([
+            'household_id' => $household->id,
+            'period_id' => $period->id,
+            'category_id' => $mortgage->id,
+            'account_id' => $cash->id,
+            'type' => CashflowType::Expense,
+            'amount_cents' => 2000,
+            'occurred_on' => '2026-10-18',
+            'created_by' => $user->id,
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(Dashboard::class)
+            ->call('openQuick', 'expense')
+            ->assertDontSee('Как в прошлый раз')
+            ->call('repeatLastExpense')
+            ->assertSet('quickAmount', '');
     }
 
     public function test_another_expense_keeps_category_and_account_and_income_keeps_the_full_form(): void
