@@ -7,6 +7,7 @@ use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\ExpenseDraftController;
 use App\Http\Controllers\FamilyPulseController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\PrivacyController;
 use App\Http\Controllers\PropertyContractDocumentController;
 use App\Http\Controllers\SupportController;
@@ -28,6 +29,7 @@ Route::get('/app-version', AppVersionController::class)->name('app.version');
 
 Route::get('/help', [SupportController::class, 'help'])->name('help');
 Route::get('/privacy', PrivacyController::class)->name('privacy');
+Route::post('/locale', [LocaleController::class, 'update'])->name('locale.update');
 Route::post('/support', [SupportController::class, 'store'])->middleware('throttle:10,1')->name('support.store');
 
 Route::middleware('guest')->group(function () {

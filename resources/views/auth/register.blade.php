@@ -8,6 +8,7 @@
 
         <form method="POST" action="{{ route('register') }}" class="mt-8 space-y-4 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-stone-900/5">
             @csrf
+            <x-language-choice />
             <label class="block">
                 <span class="text-base text-stone-600">{{ __('Имя') }}</span>
                 <input type="text" name="name" value="{{ old('name') }}" required autofocus autocomplete="name" maxlength="80" class="mt-1 w-full rounded-2xl border border-stone-200 px-3 py-3 outline-none focus:border-tide {{ $errors->has('name') ? 'field-invalid' : '' }}">

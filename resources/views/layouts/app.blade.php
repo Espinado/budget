@@ -198,6 +198,9 @@
                             <path d="M12 17h.01"></path>
                         </svg>
                     </a>
+                    @auth
+                        <x-language-switcher />
+                    @endauth
                     <x-theme-menu />
                 </div>
                 </div>

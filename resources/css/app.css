@@ -1736,6 +1736,119 @@ body.has-tab-bar .fm-scroll-top {
     height: 1.55rem;
 }
 
+.fm-flag {
+    display: block;
+    width: 1.35rem;
+    height: 0.9rem;
+    flex: 0 0 auto;
+    border-radius: 0.15rem;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent);
+}
+
+.fm-language-choice {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.fm-language-option {
+    position: relative;
+    display: inline-flex;
+    min-height: 3rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    width: 100%;
+    border: 0;
+    border-radius: 1rem;
+    padding: 0.7rem 0.75rem;
+    background: var(--card);
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--line);
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.fm-language-option input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.fm-language-option.is-selected,
+.fm-language-choice .fm-language-option:has(input:checked) {
+    background: #075985;
+    color: #ffffff;
+    box-shadow: inset 0 0 0 2px #0c4a6e;
+}
+
+html.dark .fm-language-option.is-selected,
+html.dark .fm-language-choice .fm-language-option:has(input:checked) {
+    background: #075985;
+    color: #ffffff;
+    box-shadow: inset 0 0 0 2px #7dd3fc;
+}
+
+.fm-language-switcher {
+    position: relative;
+    flex: 0 0 auto;
+}
+
+.fm-header-language {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 2.5rem;
+    padding: 0 0.45rem;
+    border-radius: 999px;
+    color: var(--ink);
+    cursor: pointer;
+    list-style: none;
+}
+
+.fm-header-language::-webkit-details-marker {
+    display: none;
+}
+
+.fm-header-language:hover,
+.fm-language-switcher[open] .fm-header-language {
+    background: color-mix(in srgb, var(--card) 80%, transparent);
+}
+
+.fm-header-language-name {
+    font-size: 0.85rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.fm-language-menu {
+    position: absolute;
+    top: calc(100% + 0.35rem);
+    right: 0;
+    z-index: 120;
+    display: grid;
+    gap: 0.3rem;
+    width: max-content;
+    min-width: 11.5rem;
+    max-width: min(16rem, calc(100vw - 1.5rem));
+    padding: 0.4rem;
+    border-radius: 1rem;
+    background: var(--card);
+    color: var(--ink);
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--ink) 18%, transparent);
+}
+
+.fm-language-menu form {
+    margin: 0;
+}
+
+.fm-language-menu .fm-language-option {
+    justify-content: flex-start;
+    min-height: 2.75rem;
+}
+
 .fm-theme-menu {
     position: fixed;
     inset: auto;
