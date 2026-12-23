@@ -2169,6 +2169,18 @@ html.dark .bg-rose-50 {
     background-color: #047857;
 }
 
+.quick-sheet-save {
+    background-color: #047857;
+    color: var(--on-fill);
+    opacity: 1;
+}
+
+.quick-sheet-save:disabled {
+    background-color: var(--line);
+    color: var(--ink);
+    opacity: 1;
+}
+
 html.dark .bg-emerald-50 {
     background-color: #163028;
 }

@@ -151,7 +151,7 @@
     <div class="mt-3 flex flex-wrap gap-2">
         <x-save-button
             target="saveQuick"
-            class="rounded-full bg-emerald-600 px-4 py-2 text-base font-medium text-white disabled:bg-stone-300 disabled:text-stone-600"
+            class="quick-sheet-save rounded-full bg-emerald-600 px-4 py-2 text-base font-medium text-white"
             :disabled="$quickIsExpense && trim($quickAmount) === ''"
         >{{ __('Записать') }}</x-save-button>
         <button type="button" wire:click="closeQuick" class="rounded-full bg-rose-600 px-4 py-2 text-base font-medium text-white">{{ __('Отмена') }}</button>
