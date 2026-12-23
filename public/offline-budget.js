@@ -65,6 +65,48 @@
         return browserOffline() || !reachabilityReady || !programOnline;
     }
 
+    function gatewayUnavailable(status) {
+        if (reachability && typeof reachability.gatewayUnavailable === 'function') {
+            return reachability.gatewayUnavailable(status);
+        }
+
+        return status === 502 || status === 503 || status === 504;
+    }
+
+    function markServerUnreachable() {
+        reachabilitySeq += 1;
+        programOnline = false;
+        reachabilityReady = true;
+        applyReachability();
+    }
+
+    function watchLivewireRequests() {
+        const livewire = window.Livewire;
+
+        if (!livewire || typeof livewire.interceptRequest !== 'function' || livewire.__familyMoneyReachability) {
+            return;
+        }
+
+        livewire.__familyMoneyReachability = true;
+        livewire.interceptRequest(({ onError, onFailure }) => {
+            if (typeof onFailure === 'function') {
+                onFailure(() => {
+                    markServerUnreachable();
+                });
+            }
+
+            if (typeof onError === 'function') {
+                onError((detail) => {
+                    const status = detail && detail.response ? detail.response.status : 0;
+
+                    if (gatewayUnavailable(status)) {
+                        markServerUnreachable();
+                    }
+                });
+            }
+        });
+    }
+
     async function confirmProgramOnline() {
         const seq = ++reachabilitySeq;
 
@@ -148,7 +190,7 @@
 
         if (note) {
             note.hidden = !offlineNow;
-            note.textContent = labels.offline || 'Офлайн. Остаток будет пересчитан при подключении интернета.';
+            note.textContent = labels.offline || 'Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.';
         }
     }
 
@@ -439,13 +481,17 @@
                     continue;
                 }
 
+                if (gatewayUnavailable(response.status)) {
+                    markServerUnreachable();
+                    break;
+                }
+
                 const payload = await response.json().catch(() => ({}));
                 const first = payload.errors ? Object.values(payload.errors)[0] : null;
                 const message = Array.isArray(first) ? first[0] : (payload.message || '');
                 saveDrafts(drafts().map((draft) => draft.client_key === item.client_key ? { ...draft, error: message } : draft));
             } catch (error) {
-                programOnline = false;
-                applyReachability();
+                markServerUnreachable();
                 break;
             }
         }
@@ -609,6 +655,9 @@
             openForm();
         }
     }, true);
+
+    document.addEventListener('livewire:init', watchLivewireRequests);
+    watchLivewireRequests();
 
     window.addEventListener('online', () => {
         refreshReachability(true);

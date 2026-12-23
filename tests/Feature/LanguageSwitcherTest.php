@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\AppLocale;
 use Database\Seeders\DemoBudgetSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class LanguageSwitcherTest extends TestCase
@@ -250,6 +251,24 @@ class LanguageSwitcherTest extends TestCase
             ->assertOk()
             ->assertSee('id="fm-header-help"', false)
             ->assertDontSee('id="fm-header-language"', false);
+    }
+
+    public function test_register_page_renders_when_the_locale_route_name_is_missing(): void
+    {
+        $routes = app('router')->getRoutes();
+        $route = $routes->getByName('locale.update');
+
+        $this->assertNotNull($route);
+
+        unset($route->action['as']);
+        $routes->refreshNameLookups();
+
+        $this->assertFalse(Route::has('locale.update'));
+
+        $this->get('/register')
+            ->assertOk()
+            ->assertSee('data-locale-url="'.url('/locale').'"', false)
+            ->assertSee('id="register-locale"', false);
     }
 
     private function assertSeeRegistrationEnglishChoice(string $html): void

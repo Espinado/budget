@@ -89,6 +89,15 @@ const httpError = loadChecker({
     fetch: async () => ({ ok: false, status: 500 }),
 });
 
-assert(await httpError.programOnline() === true, 'HTTP error: a server response is not offline');
+assert(await httpError.programOnline() === true, 'HTTP 500: an application error is not offline');
+
+for (const status of [502, 503, 504]) {
+    const gateway = loadChecker({
+        navigator: { onLine: true },
+        fetch: async () => ({ ok: false, status }),
+    });
+
+    assert(await gateway.programOnline() === false, 'HTTP ' + status + ': a gateway page means the site is unavailable');
+}
 
 console.log('site-reachable check passed');

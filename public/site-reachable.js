@@ -8,6 +8,10 @@
         return Boolean(navigatorRef && navigatorRef.onLine === false);
     }
 
+    function gatewayUnavailable(status) {
+        return status === 502 || status === 503 || status === 504;
+    }
+
     function probeUrl() {
         return PROBE_PATH + '?t=' + Date.now();
     }
@@ -40,8 +44,12 @@
                 timeout,
             ]);
 
-            // Any HTTP response means the site answered. 4xx and 5xx are not offline.
-            return Boolean(response);
+            if (! response) {
+                return false;
+            }
+
+            // A gateway page means the site is unavailable. An application 500 still means the app answered.
+            return ! gatewayUnavailable(response.status);
         } catch (error) {
             return false;
         } finally {
@@ -63,6 +71,7 @@
         probePath: PROBE_PATH,
         timeoutMs: TIMEOUT_MS,
         browserOffline,
+        gatewayUnavailable,
         probe,
         programOnline,
     };

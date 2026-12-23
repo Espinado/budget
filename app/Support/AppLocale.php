@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 
 final class AppLocale
 {
@@ -66,6 +67,15 @@ final class AppLocale
     {
         return self::languages()[$locale]['name']
             ?? self::catalog()[self::Russian]['name'];
+    }
+
+    public static function updateUrl(): string
+    {
+        if (Route::has('locale.update')) {
+            return route('locale.update');
+        }
+
+        return url('/locale');
     }
 
     public static function detect(Request $request): string

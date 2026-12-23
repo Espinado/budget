@@ -15,7 +15,7 @@
     {{ $attributes->class(['fm-language-select', $compact ? 'is-compact' : 'is-field']) }}
     data-fm-language-select
     data-current="{{ $selected }}"
-    data-locale-url="{{ route('locale.update') }}"
+    data-locale-url="{{ AppLocale::updateUrl() }}"
 >
     <select
         id="{{ $selectId }}"

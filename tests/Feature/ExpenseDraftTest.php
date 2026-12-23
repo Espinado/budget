@@ -42,7 +42,8 @@ class ExpenseDraftTest extends TestCase
         $page = $this->actingAs($user)->get('/budget');
 
         $page->assertOk()
-            ->assertSee('Офлайн. Остаток будет пересчитан при подключении интернета.')
+            ->assertSee('Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.')
+            ->assertDontSee('при подключении интернета')
             ->assertDontSee('Offline')
             ->assertDontSee('данные на 18/10/2026, 12:00, без сети могут быть старше')
             ->assertDontSee('Без сети можно смотреть снимок и записать черновик обычного расхода. Остальное ждёт связи.')
@@ -57,7 +58,7 @@ class ExpenseDraftTest extends TestCase
         preg_match('/id="budget-offline-catalog">(.*?)<\/script>/s', $page->getContent(), $match);
         $catalog = json_decode($match[1], true, 512, JSON_THROW_ON_ERROR);
 
-        $this->assertSame('Офлайн. Остаток будет пересчитан при подключении интернета.', $catalog['labels']['offline']);
+        $this->assertSame('Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.', $catalog['labels']['offline']);
         $this->assertArrayNotHasKey('stale', $catalog['labels']);
         $this->assertArrayNotHasKey('waiting', $catalog['labels']);
         $this->assertArrayNotHasKey('read_only', $catalog['labels']);
@@ -76,6 +77,19 @@ class ExpenseDraftTest extends TestCase
         $this->assertFalse(collect($catalog['categories'])->contains(fn (array $category): bool => $category['name'] === 'Кредит'));
     }
 
+    public function test_english_budget_page_uses_english_offline_labels(): void
+    {
+        [$user] = $this->demoFamily();
+
+        $this->withHeader('Accept-Language', 'en')
+            ->actingAs($user)
+            ->get('/budget')
+            ->assertOk()
+            ->assertSee('Offline. The balance will be recalculated when the server can be reached again.')
+            ->assertDontSee('when the internet is connected')
+            ->assertDontSee('Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.');
+    }
+
     public function test_latvian_budget_page_uses_latvian_offline_labels(): void
     {
         [$user] = $this->demoFamily();
@@ -84,9 +98,10 @@ class ExpenseDraftTest extends TestCase
             ->actingAs($user)
             ->get('/budget')
             ->assertOk()
-            ->assertSee('Bezsaistē. Atlikums tiks pārrēķināts, kad būs interneta savienojums.')
+            ->assertSee('Bezsaistē. Atlikums tiks pārrēķināts, kad atkal būs savienojums ar serveri.')
             ->assertDontSee('Offline')
-            ->assertDontSee('Офлайн. Остаток будет пересчитан при подключении интернета.')
+            ->assertDontSee('Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.')
+            ->assertDontSee('interneta savienojums')
             ->assertDontSee('dati uz 18/10/2026, 12:00, bez tīkla tie var būt vecāki')
             ->assertDontSee('Bez tīkla var skatīt momentuzņēmumu un ierakstīt parasta izdevuma melnrakstu. Pārējais gaida savienojumu.')
             ->assertDontSee('Melnraksti gaida savienojumu')
@@ -118,7 +133,7 @@ class ExpenseDraftTest extends TestCase
         $drafts = (string) file_get_contents(public_path('offline-budget.js'));
         $this->assertStringContainsString('async function readReceipt(key)', $drafts);
         $this->assertMatchesRegularExpression('/async function readReceipt\(key\) \{[\s\S]*?catch \(error\) \{\s*return null;/', $drafts);
-        $this->assertStringContainsString("labels.offline || 'Офлайн. Остаток будет пересчитан при подключении интернета.'", $drafts);
+        $this->assertStringContainsString("labels.offline || 'Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.'", $drafts);
         $this->assertStringContainsString('FamilyMoneySiteReachable', $drafts);
         $this->assertStringContainsString("text: 'Офлайн'", $script);
         $this->assertStringContainsString("text: 'Offline'", $script);

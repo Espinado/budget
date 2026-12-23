@@ -4,7 +4,7 @@
     data-offline-allow
 >
     <p id="budget-snapshot-note" hidden class="rounded-2xl bg-amber-50 px-4 py-3 text-base text-amber-950 ring-1 ring-amber-100">
-        {{ __('Офлайн. Остаток будет пересчитан при подключении интернета.') }}
+        {{ __('Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.') }}
     </p>
 
     <div id="budget-draft-panel" class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5" hidden>

@@ -6,6 +6,7 @@ use App\Mail\SupportRequest;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\TestCase;
 
 class SupportTest extends TestCase
@@ -119,5 +120,23 @@ class SupportTest extends TestCase
                 && $mail->topic === 'Вопрос'
                 && $mail->hasTo('rvr@arguss.lv');
         });
+    }
+
+    public function test_a_mail_failure_returns_the_support_form_instead_of_a_server_error(): void
+    {
+        Mail::shouldReceive('to')
+            ->once()
+            ->with('rvr@arguss.lv')
+            ->andThrow(new TransportException('smtp unavailable'));
+
+        $this->from('/help')->post('/support', [
+            'email' => 'guest@example.com',
+            'subject' => 'Тема',
+            'message' => 'Не получается войти.',
+        ])
+            ->assertRedirect('/help')
+            ->assertSessionHasErrorsIn('support', [
+                'message' => 'Сообщение не отправилось. Попробуйте ещё раз.',
+            ]);
     }
 }

@@ -39,6 +39,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -371,7 +372,8 @@ class Dashboard extends Component
             ]);
         }
 
-        $transaction = $periods->record(
+        $transaction = $this->recordFact(
+            $periods,
             $this->household(),
             $line->category,
             $line->category->type,
@@ -381,6 +383,7 @@ class Dashboard extends Component
             $line,
             auth()->id(),
             $account,
+            'operationAmount',
         );
         $this->storeReceipt($transaction, $this->operationReceipt);
 
@@ -454,7 +457,8 @@ class Dashboard extends Component
                 return;
             }
 
-            $periods->record(
+            $this->recordFact(
+                $periods,
                 $this->household(),
                 $line->category,
                 CashflowType::Expense,
@@ -464,6 +468,7 @@ class Dashboard extends Component
                 $line,
                 auth()->id(),
                 $account,
+                'pay.'.$line->id,
             );
         });
 
@@ -553,7 +558,8 @@ class Dashboard extends Component
             $line = $periods->resolvePlanLine($period, $category, $account);
         }
 
-        $transaction = $periods->record(
+        $transaction = $this->recordFact(
+            $periods,
             $this->household(),
             $category,
             $category->type,
@@ -563,6 +569,7 @@ class Dashboard extends Component
             $line,
             auth()->id(),
             $account,
+            'quickAmount',
         );
         $this->storeReceipt($transaction, $this->quickReceipt);
 
@@ -1133,7 +1140,11 @@ class Dashboard extends Component
 
     public function previous(PeriodGenerator $periods): void
     {
-        $this->syncPeriod($periods->periodBefore($this->period()));
+        try {
+            $this->syncPeriod($periods->periodBefore($this->period()));
+        } catch (InvalidArgumentException $exception) {
+            session()->flash('status', $exception->getMessage());
+        }
     }
 
     public function next(PeriodGenerator $periods): void
@@ -1145,7 +1156,11 @@ class Dashboard extends Component
             return;
         }
 
-        $this->syncPeriod($periods->periodAfter($period));
+        try {
+            $this->syncPeriod($periods->periodAfter($period));
+        } catch (InvalidArgumentException $exception) {
+            session()->flash('status', $exception->getMessage());
+        }
     }
 
     public function copyToNextMonth(PeriodGenerator $periods): void
@@ -1165,7 +1180,13 @@ class Dashboard extends Component
             return;
         }
 
-        $next = $periods->copyPlanOntoNext($period);
+        try {
+            $next = $periods->copyPlanOntoNext($period);
+        } catch (InvalidArgumentException $exception) {
+            session()->flash('status', $exception->getMessage());
+
+            return;
+        }
         $month = ru_month($next->starts_on);
         $this->syncPeriod($next);
 
@@ -1319,7 +1340,8 @@ class Dashboard extends Component
             $planLine = $periods->resolvePlanLine($period, $category, $account);
         }
 
-        $transaction = $periods->record(
+        $transaction = $this->recordFact(
+            $periods,
             $household,
             $category,
             CashflowType::from($this->entryType),
@@ -1329,6 +1351,7 @@ class Dashboard extends Component
             $planLine,
             auth()->id(),
             $account,
+            'entryAmount',
         );
 
         $this->reset('entryAmount', 'entryNote', 'entryPlanLineId', 'entryAccountId');
@@ -1585,7 +1608,13 @@ class Dashboard extends Component
             $transaction->account?->apply($transaction->type, -$transaction->amount_cents);
             $transaction->delete();
         } else {
-            $periods->moveFactToPlan($transaction, $month);
+            try {
+                $periods->moveFactToPlan($transaction, $month);
+            } catch (InvalidArgumentException $exception) {
+                throw ValidationException::withMessages([
+                    'planMonth' => $exception->getMessage(),
+                ]);
+            }
         }
 
         $this->tellFamily($creditPayment
@@ -1667,7 +1696,7 @@ class Dashboard extends Component
                 $this->editNote !== '' ? $this->editNote : null,
                 $account,
             );
-        } catch (\InvalidArgumentException $exception) {
+        } catch (InvalidArgumentException $exception) {
             throw ValidationException::withMessages([
                 'editAmount' => $exception->getMessage(),
             ]);
@@ -2489,6 +2518,38 @@ class Dashboard extends Component
         if ($day < $current->starts_on->toDateString() || $day > $current->ends_on->toDateString()) {
             throw ValidationException::withMessages([
                 $key => __('Операцию можно записать только в текущем месяце.'),
+            ]);
+        }
+    }
+
+    private function recordFact(
+        PeriodGenerator $periods,
+        Household $household,
+        Category $category,
+        CashflowType $type,
+        int $cents,
+        CarbonImmutable $date,
+        ?string $note,
+        ?PlanLine $planLine,
+        ?int $userId,
+        ?Account $account,
+        string $errorKey,
+    ): Transaction {
+        try {
+            return $periods->record(
+                $household,
+                $category,
+                $type,
+                $cents,
+                $date,
+                $note,
+                $planLine,
+                $userId,
+                $account,
+            );
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages([
+                $errorKey => $exception->getMessage(),
             ]);
         }
     }
