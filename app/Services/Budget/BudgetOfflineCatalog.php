@@ -106,7 +106,7 @@ class BudgetOfflineCatalog
                     'title' => (string) $line->title,
                 ])->values()->all(),
             'labels' => [
-                'stale' => __('данные на :when, без сети могут быть старше', ['when' => $now->format('d/m/Y, H:i')]),
+                'offline' => __('Offline'),
                 'fresh' => __('данные на :when', ['when' => $now->format('d/m/Y, H:i')]),
                 'waiting' => __('Черновики ждут связи'),
                 'not_in_book' => __('Ещё не в книге. В остаток и в «останется» эти суммы не входят.'),

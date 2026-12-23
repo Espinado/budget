@@ -49,9 +49,11 @@
     function showNote() {
         const note = document.getElementById('budget-snapshot-note');
         const readonly = document.getElementById('budget-offline-readonly');
+        const offlineNow = offline() || servedFromCache();
 
         if (note) {
-            note.textContent = labels.stale || note.textContent;
+            note.hidden = !offlineNow;
+            note.textContent = labels.offline || 'Offline';
             note.classList.add('text-lg', 'font-semibold');
         }
 

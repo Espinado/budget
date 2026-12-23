@@ -3,8 +3,8 @@
     class="space-y-3"
     data-offline-allow
 >
-    <p id="budget-snapshot-note" class="rounded-2xl bg-amber-50 px-4 py-3 text-base text-amber-950 ring-1 ring-amber-100">
-        {{ __('данные на :when, без сети могут быть старше', ['when' => $offlineCatalog['snapshot_label']]) }}
+    <p id="budget-snapshot-note" hidden class="rounded-2xl bg-amber-50 px-4 py-3 text-base text-amber-950 ring-1 ring-amber-100">
+        {{ __('Offline') }}
     </p>
     <p id="budget-offline-readonly" hidden class="rounded-2xl bg-stone-100 px-4 py-3 text-base text-stone-700">
         {{ __('Без сети можно смотреть снимок и записать черновик обычного расхода. Остальное ждёт связи.') }}

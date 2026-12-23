@@ -35,14 +35,16 @@ class ExpenseDraftTest extends TestCase
         ])->assertRedirect(route('login'));
     }
 
-    public function test_budget_page_shows_a_timestamped_snapshot_and_keeps_drafts_out_of_the_catalog_balances(): void
+    public function test_budget_page_shows_the_offline_label_and_keeps_drafts_out_of_the_catalog_balances(): void
     {
         [$user] = $this->demoFamily();
 
         $page = $this->actingAs($user)->get('/budget');
 
         $page->assertOk()
-            ->assertSee('данные на 18/10/2026, 12:00, без сети могут быть старше')
+            ->assertSee('Offline')
+            ->assertDontSee('данные на 18/10/2026, 12:00, без сети могут быть старше')
+            ->assertSee('id="budget-snapshot-note"', false)
             ->assertSee('Черновики ждут связи')
             ->assertSee('Ещё не в книге. В остаток и в «останется» эти суммы не входят.')
             ->assertSee('Останется к')
@@ -51,6 +53,8 @@ class ExpenseDraftTest extends TestCase
         preg_match('/id="budget-offline-catalog">(.*?)<\/script>/s', $page->getContent(), $match);
         $catalog = json_decode($match[1], true, 512, JSON_THROW_ON_ERROR);
 
+        $this->assertSame('Offline', $catalog['labels']['offline']);
+        $this->assertArrayNotHasKey('stale', $catalog['labels']);
         $this->assertArrayNotHasKey('balance_cents', $catalog);
         $this->assertArrayNotHasKey('remaining', $catalog);
         $this->assertNotEmpty($catalog['accounts']);
@@ -73,7 +77,8 @@ class ExpenseDraftTest extends TestCase
             ->actingAs($user)
             ->get('/budget')
             ->assertOk()
-            ->assertSee('dati uz 18/10/2026, 12:00, bez tīkla tie var būt vecāki')
+            ->assertSee('Offline')
+            ->assertDontSee('dati uz 18/10/2026, 12:00, bez tīkla tie var būt vecāki')
             ->assertSee('Melnraksti gaida savienojumu')
             ->assertDontSee('Черновики ждут связи');
     }
@@ -86,10 +91,20 @@ class ExpenseDraftTest extends TestCase
         $this->assertStringContainsString("url.pathname.startsWith('/vault')", $script);
         $this->assertStringContainsString("url.pathname.startsWith('/storage/')", $script);
         $this->assertStringContainsString("url.pathname === '/login'", $script);
+        $this->assertStringContainsString("event.data.type === 'cache-budget-shell'", $script);
+        $this->assertStringContainsString("url.pathname.startsWith('/livewire-')", $script);
+        $this->assertStringContainsString('ignoreSearch: true', $script);
+        $this->assertStringContainsString("cache.put('/budget'", $script);
+        $this->assertStringContainsString("addEventListener('install'", $script);
+
+        $pwa = (string) file_get_contents(public_path('pwa.js'));
+        $this->assertStringContainsString("type: 'cache-budget-shell'", $pwa);
 
         $drafts = (string) file_get_contents(public_path('offline-budget.js'));
         $this->assertStringContainsString('async function readReceipt(key)', $drafts);
         $this->assertMatchesRegularExpression('/async function readReceipt\(key\) \{[\s\S]*?catch \(error\) \{\s*return null;/', $drafts);
+        $this->assertStringContainsString("labels.offline || 'Offline'", $drafts);
+        $this->assertStringNotContainsString('labels.stale', $drafts);
     }
 
     public function test_accepted_draft_records_an_expense_and_the_server_moves_the_balance(): void

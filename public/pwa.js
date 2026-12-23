@@ -81,6 +81,21 @@ function clearBudgetSnapshot() {
     }).catch(() => {});
 }
 
+function cacheBudgetShell() {
+    if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller) {
+        return;
+    }
+
+    const urls = [...document.querySelectorAll('link[href], script[src], img[src]')]
+        .map((element) => element.href || element.src)
+        .filter((url) => url.startsWith(window.location.origin));
+
+    navigator.serviceWorker.controller.postMessage({
+        type: 'cache-budget-shell',
+        urls,
+    });
+}
+
 if (window.location.pathname === '/login' || window.location.pathname === '/register') {
     clearBudgetSnapshot();
 }
@@ -222,10 +237,16 @@ if ('serviceWorker' in navigator) {
             watch(registration.installing);
             registration.addEventListener('updatefound', () => watch(registration.installing));
             offerUpdate();
+            cacheBudgetShell();
         } catch (error) {
             // The version check above still runs without a service worker.
         }
     });
+}
+
+if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('controllerchange', cacheBudgetShell);
+    navigator.serviceWorker.ready.then(() => cacheBudgetShell()).catch(() => {});
 }
 
 showInstallOffer();
