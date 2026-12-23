@@ -154,7 +154,7 @@ class HelpTest extends TestCase
             ->assertSee('На узком телефоне шапка в две строки')
             ->assertSee('Сверху — логотип и полное название Family Money')
             ->assertSee('На широком экране шапка в одну строку')
-            ->assertSee('images/help/header.jpg?v=5', false)
+            ->assertSee('images/help/header.jpg?v=6', false)
             ->assertSee('В «Ещё» помощь тоже остаётся')
             ->assertSee('вкладка «Категории»')
             ->assertSee('вкладка «Счета»')

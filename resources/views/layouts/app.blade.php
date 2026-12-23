@@ -192,10 +192,10 @@
                     text-overflow: clip;
                 }
                 .fm-header-tools {
-                    width: 100%;
-                    margin-left: 0;
+                    margin-left: auto;
+                    justify-content: flex-end;
+                    gap: 0.35rem;
                 }
-                .fm-theme-control { margin-left: auto; }
             }
             @media (min-width: 768px) {
                 .fm-top { flex-direction: row; align-items: center; justify-content: space-between; gap: 1rem; }

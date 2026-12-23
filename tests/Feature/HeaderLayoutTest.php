@@ -28,8 +28,11 @@ class HeaderLayoutTest extends TestCase
         $this->assertStringContainsString('flex: 1 1 100%;', $narrow);
         $this->assertStringContainsString('overflow: visible;', $narrow);
         $this->assertStringContainsString('text-overflow: clip;', $narrow);
-        $this->assertStringContainsString('width: 100%;', $narrow);
-        $this->assertStringContainsString('.fm-theme-control { margin-left: auto; }', $narrow);
+        $this->assertStringContainsString('margin-left: auto;', $narrow);
+        $this->assertStringContainsString('justify-content: flex-end;', $narrow);
+        $this->assertStringContainsString('gap: 0.35rem;', $narrow);
+        $this->assertStringNotContainsString('.fm-theme-control { margin-left: auto; }', $narrow);
+        $this->assertStringNotContainsString('width: 100%;', $narrow);
     }
 
     public function test_signed_in_header_keeps_help_language_and_theme_after_the_brand(): void
