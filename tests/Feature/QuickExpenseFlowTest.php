@@ -23,7 +23,7 @@ class QuickExpenseFlowTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_opening_expense_preselects_the_last_operating_account_and_hides_extra_fields(): void
+    public function test_opening_expense_preselects_the_last_operating_account_and_shows_note_and_receipt(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
@@ -57,10 +57,11 @@ class QuickExpenseFlowTest extends TestCase
             ->assertSee('сегодня, 18/10/2026')
             ->assertSee('Питание')
             ->assertSee('Другая')
-            ->assertSee('Подробнее')
-            ->assertSee('Как в прошлый раз: 4,50 €, Питание, кофе, Luminor Debet')
+            ->assertDontSee('Подробнее')
+            ->assertDontSee('Как в прошлый раз')
             ->assertDontSee('data-date-field', false)
-            ->assertDontSee('Например, магазин')
+            ->assertSee('Например, магазин')
+            ->assertSee('Чек')
             ->assertDontSee('Копилка')
             ->assertSeeHtml('wire:loading')
             ->assertSeeHtml('disabled');
@@ -191,7 +192,7 @@ class QuickExpenseFlowTest extends TestCase
         );
     }
 
-    public function test_repeat_last_fills_the_form_and_does_not_save_until_record(): void
+    public function test_choosing_a_category_fills_its_last_payment_and_does_not_save_until_record(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
@@ -199,18 +200,31 @@ class QuickExpenseFlowTest extends TestCase
         $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
         $household = $user->currentHousehold();
         $food = $household->categories()->where('name', 'Питание')->firstOrFail();
+        $cigarettes = $household->categories()->where('name', 'Сигареты')->firstOrFail();
         $cash = $household->accounts()->where('name', 'Наличные')->firstOrFail();
+        $debit = $household->accounts()->where('name', 'Luminor Debet')->firstOrFail();
 
         app(PeriodGenerator::class)->record(
             $household,
             $food,
             CashflowType::Expense,
             450,
-            CarbonImmutable::parse('2026-10-17'),
+            CarbonImmutable::parse('2026-10-16'),
             'кофе',
             null,
             $user->id,
             $cash,
+        );
+        app(PeriodGenerator::class)->record(
+            $household,
+            $cigarettes,
+            CashflowType::Expense,
+            320,
+            CarbonImmutable::parse('2026-10-17'),
+            null,
+            null,
+            $user->id,
+            $debit,
         );
 
         $before = Transaction::query()->where('household_id', $household->id)->count();
@@ -218,19 +232,26 @@ class QuickExpenseFlowTest extends TestCase
         Livewire::actingAs($user)
             ->test(Dashboard::class)
             ->call('openQuick', 'expense')
-            ->call('repeatLastExpense')
+            ->assertDontSee('Как в прошлый раз')
+            ->assertSet('quickAmount', '')
+            ->assertSet('quickAccountId', $debit->id)
+            ->call('chooseQuickCategory', $food->id)
             ->assertSet('quickAmount', '4,50')
             ->assertSet('quickCategoryId', $food->id)
             ->assertSet('quickAccountId', $cash->id)
             ->assertSet('quickDate', '2026-10-18')
-            ->assertSet('quickNote', '');
+            ->assertSet('quickNote', '')
+            ->call('chooseQuickCategory', $cigarettes->id)
+            ->assertSet('quickAmount', '3,20')
+            ->assertSet('quickAccountId', $debit->id)
+            ->assertSet('quickDate', '2026-10-18');
 
         $this->assertSame($before, Transaction::query()->where('household_id', $household->id)->count());
 
         Livewire::actingAs($user)
             ->test(Dashboard::class)
             ->call('openQuick', 'expense')
-            ->call('repeatLastExpense')
+            ->call('chooseQuickCategory', $food->id)
             ->call('saveQuick')
             ->assertHasNoErrors()
             ->assertSee('Записано 4,50 €, Питание')
@@ -240,7 +261,45 @@ class QuickExpenseFlowTest extends TestCase
         $this->assertSame('2026-10-18', Transaction::query()->where('household_id', $household->id)->latest('id')->firstOrFail()->occurred_on->toDateString());
     }
 
-    public function test_repeat_last_is_hidden_for_a_credit_line_and_for_set_aside(): void
+    public function test_a_category_without_a_previous_payment_clears_the_amount_and_keeps_the_last_operating_account(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
+        $this->seed(DemoBudgetSeeder::class);
+
+        $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
+        $household = $user->currentHousehold();
+        $food = $household->categories()->where('name', 'Питание')->firstOrFail();
+        $cigarettes = $household->categories()->where('name', 'Сигареты')->firstOrFail();
+        $cash = $household->accounts()->where('name', 'Наличные')->firstOrFail();
+        $debit = $household->accounts()->where('name', 'Luminor Debet')->firstOrFail();
+
+        app(PeriodGenerator::class)->record(
+            $household,
+            $food,
+            CashflowType::Expense,
+            450,
+            CarbonImmutable::parse('2026-10-17'),
+            null,
+            null,
+            $user->id,
+            $cash,
+        );
+
+        Livewire::actingAs($user)
+            ->test(Dashboard::class)
+            ->call('openQuick', 'expense')
+            ->call('chooseQuickCategory', $food->id)
+            ->assertSet('quickAmount', '4,50')
+            ->assertSet('quickAccountId', $cash->id)
+            ->call('chooseQuickCategory', $cigarettes->id)
+            ->assertSet('quickAmount', '')
+            ->assertSet('quickAccountId', $cash->id)
+            ->assertSet('quickDate', '2026-10-18');
+
+        $this->assertNotSame($cash->id, $debit->id);
+    }
+
+    public function test_choosing_a_credit_or_set_aside_category_does_not_fill_the_last_payment(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
         $this->seed(DemoBudgetSeeder::class);
@@ -287,8 +346,9 @@ class QuickExpenseFlowTest extends TestCase
             ->test(Dashboard::class)
             ->call('openQuick', 'expense')
             ->assertDontSee('Как в прошлый раз')
-            ->call('repeatLastExpense')
-            ->assertSet('quickAmount', '');
+            ->set('quickCategoryId', $credit->id)
+            ->assertSet('quickAmount', '')
+            ->assertSet('quickAccountId', $cash->id);
 
         $setAside = Category::savingsPlanFor($household);
         Transaction::query()->create([
@@ -305,7 +365,9 @@ class QuickExpenseFlowTest extends TestCase
         Livewire::actingAs($user)
             ->test(Dashboard::class)
             ->call('openQuick', 'expense')
-            ->assertDontSee('Как в прошлый раз');
+            ->set('quickCategoryId', $setAside->id)
+            ->assertSet('quickAmount', '')
+            ->assertSet('quickAccountId', $cash->id);
 
         $mortgage = $household->categories()->where('name', 'Ипотека')->firstOrFail();
         Transaction::query()->create([
@@ -322,9 +384,9 @@ class QuickExpenseFlowTest extends TestCase
         Livewire::actingAs($user)
             ->test(Dashboard::class)
             ->call('openQuick', 'expense')
-            ->assertDontSee('Как в прошлый раз')
-            ->call('repeatLastExpense')
-            ->assertSet('quickAmount', '');
+            ->set('quickCategoryId', $mortgage->id)
+            ->assertSet('quickAmount', '')
+            ->assertSet('quickAccountId', $cash->id);
     }
 
     public function test_another_expense_keeps_category_and_account_and_income_keeps_the_full_form(): void
@@ -340,8 +402,8 @@ class QuickExpenseFlowTest extends TestCase
         Livewire::actingAs($user)
             ->test(Dashboard::class)
             ->call('openQuick', 'expense')
-            ->set('quickAmount', '2,00')
             ->set('quickCategoryId', $food->id)
+            ->set('quickAmount', '2,00')
             ->set('quickAccountId', $cash->id)
             ->call('saveQuick')
             ->assertHasNoErrors()
@@ -388,8 +450,11 @@ class QuickExpenseFlowTest extends TestCase
             ->assertOk()
             ->assertSee('šodien, 18/10/2026', false)
             ->assertSee('Cita', false)
-            ->assertSee('Vairāk', false)
-            ->assertSee('Kā pagājušajā reizē:', false)
+            ->assertSee('Piezīme', false)
+            ->assertSee('Čeks', false)
+            ->assertDontSeeHtml('>Vairāk<')
+            ->assertDontSee('Как в прошлый раз', false)
+            ->assertDontSee('Kā pagājušajā reizē:', false)
             ->assertDontSee('сегодня, 18/10/2026', false);
     }
 }

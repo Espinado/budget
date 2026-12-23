@@ -6,7 +6,6 @@
     $quickChosenAccount = $accounts->firstWhere('id', (int) $quickAccountId);
     $quickChosenCategory = $quickCategories->firstWhere('id', (int) $quickCategoryId);
     $quickShowDate = ! $quickIsExpense || $quickDateOpen || ! $quickDateIsToday || $errors->has('quickDate');
-    $quickShowDetails = ! $quickIsExpense || $quickDetailsOpen || $errors->has('quickNote') || $errors->has('quickReceipt');
     $quickShowTree = ! $quickIsExpense || $quickCategoryTreeOpen || $quickRecentCategories->isEmpty();
 @endphp
 
@@ -24,19 +23,6 @@
     <h2 class="text-lg font-semibold {{ $quickKind === 'income' ? 'text-emerald-800' : 'text-rose-800' }}">
         {{ $quickKind === 'income' ? 'Новый приход' : 'Новый расход' }}
     </h2>
-
-    @if ($quickIsExpense && $quickRepeat)
-        @php
-            $repeatBits = [money((int) $quickRepeat->amount_cents), $quickRepeat->category->name];
-            if (filled($quickRepeat->note)) {
-                $repeatBits[] = $quickRepeat->note;
-            }
-            $repeatBits[] = $quickRepeat->account->name;
-        @endphp
-        <button type="button" wire:click="repeatLastExpense" class="mt-3 w-full rounded-2xl bg-rose-50 px-3 py-3 text-left text-base text-rose-900 ring-1 ring-rose-100">
-            {{ __('Как в прошлый раз: :summary', ['summary' => implode(', ', $repeatBits)]) }}
-        </button>
-    @endif
 
     <div class="mt-3 grid grid-cols-1 gap-3 {{ $quickIsExpense ? '' : 'sm:grid-cols-2' }}">
         <label class="block">
@@ -135,7 +121,6 @@
                 @endif
                 @error('quickAccountId') <p class="mt-1 text-base text-rose-700">{{ $message }}</p> @enderror
             </div>
-            <button type="button" wire:click="toggleQuickDetails" class="justify-self-start text-base text-sky-900 underline">{{ __('Подробнее') }}</button>
         @else
             <label class="block">
                 <span class="text-base text-stone-500">{{ __('Счёт') }}</span>
@@ -149,21 +134,19 @@
             </label>
         @endif
 
-        @if ($quickShowDetails)
-            <label class="block">
-                <span class="text-base text-stone-500">{{ __('Примечание') }}</span>
-                <input wire:model="quickNote" list="note-suggestions-{{ $quickKind }}" autocomplete="off" maxlength="200" placeholder="{{ __('Например, магазин') }}" class="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2 text-base outline-none focus:border-sky-500 {{ $errors->has('quickNote') ? 'field-invalid' : '' }}">
-                @error('quickNote') <p class="mt-1 text-base text-rose-700">{{ $message }}</p> @enderror
-            </label>
-            <label class="block sm:col-span-2">
-                <span class="text-base text-stone-500">{{ __('Чек') }}</span>
-                <input type="file" wire:model="quickReceipt" accept="image/*" capture="environment" class="mt-1 block w-full rounded-xl border border-stone-200 px-2 py-2 text-base {{ $errors->has('quickReceipt') ? 'field-invalid' : '' }}">
-                @error('quickReceipt') <p class="mt-1 text-base text-rose-700">{{ $message }}</p> @enderror
-                @if ($quickReceipt)
-                    <img src="{{ $quickReceipt->temporaryUrl() }}" alt="{{ __('Предпросмотр чека') }}" class="mt-2 h-28 w-28 rounded-xl object-cover">
-                @endif
-            </label>
-        @endif
+        <label class="block">
+            <span class="text-base text-stone-500">{{ __('Примечание') }}</span>
+            <input wire:model="quickNote" list="note-suggestions-{{ $quickKind }}" autocomplete="off" maxlength="200" placeholder="{{ __('Например, магазин') }}" class="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2 text-base outline-none focus:border-sky-500 {{ $errors->has('quickNote') ? 'field-invalid' : '' }}">
+            @error('quickNote') <p class="mt-1 text-base text-rose-700">{{ $message }}</p> @enderror
+        </label>
+        <label class="block sm:col-span-2">
+            <span class="text-base text-stone-500">{{ __('Чек') }}</span>
+            <input type="file" wire:model="quickReceipt" accept="image/*" capture="environment" class="mt-1 block w-full rounded-xl border border-stone-200 px-2 py-2 text-base {{ $errors->has('quickReceipt') ? 'field-invalid' : '' }}">
+            @error('quickReceipt') <p class="mt-1 text-base text-rose-700">{{ $message }}</p> @enderror
+            @if ($quickReceipt)
+                <img src="{{ $quickReceipt->temporaryUrl() }}" alt="{{ __('Предпросмотр чека') }}" class="mt-2 h-28 w-28 rounded-xl object-cover">
+            @endif
+        </label>
     </div>
     <div class="mt-3 flex flex-wrap gap-2">
         <x-save-button

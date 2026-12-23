@@ -543,12 +543,20 @@ span.budget-ratio {
 
 .budget-record {
     border: 0;
-    background: transparent;
-    padding: 0;
-    color: var(--tide-text);
+    border-radius: 9999px;
+    background: var(--tide-fill);
+    padding: 0.35rem 0.8rem;
+    color: var(--on-fill);
     font: inherit;
     font-weight: 600;
+    line-height: 1.2;
     cursor: pointer;
+}
+
+.budget-over-plan .budget-record,
+html.dark .budget-record {
+    background: var(--tide-fill);
+    color: var(--on-fill);
 }
 
 .budget-chevron {

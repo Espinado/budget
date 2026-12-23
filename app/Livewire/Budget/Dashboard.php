@@ -80,13 +80,13 @@ class Dashboard extends Component
 
     public bool $quickDateOpen = false;
 
-    public bool $quickDetailsOpen = false;
-
     public bool $quickCategoryTreeOpen = false;
 
     public ?string $quickSavedLabel = null;
 
     public ?TemporaryUploadedFile $operationReceipt = null;
+
+    public bool $operationDateOpen = false;
 
     public ?int $dealsLineId = null;
 
@@ -220,7 +220,6 @@ class Dashboard extends Component
         $this->reset('quickAmount', 'quickCategoryId', 'quickLineId', 'quickNote', 'quickAccountId', 'quickReceipt');
         $this->quickDate = $this->today()->toDateString();
         $this->quickDateOpen = false;
-        $this->quickDetailsOpen = false;
         $this->quickSavedLabel = null;
         $this->quickCategoryTreeOpen = $kind === 'expense' && $this->recentExpenseCategories()->isEmpty();
         $this->quickAccountId = $kind === 'expense' ? $this->defaultExpenseAccountId() : null;
@@ -239,7 +238,6 @@ class Dashboard extends Component
             'quickReceipt',
             'quickDate',
             'quickDateOpen',
-            'quickDetailsOpen',
             'quickCategoryTreeOpen',
             'quickSavedLabel',
         );
@@ -249,11 +247,6 @@ class Dashboard extends Component
     public function revealQuickDate(): void
     {
         $this->quickDateOpen = true;
-    }
-
-    public function toggleQuickDetails(): void
-    {
-        $this->quickDetailsOpen = ! $this->quickDetailsOpen;
     }
 
     public function toggleQuickCategoryTree(): void
@@ -277,24 +270,12 @@ class Dashboard extends Component
         $this->quickCategoryId = $category->id;
         $this->quickLineId = null;
         $this->quickCategoryTreeOpen = false;
+        $this->fillQuickExpenseFromCategory();
     }
 
-    public function repeatLastExpense(): void
+    public function revealOperationDate(): void
     {
-        $transaction = $this->repeatableExpense();
-
-        if ($transaction === null || $this->quickKind !== 'expense') {
-            return;
-        }
-
-        $this->quickAmount = Money::toInput((int) $transaction->amount_cents);
-        $this->quickCategoryId = (int) $transaction->category_id;
-        $this->quickAccountId = (int) $transaction->account_id;
-        $this->quickLineId = null;
-        $this->quickDate = $this->today()->toDateString();
-        $this->quickDateOpen = false;
-        $this->quickSavedLabel = null;
-        $this->resetErrorBag(['quickAmount', 'quickCategoryId', 'quickAccountId', 'quickDate', 'quickLineId']);
+        $this->operationDateOpen = true;
     }
 
     public function startAnotherQuickExpense(): void
@@ -309,7 +290,6 @@ class Dashboard extends Component
         $this->quickLineId = null;
         $this->quickDate = $this->today()->toDateString();
         $this->quickDateOpen = false;
-        $this->quickDetailsOpen = false;
         $this->quickSavedLabel = null;
         $this->resetErrorBag(['quickAmount', 'quickCategoryId', 'quickLineId', 'quickDate', 'quickNote', 'quickReceipt', 'quickAccountId']);
     }
@@ -345,6 +325,7 @@ class Dashboard extends Component
     public function updatedQuickCategoryId(): void
     {
         $this->quickLineId = null;
+        $this->fillQuickExpenseFromCategory();
     }
 
     public function addOperation(PeriodGenerator $periods): void
@@ -406,7 +387,7 @@ class Dashboard extends Component
         $this->detailCategoryId = null;
         $this->detailLineId = null;
         $this->dealsLineId = $line->id;
-        $this->reset('operationAmount', 'operationNote', 'operationReceipt');
+        $this->reset('operationAmount', 'operationNote', 'operationReceipt', 'operationDateOpen');
         $this->flashCreditNotice($line);
         $this->tellFamily(__('новый ').$this->factPhrase($line->category->type, $cents, $line->category->name));
     }
@@ -602,7 +583,6 @@ class Dashboard extends Component
             $this->quickLineId = null;
             $this->quickDate = $this->today()->toDateString();
             $this->quickDateOpen = false;
-            $this->quickDetailsOpen = false;
 
             return;
         }
@@ -614,7 +594,7 @@ class Dashboard extends Component
     {
         $this->detailCategoryId = null;
         $this->detailLineId = null;
-        $this->reset('operationAmount', 'operationNote', 'operationReceipt');
+        $this->reset('operationAmount', 'operationNote', 'operationReceipt', 'operationDateOpen');
     }
 
     private function defaultExpenseAccountId(): ?int
@@ -702,12 +682,78 @@ class Dashboard extends Component
             ->values();
     }
 
-    private function repeatableExpense(): ?Transaction
+    private function fillQuickExpenseFromCategory(): void
+    {
+        if ($this->quickKind !== 'expense') {
+            return;
+        }
+
+        $this->quickDate = $this->today()->toDateString();
+        $this->quickDateOpen = false;
+        $this->quickSavedLabel = null;
+
+        $fallbackAccountId = $this->defaultExpenseAccountId();
+        $category = $this->quickExpenseCategory();
+
+        if ($category === null || ! $this->categoryAllowsLastPaymentFill($category)) {
+            $this->quickAmount = '';
+            $this->quickAccountId = $fallbackAccountId;
+
+            return;
+        }
+
+        $transaction = $this->lastPaymentForCategory($category);
+
+        if ($transaction === null) {
+            $this->quickAmount = '';
+            $this->quickAccountId = $fallbackAccountId;
+
+            return;
+        }
+
+        $this->quickAmount = Money::toInput((int) $transaction->amount_cents);
+
+        $account = $transaction->account;
+
+        if ($account instanceof Account && (int) $account->household_id === (int) $this->household()->id && $account->role === AccountRole::Operating) {
+            $this->quickAccountId = (int) $account->id;
+
+            return;
+        }
+
+        $this->quickAccountId = $fallbackAccountId;
+    }
+
+    private function quickExpenseCategory(): ?Category
+    {
+        if ($this->quickCategoryId === null) {
+            return null;
+        }
+
+        return Category::query()
+            ->where('household_id', $this->household()->id)
+            ->where('type', CashflowType::Expense)
+            ->whereNull('archived_at')
+            ->with('parent')
+            ->find($this->quickCategoryId);
+    }
+
+    private function categoryAllowsLastPaymentFill(Category $category): bool
+    {
+        if ($category->icon === Category::SAVINGS_PLAN_ICON) {
+            return false;
+        }
+
+        return ! Solvency::tracksCreditPlan($category);
+    }
+
+    private function lastPaymentForCategory(Category $category): ?Transaction
     {
         $transaction = Transaction::query()
-            ->with(['category', 'account'])
+            ->with('account')
             ->where('household_id', $this->household()->id)
             ->where('created_by', auth()->id())
+            ->where('category_id', $category->id)
             ->where('type', CashflowType::Expense)
             ->orderByDesc('occurred_on')
             ->orderByDesc('id')
@@ -717,24 +763,9 @@ class Dashboard extends Component
             return null;
         }
 
-        $category = $transaction->category;
         $account = $transaction->account;
 
-        if (! $category instanceof Category || $category->archived_at !== null || $category->icon === Category::SAVINGS_PLAN_ICON) {
-            return null;
-        }
-
-        if ((int) $category->household_id !== (int) $this->household()->id || $category->type !== CashflowType::Expense) {
-            return null;
-        }
-
         if (! $account instanceof Account || (int) $account->household_id !== (int) $this->household()->id || $account->role !== AccountRole::Operating) {
-            return null;
-        }
-
-        $category->loadMissing('parent');
-
-        if (Solvency::tracksCreditPlan($category)) {
             return null;
         }
 
@@ -2131,7 +2162,6 @@ class Dashboard extends Component
             'entryPlanLines' => $period->planLines->where('category_id', $this->entryCategoryId)->values(),
             'quickLines' => $this->quickLines(),
             'quickRecentCategories' => $this->quickKind === 'expense' ? $this->recentExpenseCategories() : collect(),
-            'quickRepeat' => $this->quickKind === 'expense' ? $this->repeatableExpense() : null,
             'quickOperatingAccounts' => $accounts->filter(fn (Account $account): bool => $account->role === AccountRole::Operating)->values(),
             'noteSuggestions' => $this->noteSuggestions($period),
             'factFrom' => ($currentPeriod = app(PeriodGenerator::class)->periodFor($period->household, $today))->starts_on->toDateString(),
@@ -2163,12 +2193,16 @@ class Dashboard extends Component
 
     private function prepareOperation(PlanLine $line): void
     {
-        if ($this->operationDate === '') {
-            $this->operationDate = $this->today()->toDateString();
-        }
+        $line->loadMissing('category');
 
+        $this->operationDate = $this->today()->toDateString();
+        $this->operationDateOpen = false;
         $this->operationLineId = $line->id;
-        $this->operationAccountId = $line->account_id;
+        $this->operationAccountId = $line->account_id ?: (
+            $line->category->type === CashflowType::Expense
+                ? $this->defaultExpenseAccountId()
+                : null
+        );
         $this->reset('operationAmount', 'operationNote', 'operationReceipt');
         $this->resetErrorBag(['operationAmount', 'operationDate', 'operationNote', 'operationLineId', 'operationAccountId', 'operationReceipt']);
     }

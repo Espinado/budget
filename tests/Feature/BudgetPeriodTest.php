@@ -1750,8 +1750,8 @@ class BudgetPeriodTest extends TestCase
             ->call('togglePlan')
             ->assertSet('showPlan', false)
             ->set('quickKind', 'expense')
-            ->set('quickAmount', '3')
             ->set('quickCategoryId', $food->id)
+            ->set('quickAmount', '3')
             ->set('quickAccountId', $cash->id)
             ->set('quickDate', '2026-10-15')
             ->call('saveQuick')
@@ -1765,8 +1765,8 @@ class BudgetPeriodTest extends TestCase
         Livewire::actingAs($user)
             ->test(Dashboard::class)
             ->call('openQuick', 'expense')
-            ->set('quickAmount', '2')
             ->set('quickCategoryId', $food->id)
+            ->set('quickAmount', '2')
             ->set('quickAccountId', $cash->id)
             ->set('quickDate', '2026-11-02')
             ->call('saveQuick')
@@ -1797,7 +1797,6 @@ class BudgetPeriodTest extends TestCase
         $html = Livewire::actingAs($user)
             ->test(Dashboard::class)
             ->call('openQuick', 'expense')
-            ->call('toggleQuickDetails')
             ->assertSeeHtml('list="note-suggestions-expense"')
             ->html();
 
