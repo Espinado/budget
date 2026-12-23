@@ -54,8 +54,14 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    if (url.pathname === '/budget' || request.mode === 'navigate') {
+    if (url.pathname === '/budget') {
         event.respondWith(budgetPage(request));
+
+        return;
+    }
+
+    if (request.mode === 'navigate') {
+        event.respondWith(appPage(request));
 
         return;
     }
@@ -101,11 +107,36 @@ async function budgetPage(request) {
             return cached;
         }
 
-        return new Response(
-            '<!DOCTYPE html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Family Money</title><body style="font-family: sans-serif; padding: 1.5rem;"><p>Offline</p></body></html>',
-            { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
-        );
+        return offlinePage();
     }
+}
+
+async function appPage(request) {
+    try {
+        const fresh = await fetch(request);
+
+        if (fresh.ok && !fresh.redirected) {
+            const cache = await caches.open(CACHE);
+            await cache.put(request, fresh.clone());
+        }
+
+        return fresh;
+    } catch (error) {
+        const cached = await caches.match(request) || await caches.match(request, { ignoreSearch: true });
+
+        if (cached) {
+            return cached;
+        }
+
+        return offlinePage();
+    }
+}
+
+function offlinePage() {
+    return new Response(
+        '<!DOCTYPE html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Family Money</title><body style="font-family: sans-serif; padding: 1.5rem;"><p>Offline</p></body></html>',
+        { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
+    );
 }
 
 async function shellFile(request) {

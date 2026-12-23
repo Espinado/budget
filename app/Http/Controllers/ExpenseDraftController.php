@@ -21,7 +21,7 @@ class ExpenseDraftController extends Controller
 
         if ($request->exists('type') && $request->input('type') !== 'expense') {
             throw ValidationException::withMessages([
-                'type' => __('Без сети можно записать только обычный расход.'),
+                'type' => __('Можно записать только обычный расход.'),
             ]);
         }
 

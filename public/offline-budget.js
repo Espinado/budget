@@ -48,17 +48,12 @@
 
     function showNote() {
         const note = document.getElementById('budget-snapshot-note');
-        const readonly = document.getElementById('budget-offline-readonly');
         const offlineNow = offline() || servedFromCache();
 
         if (note) {
             note.hidden = !offlineNow;
             note.textContent = labels.offline || 'Offline';
             note.classList.add('text-lg', 'font-semibold');
-        }
-
-        if (readonly) {
-            readonly.hidden = !offline();
         }
     }
 
@@ -349,7 +344,7 @@
 
                 const payload = await response.json().catch(() => ({}));
                 const first = payload.errors ? Object.values(payload.errors)[0] : null;
-                const message = Array.isArray(first) ? first[0] : (payload.message || labels.read_only);
+                const message = Array.isArray(first) ? first[0] : (payload.message || '');
                 saveDrafts(drafts().map((draft) => draft.client_key === item.client_key ? { ...draft, error: message } : draft));
             } catch (error) {
                 break;
@@ -497,15 +492,6 @@
 
         if (expense) {
             openForm();
-
-            return;
-        }
-
-        const readonly = document.getElementById('budget-offline-readonly');
-
-        if (readonly) {
-            readonly.hidden = false;
-            readonly.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
     }, true);
 

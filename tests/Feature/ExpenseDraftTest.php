@@ -44,8 +44,11 @@ class ExpenseDraftTest extends TestCase
         $page->assertOk()
             ->assertSee('Offline')
             ->assertDontSee('данные на 18/10/2026, 12:00, без сети могут быть старше')
+            ->assertDontSee('Без сети можно смотреть снимок и записать черновик обычного расхода. Остальное ждёт связи.')
+            ->assertDontSee('Черновики ждут связи')
+            ->assertDontSee('Расход без сети')
+            ->assertDontSee('Нет связи')
             ->assertSee('id="budget-snapshot-note"', false)
-            ->assertSee('Черновики ждут связи')
             ->assertSee('Ещё не в книге. В остаток и в «останется» эти суммы не входят.')
             ->assertSee('Останется к')
             ->assertSee('id="budget-offline-catalog"', false);
@@ -55,6 +58,8 @@ class ExpenseDraftTest extends TestCase
 
         $this->assertSame('Offline', $catalog['labels']['offline']);
         $this->assertArrayNotHasKey('stale', $catalog['labels']);
+        $this->assertArrayNotHasKey('waiting', $catalog['labels']);
+        $this->assertArrayNotHasKey('read_only', $catalog['labels']);
         $this->assertArrayNotHasKey('balance_cents', $catalog);
         $this->assertArrayNotHasKey('remaining', $catalog);
         $this->assertNotEmpty($catalog['accounts']);
@@ -79,7 +84,10 @@ class ExpenseDraftTest extends TestCase
             ->assertOk()
             ->assertSee('Offline')
             ->assertDontSee('dati uz 18/10/2026, 12:00, bez tīkla tie var būt vecāki')
-            ->assertSee('Melnraksti gaida savienojumu')
+            ->assertDontSee('Bez tīkla var skatīt momentuzņēmumu un ierakstīt parasta izdevuma melnrakstu. Pārējais gaida savienojumu.')
+            ->assertDontSee('Melnraksti gaida savienojumu')
+            ->assertDontSee('Izdevums bez tīkla')
+            ->assertDontSee('Nav savienojuma')
             ->assertDontSee('Черновики ждут связи');
     }
 
@@ -88,6 +96,8 @@ class ExpenseDraftTest extends TestCase
         $script = (string) file_get_contents(public_path('sw.js'));
 
         $this->assertStringContainsString("url.pathname === '/budget'", $script);
+        $this->assertStringContainsString("request.mode === 'navigate'", $script);
+        $this->assertStringNotContainsString("url.pathname === '/budget' || request.mode === 'navigate'", $script);
         $this->assertStringContainsString("url.pathname.startsWith('/vault')", $script);
         $this->assertStringContainsString("url.pathname.startsWith('/storage/')", $script);
         $this->assertStringContainsString("url.pathname === '/login'", $script);
@@ -296,7 +306,7 @@ class ExpenseDraftTest extends TestCase
                 'type' => 'income',
             ])
             ->assertUnprocessable()
-            ->assertJsonPath('errors.type.0', 'Без сети можно записать только обычный расход.');
+            ->assertJsonPath('errors.type.0', 'Можно записать только обычный расход.');
     }
 
     /**
