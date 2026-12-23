@@ -37,7 +37,7 @@
     }
 
     const reachability = window.FamilyMoneySiteReachable;
-    let programOnline = navigator.onLine !== false;
+    let programOnline = false;
     let reachabilitySeq = 0;
     let reachabilityReady = false;
 

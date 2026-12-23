@@ -42,6 +42,8 @@ class SiteReachableTest extends TestCase
 
         $this->assertStringContainsString('FamilyMoneySiteReachable', $drafts);
         $this->assertStringContainsString('confirmProgramOnline()', $drafts);
+        $this->assertStringContainsString('let programOnline = false;', $drafts);
+        $this->assertStringNotContainsString('let programOnline = navigator.onLine !== false;', $drafts);
         $this->assertStringContainsString('return browserOffline() || !programOnline;', $drafts);
         $this->assertStringContainsString("const PROBE_PATH = '/app-version';", $reachable);
         $this->assertStringContainsString("cache: 'no-store'", $reachable);
