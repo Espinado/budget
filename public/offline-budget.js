@@ -50,7 +50,15 @@
     }
 
     function offline() {
-        return browserOffline() || !programOnline;
+        if (browserOffline()) {
+            return true;
+        }
+
+        if (!reachabilityReady) {
+            return false;
+        }
+
+        return !programOnline;
     }
 
     async function confirmProgramOnline() {
@@ -580,8 +588,9 @@
 
     if (browserOffline()) {
         programOnline = false;
+        reachabilityReady = true;
+        applyReachability();
     }
 
-    applyReachability();
     refreshReachability(true);
 })();

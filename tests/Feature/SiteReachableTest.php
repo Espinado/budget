@@ -44,12 +44,15 @@ class SiteReachableTest extends TestCase
         $this->assertStringContainsString('confirmProgramOnline()', $drafts);
         $this->assertStringContainsString('let programOnline = false;', $drafts);
         $this->assertStringNotContainsString('let programOnline = navigator.onLine !== false;', $drafts);
-        $this->assertStringContainsString('return browserOffline() || !programOnline;', $drafts);
+        $this->assertStringContainsString("if (!reachabilityReady) {\n            return false;\n        }", $drafts);
+        $this->assertStringContainsString('return !programOnline;', $drafts);
+        $this->assertStringContainsString("if (browserOffline()) {\n        programOnline = false;\n        reachabilityReady = true;\n        applyReachability();\n    }", $drafts);
+        $this->assertStringNotContainsString("applyReachability();\n    refreshReachability(true);", $drafts);
         $this->assertStringContainsString("const PROBE_PATH = '/app-version';", $reachable);
         $this->assertStringContainsString("cache: 'no-store'", $reachable);
         $this->assertStringContainsString("url.pathname === '/app-version'", $worker);
         $this->assertStringContainsString("'/site-reachable.js'", $worker);
-        $this->assertStringContainsString('family-money-13', $worker);
+        $this->assertStringContainsString('family-money-14', $worker);
     }
 
     public function test_browser_offline_failed_probe_and_successful_probe_decide_program_online(): void

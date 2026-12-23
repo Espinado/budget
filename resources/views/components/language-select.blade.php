@@ -53,12 +53,13 @@
         aria-label="{{ __('Язык интерфейса') }}"
     >
         @foreach (AppLocale::supported() as $locale)
+            @continue($locale === $selected)
             <li
                 id="{{ $selectId }}-{{ $locale }}"
                 role="option"
-                class="fm-language-option {{ $selected === $locale ? 'is-selected' : '' }}"
+                class="fm-language-option"
                 data-locale="{{ $locale }}"
-                aria-selected="{{ $selected === $locale ? 'true' : 'false' }}"
+                aria-selected="false"
             >
                 <x-language-flag :locale="$locale" />
                 <span>{{ AppLocale::nativeName($locale) }}</span>
