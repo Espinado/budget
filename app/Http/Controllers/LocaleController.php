@@ -16,7 +16,7 @@ class LocaleController extends Controller
             'locale' => ['required', 'in:'.implode(',', AppLocale::supported())],
         ], [
             'locale.required' => __('Выберите язык интерфейса.'),
-            'locale.in' => __('Выберите русский или латышский.'),
+            'locale.in' => __('Выберите язык интерфейса.'),
         ]);
 
         $locale = $data['locale'];

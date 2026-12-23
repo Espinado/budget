@@ -229,6 +229,7 @@ document.addEventListener('click', (event) => {
         if (themeMenuOpen()) {
             closeThemeMenu(true);
         } else {
+            closeAllLanguageLists();
             openThemeMenu();
         }
 
@@ -1290,4 +1291,295 @@ if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', installDateFields);
 } else {
     installDateFields();
+}
+
+function languageSelectRoot(from) {
+    return from instanceof Element ? from.closest('[data-fm-language-select]') : null;
+}
+
+function languageSelectParts(root) {
+    if (!(root instanceof HTMLElement)) {
+        return null;
+    }
+
+    const native = root.querySelector('select.fm-language-native');
+    const trigger = root.querySelector('.fm-language-trigger');
+    const list = root.querySelector('.fm-language-list');
+
+    if (!(native instanceof HTMLSelectElement) || !(trigger instanceof HTMLButtonElement) || !(list instanceof HTMLElement)) {
+        return null;
+    }
+
+    return { native, trigger, list };
+}
+
+function languageSelectOptions(list) {
+    return [...list.querySelectorAll('[role="option"]')].filter((item) => item instanceof HTMLElement);
+}
+
+function languageListOpen(list) {
+    if (typeof list.showPopover === 'function' && CSS.supports('selector(:popover-open)')) {
+        return list.matches(':popover-open');
+    }
+
+    return list.dataset.open === '1';
+}
+
+function placeLanguageList(trigger, list, compact) {
+    const rect = trigger.getBoundingClientRect();
+    const inset = 8;
+    const width = compact ? Math.max(rect.width, 176) : rect.width;
+    const maxWidth = Math.max(inset * 2, window.innerWidth - inset * 2);
+    const usedWidth = Math.min(width, maxWidth);
+    let left = compact ? rect.right - usedWidth : rect.left;
+    left = Math.min(Math.max(left, inset), window.innerWidth - usedWidth - inset);
+
+    list.style.top = `${Math.round(rect.bottom + 6)}px`;
+    list.style.left = `${Math.round(left)}px`;
+    list.style.right = 'auto';
+    list.style.width = `${Math.round(usedWidth)}px`;
+}
+
+function closeLanguageList(root, restoreFocus = false) {
+    const parts = languageSelectParts(root);
+
+    if (!parts) {
+        return;
+    }
+
+    if (typeof parts.list.hidePopover === 'function' && CSS.supports('selector(:popover-open)') && parts.list.matches(':popover-open')) {
+        parts.list.hidePopover();
+    }
+
+    parts.list.hidden = true;
+    delete parts.list.dataset.open;
+    parts.trigger.setAttribute('aria-expanded', 'false');
+    root.classList.remove('is-open');
+
+    if (restoreFocus) {
+        parts.trigger.focus();
+    }
+}
+
+function closeAllLanguageLists(except = null) {
+    document.querySelectorAll('[data-fm-language-select]').forEach((root) => {
+        if (root !== except) {
+            closeLanguageList(root);
+        }
+    });
+}
+
+function openLanguageList(root) {
+    const parts = languageSelectParts(root);
+
+    if (!parts) {
+        return;
+    }
+
+    closeAllLanguageLists(root);
+
+    if (themeMenuOpen()) {
+        closeThemeMenu();
+    }
+
+    parts.list.hidden = false;
+
+    if (typeof parts.list.showPopover === 'function' && CSS.supports('selector(:popover-open)')) {
+        parts.list.showPopover();
+    } else {
+        parts.list.dataset.open = '1';
+    }
+
+    placeLanguageList(parts.trigger, parts.list, root.classList.contains('is-compact'));
+    parts.trigger.setAttribute('aria-expanded', 'true');
+    root.classList.add('is-open');
+
+    const options = languageSelectOptions(parts.list);
+    const selected = options.find((item) => item.getAttribute('aria-selected') === 'true') || options[0];
+
+    if (selected instanceof HTMLElement) {
+        selected.tabIndex = 0;
+        selected.focus();
+        selected.scrollIntoView({ block: 'nearest' });
+    }
+}
+
+function submitLocaleChoice(root, locale) {
+    const parts = languageSelectParts(root);
+
+    if (!parts || locale === root.dataset.current) {
+        closeLanguageList(root, true);
+        return;
+    }
+
+    parts.native.value = locale;
+
+    const headerForm = root.closest('#fm-header-language');
+
+    if (headerForm instanceof HTMLFormElement) {
+        headerForm.submit();
+        return;
+    }
+
+    const token = document.querySelector('meta[name="csrf-token"]');
+    const action = root.dataset.localeUrl;
+
+    if (!(token instanceof HTMLMetaElement) || !action) {
+        return;
+    }
+
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = action;
+
+    const csrf = document.createElement('input');
+    csrf.type = 'hidden';
+    csrf.name = '_token';
+    csrf.value = token.content;
+
+    const field = document.createElement('input');
+    field.type = 'hidden';
+    field.name = 'locale';
+    field.value = locale;
+
+    form.append(csrf, field);
+    document.body.append(form);
+    form.submit();
+}
+
+function enhanceLanguageSelects() {
+    document.querySelectorAll('[data-fm-language-select]').forEach((root) => {
+        if (!(root instanceof HTMLElement) || root.classList.contains('is-enhanced')) {
+            return;
+        }
+
+        const parts = languageSelectParts(root);
+
+        if (!parts) {
+            return;
+        }
+
+        root.classList.add('is-enhanced');
+        parts.native.tabIndex = -1;
+        parts.native.setAttribute('aria-hidden', 'true');
+        languageSelectOptions(parts.list).forEach((item) => {
+            item.tabIndex = -1;
+        });
+    });
+}
+
+document.addEventListener('click', (event) => {
+    const trigger = event.target instanceof Element ? event.target.closest('.fm-language-trigger') : null;
+    const option = event.target instanceof Element ? event.target.closest('.fm-language-option') : null;
+    const root = languageSelectRoot(trigger || option || event.target);
+
+    if (trigger instanceof HTMLButtonElement && root instanceof HTMLElement) {
+        const parts = languageSelectParts(root);
+
+        if (parts && languageListOpen(parts.list)) {
+            closeLanguageList(root, true);
+        } else {
+            openLanguageList(root);
+        }
+
+        return;
+    }
+
+    if (option instanceof HTMLElement && root instanceof HTMLElement) {
+        submitLocaleChoice(root, option.dataset.locale || '');
+        return;
+    }
+
+    if (!(event.target instanceof Element) || (!event.target.closest('[data-fm-language-select]') && !event.target.closest('.fm-language-list'))) {
+        closeAllLanguageLists();
+    }
+});
+
+document.addEventListener('change', (event) => {
+    const native = event.target;
+
+    if (!(native instanceof HTMLSelectElement) || !native.classList.contains('fm-language-native')) {
+        return;
+    }
+
+    const root = languageSelectRoot(native);
+
+    if (root instanceof HTMLElement && !root.closest('#fm-header-language')) {
+        submitLocaleChoice(root, native.value);
+    }
+});
+
+document.addEventListener('keydown', (event) => {
+    const openRoot = [...document.querySelectorAll('[data-fm-language-select].is-open')].find((root) => root instanceof HTMLElement);
+
+    if (!(openRoot instanceof HTMLElement)) {
+        const trigger = event.target instanceof Element ? event.target.closest('.fm-language-trigger') : null;
+
+        if (trigger instanceof HTMLButtonElement && (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Enter' || event.key === ' ')) {
+            const root = languageSelectRoot(trigger);
+
+            if (root instanceof HTMLElement) {
+                event.preventDefault();
+                openLanguageList(root);
+            }
+        }
+
+        return;
+    }
+
+    const parts = languageSelectParts(openRoot);
+
+    if (!parts) {
+        return;
+    }
+
+    const options = languageSelectOptions(parts.list);
+    const current = options.findIndex((item) => item === document.activeElement);
+
+    if (event.key === 'Escape') {
+        event.preventDefault();
+        closeLanguageList(openRoot, true);
+        return;
+    }
+
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        const next = options[(current === -1 ? 0 : current + step + options.length) % options.length];
+
+        if (next instanceof HTMLElement) {
+            next.tabIndex = 0;
+            next.focus();
+            next.scrollIntoView({ block: 'nearest' });
+        }
+
+        return;
+    }
+
+    if (event.key === 'Home' || event.key === 'End') {
+        event.preventDefault();
+        const next = event.key === 'Home' ? options[0] : options[options.length - 1];
+
+        if (next instanceof HTMLElement) {
+            next.tabIndex = 0;
+            next.focus();
+        }
+
+        return;
+    }
+
+    if ((event.key === 'Enter' || event.key === ' ') && document.activeElement instanceof HTMLElement && document.activeElement.getAttribute('role') === 'option') {
+        event.preventDefault();
+        submitLocaleChoice(openRoot, document.activeElement.dataset.locale || '');
+    }
+});
+
+window.addEventListener('resize', () => {
+    closeAllLanguageLists();
+});
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', enhanceLanguageSelects);
+} else {
+    enhanceLanguageSelects();
 }

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Support\AppLocale;
 use Database\Seeders\DemoBudgetSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -22,10 +23,14 @@ class LanguageSwitcherTest extends TestCase
             ->assertSee('Latviešu', false)
             ->assertSee('data-flag="ru"', false)
             ->assertSee('data-flag="lv"', false)
+            ->assertSee('id="register-locale"', false)
+            ->assertSee('<select', false)
+            ->assertSee('role="listbox"', false)
+            ->assertDontSee('role="radiogroup"', false)
             ->assertDontSee('id="fm-header-language"', false)
             ->getContent();
 
-        $this->assertRegisterLocaleIsChecked($html, 'lv');
+        $this->assertRegisterLocaleIsSelected($html, 'lv');
     }
 
     public function test_registration_defaults_to_russian_when_the_browser_asks_for_russian(): void
@@ -39,9 +44,13 @@ class LanguageSwitcherTest extends TestCase
             ->assertSee('Latviešu', false)
             ->assertSee('data-flag="ru"', false)
             ->assertSee('data-flag="lv"', false)
+            ->assertSee('id="register-locale"', false)
+            ->assertSee('<select', false)
+            ->assertSee('role="listbox"', false)
+            ->assertDontSee('role="radiogroup"', false)
             ->getContent();
 
-        $this->assertRegisterLocaleIsChecked($html, 'ru');
+        $this->assertRegisterLocaleIsSelected($html, 'ru');
     }
 
     public function test_registration_saves_the_chosen_language_on_the_user(): void
@@ -83,6 +92,10 @@ class LanguageSwitcherTest extends TestCase
             ->assertSee('Latviešu', false)
             ->assertSee('data-flag="ru"', false)
             ->assertSee('data-flag="lv"', false)
+            ->assertSee('id="header-locale"', false)
+            ->assertSee('<select', false)
+            ->assertSee('role="listbox"', false)
+            ->assertDontSee('role="radiogroup"', false)
             ->getContent();
 
         $help = strpos($html, 'id="fm-header-help"');
@@ -131,7 +144,33 @@ class LanguageSwitcherTest extends TestCase
             ->assertSee('Saskarnes valoda', false)
             ->getContent();
 
-        $this->assertRegisterLocaleIsChecked($html, 'lv');
+        $this->assertRegisterLocaleIsSelected($html, 'lv');
+    }
+
+    public function test_language_selects_list_exactly_the_shipped_locales(): void
+    {
+        $expected = [AppLocale::Russian];
+
+        foreach (glob(lang_path('*.json')) ?: [] as $path) {
+            $expected[] = basename($path, '.json');
+        }
+
+        $this->assertSame($expected, AppLocale::supported());
+        $this->assertFileExists(lang_path('lv.json'));
+        $this->assertFileDoesNotExist(lang_path('en.json'));
+
+        $register = $this->get('/register')->assertOk()->getContent();
+        $this->assertSame($expected, $this->selectOptionValues($register, 'register-locale'));
+        $this->assertSame($expected, $this->listboxLocales($register, 'register-locale-list'));
+        $this->assertStringNotContainsString('Dummy', $register);
+
+        $this->seed(DemoBudgetSeeder::class);
+        $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
+        $header = $this->actingAs($user)->get('/budget')->assertOk()->getContent();
+
+        $this->assertSame($expected, $this->selectOptionValues($header, 'header-locale'));
+        $this->assertSame($expected, $this->listboxLocales($header, 'header-locale-list'));
+        $this->assertStringNotContainsString('Dummy', $header);
     }
 
     public function test_guest_header_does_not_show_the_language_switcher(): void
@@ -142,11 +181,33 @@ class LanguageSwitcherTest extends TestCase
             ->assertDontSee('id="fm-header-language"', false);
     }
 
-    private function assertRegisterLocaleIsChecked(string $html, string $locale): void
+    private function assertRegisterLocaleIsSelected(string $html, string $locale): void
     {
         $other = $locale === 'lv' ? 'ru' : 'lv';
 
-        $this->assertMatchesRegularExpression('/id="register-locale-'.$locale.'"[^>]*checked/', $html);
-        $this->assertDoesNotMatchRegularExpression('/id="register-locale-'.$other.'"[^>]*checked/', $html);
+        $this->assertMatchesRegularExpression('/<option[^>]*value="'.$locale.'"[^>]*selected/', $html);
+        $this->assertDoesNotMatchRegularExpression('/<option[^>]*value="'.$other.'"[^>]*selected/', $html);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function selectOptionValues(string $html, string $selectId): array
+    {
+        $this->assertSame(1, preg_match('/<select[^>]*id="'.$selectId.'"[^>]*>(.*?)<\/select>/s', $html, $select));
+        preg_match_all('/<option[^>]*value="([^"]+)"/', $select[1], $options);
+
+        return $options[1];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function listboxLocales(string $html, string $listId): array
+    {
+        $this->assertSame(1, preg_match('/<ul[^>]*id="'.$listId.'"[^>]*>(.*?)<\/ul>/s', $html, $list));
+        preg_match_all('/data-locale="([^"]+)"/', $list[1], $locales);
+
+        return $locales[1];
     }
 }

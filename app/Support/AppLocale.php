@@ -13,11 +13,45 @@ final class AppLocale
     public const SessionKey = 'locale';
 
     /**
+     * Native names for locales the interface can show.
+     * Russian is the source language of the UI strings.
+     * Any other locale is offered only when lang/{locale}.json exists.
+     *
+     * @return array<string, array{name: string}>
+     */
+    public static function catalog(): array
+    {
+        return [
+            self::Russian => ['name' => 'Русский'],
+            self::Latvian => ['name' => 'Latviešu'],
+        ];
+    }
+
+    /**
+     * Locales that actually ship with the app: the Russian source strings,
+     * plus every catalog locale that has a translation file.
+     *
+     * @return array<string, array{name: string}>
+     */
+    public static function languages(): array
+    {
+        $languages = [];
+
+        foreach (self::catalog() as $locale => $meta) {
+            if ($locale === self::Russian || is_file(lang_path($locale.'.json'))) {
+                $languages[$locale] = $meta;
+            }
+        }
+
+        return $languages;
+    }
+
+    /**
      * @return list<string>
      */
     public static function supported(): array
     {
-        return [self::Russian, self::Latvian];
+        return array_keys(self::languages());
     }
 
     public static function isSupported(mixed $locale): bool
@@ -27,10 +61,8 @@ final class AppLocale
 
     public static function nativeName(string $locale): string
     {
-        return match ($locale) {
-            self::Latvian => 'Latviešu',
-            default => 'Русский',
-        };
+        return self::languages()[$locale]['name']
+            ?? self::catalog()[self::Russian]['name'];
     }
 
     public static function detect(Request $request): string
@@ -67,12 +99,8 @@ final class AppLocale
 
             $primary = explode('-', $tag, 2)[0];
 
-            if ($primary === self::Latvian) {
-                return self::Latvian;
-            }
-
-            if ($primary === self::Russian) {
-                return self::Russian;
+            if (self::isSupported($primary)) {
+                return $primary;
             }
         }
 
