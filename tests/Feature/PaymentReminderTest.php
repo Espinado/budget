@@ -168,6 +168,43 @@ class PaymentReminderTest extends TestCase
         Http::assertSentCount(1);
     }
 
+    public function test_a_rescheduled_unpaid_payment_gets_a_reminder_for_the_new_date(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-22 08:30:00', 'Europe/Riga'));
+        [$user, $household, $category] = $this->family();
+        $line = $this->planLine($household, $category, 'Аренда', 45000, '2026-12-23');
+        $reminders = app(UpcomingPaymentReminders::class);
+
+        $first = $reminders->dueFor($user);
+        $this->assertCount(1, $first);
+        $reminders->markSent($user, $first[0]['occurrence_key'], $first[0]['payment_on'], $first[0]['kind']);
+        $this->assertSame([], $reminders->dueFor($user));
+
+        $line->forceFill(['expected_on' => '2026-12-25'])->save();
+        $this->travelTo(CarbonImmutable::parse('2026-12-24 08:30:00', 'Europe/Riga'));
+
+        $moved = $reminders->dueFor($user->fresh());
+        $this->assertCount(1, $moved);
+        $this->assertSame(PaymentReminderSend::KindDayBefore, $moved[0]['kind']);
+        $this->assertSame('2026-12-25', $moved[0]['payment_on']);
+        $this->assertSame('Завтра платёж: Аренда, 450,00 €, 25/12/2026.', $moved[0]['body']);
+    }
+
+    public function test_the_scheduled_command_does_not_post_to_a_private_stored_endpoint(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-23 08:30:00', 'Europe/Riga'));
+        [$user, $household, $category] = $this->family();
+        $this->planLine($household, $category, 'Аренда', 45000, '2026-12-23');
+        $this->configureWebPush();
+        $this->storeWebSubscription($user, 'https://127.0.0.1/internal');
+        Http::fake();
+
+        $this->artisan('payments:send-reminders')->assertSuccessful();
+
+        Http::assertNothingSent();
+        $this->assertSame(0, PaymentReminderSend::query()->count());
+    }
+
     public function test_help_describes_the_notification_switch(): void
     {
         $this->get('/help')

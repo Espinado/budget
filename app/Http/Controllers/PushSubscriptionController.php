@@ -3,12 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Models\PushSubscription;
+use App\Services\Push\WebPushEndpoint;
+use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class PushSubscriptionController extends Controller
 {
+    public function __construct(private WebPushEndpoint $endpoints) {}
+
     public function store(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -31,6 +35,11 @@ class PushSubscriptionController extends Controller
         ];
 
         if ($channel === PushSubscription::ChannelWeb) {
+            $rules['endpoint'][] = function (string $attribute, mixed $value, Closure $fail): void {
+                if (! is_string($value) || ! $this->endpoints->allowed($value)) {
+                    $fail(__('Адрес уведомлений должен быть публичным HTTPS.'));
+                }
+            };
             $rules['keys.p256dh'] = ['required', 'string', 'max:255'];
             $rules['keys.auth'] = ['required', 'string', 'max:255'];
             $rules['content_encoding'] = ['nullable', 'string', 'max:32'];

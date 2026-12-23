@@ -8,6 +8,7 @@ use App\Models\PushSubscription;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class PushSubscriptionTest extends TestCase
@@ -75,6 +76,38 @@ class PushSubscriptionTest extends TestCase
 
         $this->assertSame(0, PushSubscription::query()->count());
         $this->assertFalse($user->fresh()->payment_reminders_enabled);
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function unsafeWebPushEndpoints(): array
+    {
+        return [
+            'plain http' => ['http://push.example/phone'],
+            'localhost' => ['https://localhost/phone'],
+            'loopback' => ['https://127.0.0.1/phone'],
+            'private network' => ['https://192.168.1.8/phone'],
+            'link local' => ['https://169.254.10.2/phone'],
+            'ipv6 loopback' => ['https://[::1]/phone'],
+        ];
+    }
+
+    #[DataProvider('unsafeWebPushEndpoints')]
+    public function test_unsafe_web_push_endpoint_is_rejected_with_422(string $endpoint): void
+    {
+        $user = $this->member();
+
+        $this->actingAs($user)
+            ->postJson('/push/subscriptions', [
+                'endpoint' => $endpoint,
+                'keys' => ['p256dh' => 'public-key', 'auth' => 'auth-token'],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['endpoint'])
+            ->assertJsonFragment(['Адрес уведомлений должен быть публичным HTTPS.']);
+
+        $this->assertSame(0, PushSubscription::query()->count());
     }
 
     public function test_android_channel_can_be_stored_without_browser_keys(): void

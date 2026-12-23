@@ -17,7 +17,7 @@ return new class extends Migration
             $table->timestamp('sent_at');
             $table->timestamps();
 
-            $table->unique(['user_id', 'occurrence_key', 'kind']);
+            $table->unique(['user_id', 'occurrence_key', 'payment_on', 'kind']);
         });
     }
 

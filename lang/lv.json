@@ -1459,6 +1459,7 @@
     "Завтра платёж: :title, :amount, :date.": "Rīt maksājums: :title, :amount, :date.",
     "Сначала разрешите уведомления.": "Vispirms atļaujiet paziņojumus.",
     "Нет адреса устройства для напоминаний.": "Nav ierīces adreses atgādinājumiem.",
+    "Адрес уведомлений должен быть публичным HTTPS.": "Paziņojumu adresei jābūt publiskam HTTPS.",
     "Нет ключа устройства для напоминаний.": "Nav ierīces atslēgas atgādinājumiem.",
     "Уведомления разрешены. Телефон или браузер может отдельно спросить разрешение.": "Paziņojumi ir atļauti. Tālrunis vai pārlūks var atsevišķi prasīt atļauju.",
     "Уведомления запрещены. Напоминания больше не отправляются.": "Paziņojumi ir aizliegti. Atgādinājumi vairs netiek sūtīti.",

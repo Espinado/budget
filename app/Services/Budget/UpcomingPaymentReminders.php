@@ -54,7 +54,7 @@ final class UpcomingPaymentReminders
                 continue;
             }
 
-            if ($this->alreadySent($user, $occurrence['occurrence_key'], $kind)) {
+            if ($this->alreadySent($user, $occurrence['occurrence_key'], $occurrence['payment_on'], $kind)) {
                 continue;
             }
 
@@ -146,10 +146,10 @@ final class UpcomingPaymentReminders
             [
                 'user_id' => $user->id,
                 'occurrence_key' => $occurrenceKey,
+                'payment_on' => $paymentOn,
                 'kind' => $kind,
             ],
             [
-                'payment_on' => $paymentOn,
                 'sent_at' => now(),
             ],
         );
@@ -168,11 +168,12 @@ final class UpcomingPaymentReminders
         return $line->category?->type === CashflowType::Expense;
     }
 
-    private function alreadySent(User $user, string $occurrenceKey, string $kind): bool
+    private function alreadySent(User $user, string $occurrenceKey, string $paymentOn, string $kind): bool
     {
         return PaymentReminderSend::query()
             ->where('user_id', $user->id)
             ->where('occurrence_key', $occurrenceKey)
+            ->whereDate('payment_on', $paymentOn)
             ->where('kind', $kind)
             ->exists();
     }

@@ -8,7 +8,10 @@ use RuntimeException;
 
 final class WebPushClient
 {
-    public function __construct(private WebPushEncryption $encryption) {}
+    public function __construct(
+        private WebPushEncryption $encryption,
+        private WebPushEndpoint $endpoints,
+    ) {}
 
     public function configured(): bool
     {
@@ -27,6 +30,10 @@ final class WebPushClient
             return false;
         }
 
+        if (! $this->endpoints->allowed($subscription->endpoint)) {
+            return false;
+        }
+
         $body = $this->encryption->encrypt(
             json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
             $subscription->public_key,
@@ -35,6 +42,7 @@ final class WebPushClient
 
         $response = Http::connectTimeout(3)
             ->timeout(8)
+            ->withoutRedirecting()
             ->withHeaders([
                 'Authorization' => $this->vapidHeader($subscription->endpoint),
                 'Content-Encoding' => 'aes128gcm',
