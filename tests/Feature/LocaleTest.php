@@ -73,7 +73,9 @@ class LocaleTest extends TestCase
         $this->withHeader('Accept-Language', 'lv')
             ->get('/register')
             ->assertOk()
-            ->assertSee('Reģistrācija', false);
+            ->assertSee('Reģistrācija', false)
+            ->assertSee('Saskarnes valoda', false)
+            ->assertSee('Latviešu', false);
 
         $this->withHeader('Accept-Language', 'lv')
             ->get('/forgot-password')

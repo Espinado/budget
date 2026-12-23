@@ -30,6 +30,7 @@ class ThemeTest extends TestCase
         $login = $this->get('/login');
         $login->assertOk()
             ->assertSee('id="fm-header-help"', false)
+            ->assertDontSee('id="fm-header-language"', false)
             ->assertSee('id="fm-header-theme"', false)
             ->assertSee('aria-label="Помощь"', false)
             ->assertSee('aria-label="Цветовая тема:', false)
@@ -46,6 +47,7 @@ class ThemeTest extends TestCase
 
         $budget = $this->actingAs($user)->get('/budget');
         $budget->assertOk()
+            ->assertSee('id="fm-header-language"', false)
             ->assertSee('id="fm-header-theme"', false);
         $this->assertHeaderToolsSitAfterTheBrand($budget->getContent());
 
@@ -61,6 +63,7 @@ class ThemeTest extends TestCase
         $brand = strpos($html, 'class="fm-brand-row"');
         $tools = strpos($html, 'class="fm-header-tools"');
         $help = strpos($html, 'id="fm-header-help"');
+        $language = strpos($html, 'id="fm-header-language"');
         $theme = strpos($html, 'id="fm-header-theme"');
 
         $this->assertNotFalse($brand);
@@ -69,6 +72,12 @@ class ThemeTest extends TestCase
         $this->assertNotFalse($theme);
         $this->assertTrue($brand < $tools);
         $this->assertTrue($tools < $help);
-        $this->assertTrue($help < $theme);
+
+        if ($language !== false) {
+            $this->assertTrue($help < $language);
+            $this->assertTrue($language < $theme);
+        } else {
+            $this->assertTrue($help < $theme);
+        }
     }
 }
