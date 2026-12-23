@@ -1419,5 +1419,22 @@
     "Записано :amount, :category": "Ierakstīts :amount, :category",
     "К какой строке": "Uz kuru rindu",
     "с :account": "no :account",
-    "Выберите категорию": "Izvēlieties kategoriju"
+    "Выберите категорию": "Izvēlieties kategoriju",
+    "данные на :when": "dati uz :when",
+    "данные на :when, без сети могут быть старше": "dati uz :when, bez tīkla tie var būt vecāki",
+    "Черновики ждут связи": "Melnraksti gaida savienojumu",
+    "Ещё не в книге. В остаток и в «останется» эти суммы не входят.": "Vēl nav grāmatā. Šīs summas neietilpst atlikumā un «paliks».",
+    "Записать в черновики": "Ierakstīt melnrakstos",
+    "Отправить сейчас": "Nosūtīt tagad",
+    "Расход без сети": "Izdevums bez tīkla",
+    "Без сети можно смотреть снимок и записать черновик обычного расхода. Остальное ждёт связи.": "Bez tīkla var skatīt momentuzņēmumu un ierakstīt parasta izdevuma melnrakstu. Pārējais gaida savienojumu.",
+    "Черновик останется на телефоне, пока сервер его не примет.": "Melnraksts paliks tālrunī, līdz serveris to pieņems.",
+    "Черновик сохранён на этом телефоне.": "Melnraksts saglabāts šajā tālrunī.",
+    "Телефон не присылает остаток. Сервер считает его сам.": "Tālrunis nesūta atlikumu. Serveris to aprēķina pats.",
+    "Без сети можно записать только обычный расход.": "Bez tīkla var ierakstīt tikai parastu izdevumu.",
+    "Черновик без ключа не принят.": "Melnraksts bez atslēgas nav pieņemts.",
+    "Кредитный платёж можно записать только при связи.": "Kredīta maksājumu var ierakstīt tikai ar savienojumu.",
+    "Отложить можно записать только при связи.": "Atlikt var ierakstīt tikai ar savienojumu.",
+    "По снимку эта дата вне текущего периода. Сервер проверит ещё раз при отправке.": "Pēc momentuzņēmuma šis datums ir ārpus pašreizējā perioda. Serveris to vēlreiz pārbaudīs nosūtīšanas brīdī.",
+    "Нет связи. Последний бюджет мог устареть. Запись появится, когда связь вернётся.": "Nav savienojuma. Pēdējais budžets var būt novecojis. Ieraksts parādīsies, kad savienojums atgriezīsies."
 }

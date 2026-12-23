@@ -4,6 +4,7 @@ use App\Http\Controllers\AppVersionController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\ExpenseDraftController;
 use App\Http\Controllers\FamilyPulseController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\PrivacyController;
@@ -49,6 +50,7 @@ Route::get('/', HomeController::class)->name('home');
 Route::middleware(['auth', EnsureOpeningBalances::class])->group(function () {
     Route::get('/family/pulse', FamilyPulseController::class)->name('family.pulse');
     Route::get('/budget', Dashboard::class)->name('dashboard');
+    Route::post('/budget/expense-drafts', ExpenseDraftController::class)->name('budget.expense-drafts');
     Route::get('/settings', Settings::class)->name('settings');
     Route::get('/categories', Settings::class)->name('categories');
     Route::get('/accounts', Settings::class)->name('accounts');

@@ -15,6 +15,7 @@
     data-budget-midnight="{{ $dayRefreshAt }}"
     data-budget-now="{{ $serverNow }}"
 >
+    @include('livewire.budget.partials.offline-drafts')
     @foreach (['income', 'expense'] as $noteKind)
         <datalist id="note-suggestions-{{ $noteKind }}">
             @foreach ($noteSuggestions[$noteKind] ?? [] as $suggestion)
