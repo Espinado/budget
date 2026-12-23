@@ -1387,5 +1387,14 @@
     "День платежа сохранён.": "Maksājuma diena saglabāta.",
     "День платежа сохранён. Неоплаченные платежи перенесены.": "Maksājuma diena saglabāta. Neapmaksātie maksājumi pārcelti.",
     "День платежа сохранён. Ближайший платёж ": "Maksājuma diena saglabāta. Tuvākais maksājums ",
-    ": день платежа ": ": maksājuma diena "
+    ": день платежа ": ": maksājuma diena ",
+    "Другая": "Cita",
+    "Подробнее": "Vairāk",
+    "сегодня, :date": "šodien, :date",
+    "Как в прошлый раз: :summary": "Kā pagājušajā reizē: :summary",
+    "Ещё расход": "Vēl viens izdevums",
+    "Записано :amount, :category": "Ierakstīts :amount, :category",
+    "К какой строке": "Uz kuru rindu",
+    "с :account": "no :account",
+    "Выберите категорию": "Izvēlieties kategoriju"
 }

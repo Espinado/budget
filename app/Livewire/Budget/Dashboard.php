@@ -77,6 +77,14 @@ class Dashboard extends Component
 
     public ?TemporaryUploadedFile $quickReceipt = null;
 
+    public bool $quickDateOpen = false;
+
+    public bool $quickDetailsOpen = false;
+
+    public bool $quickCategoryTreeOpen = false;
+
+    public ?string $quickSavedLabel = null;
+
     public ?TemporaryUploadedFile $operationReceipt = null;
 
     public ?int $dealsLineId = null;
@@ -210,14 +218,99 @@ class Dashboard extends Component
         $this->quickKind = $kind;
         $this->reset('quickAmount', 'quickCategoryId', 'quickLineId', 'quickNote', 'quickAccountId', 'quickReceipt');
         $this->quickDate = $this->today()->toDateString();
+        $this->quickDateOpen = false;
+        $this->quickDetailsOpen = false;
+        $this->quickSavedLabel = null;
+        $this->quickCategoryTreeOpen = $kind === 'expense' && $this->recentExpenseCategories()->isEmpty();
+        $this->quickAccountId = $kind === 'expense' ? $this->defaultExpenseAccountId() : null;
         $this->resetErrorBag();
     }
 
     public function closeQuick(): void
     {
         $this->quickKind = null;
-        $this->reset('quickAmount', 'quickCategoryId', 'quickLineId', 'quickNote', 'quickAccountId', 'quickReceipt', 'quickDate');
+        $this->reset(
+            'quickAmount',
+            'quickCategoryId',
+            'quickLineId',
+            'quickNote',
+            'quickAccountId',
+            'quickReceipt',
+            'quickDate',
+            'quickDateOpen',
+            'quickDetailsOpen',
+            'quickCategoryTreeOpen',
+            'quickSavedLabel',
+        );
         $this->resetErrorBag(['quickAmount', 'quickCategoryId', 'quickLineId', 'quickDate', 'quickNote', 'quickReceipt']);
+    }
+
+    public function revealQuickDate(): void
+    {
+        $this->quickDateOpen = true;
+    }
+
+    public function toggleQuickDetails(): void
+    {
+        $this->quickDetailsOpen = ! $this->quickDetailsOpen;
+    }
+
+    public function toggleQuickCategoryTree(): void
+    {
+        $this->quickCategoryTreeOpen = ! $this->quickCategoryTreeOpen;
+    }
+
+    public function chooseQuickCategory(int $categoryId): void
+    {
+        $category = Category::query()
+            ->where('household_id', $this->household()->id)
+            ->where('type', CashflowType::Expense)
+            ->whereNull('archived_at')
+            ->withoutSavingsPlan()
+            ->find($categoryId);
+
+        if ($category === null) {
+            return;
+        }
+
+        $this->quickCategoryId = $category->id;
+        $this->quickLineId = null;
+        $this->quickCategoryTreeOpen = false;
+    }
+
+    public function repeatLastExpense(): void
+    {
+        $transaction = $this->repeatableExpense();
+
+        if ($transaction === null || $this->quickKind !== 'expense') {
+            return;
+        }
+
+        $this->quickAmount = Money::toInput((int) $transaction->amount_cents);
+        $this->quickCategoryId = (int) $transaction->category_id;
+        $this->quickAccountId = (int) $transaction->account_id;
+        $this->quickLineId = null;
+        $this->quickDate = $this->today()->toDateString();
+        $this->quickDateOpen = false;
+        $this->quickSavedLabel = null;
+        $this->resetErrorBag(['quickAmount', 'quickCategoryId', 'quickAccountId', 'quickDate', 'quickLineId']);
+    }
+
+    public function startAnotherQuickExpense(): void
+    {
+        if ($this->quickKind !== 'expense') {
+            return;
+        }
+
+        $this->quickAmount = '';
+        $this->quickNote = '';
+        $this->quickReceipt = null;
+        $this->quickLineId = null;
+        $this->quickDate = $this->today()->toDateString();
+        $this->quickDateOpen = false;
+        $this->quickDetailsOpen = false;
+        $this->quickSavedLabel = null;
+        $this->resetErrorBag(['quickAmount', 'quickCategoryId', 'quickLineId', 'quickDate', 'quickNote', 'quickReceipt', 'quickAccountId']);
     }
 
     public function openTransfer(): void
@@ -493,10 +586,27 @@ class Dashboard extends Component
 
         $this->revealParent($category);
         $this->dealsLineId = $line?->id;
-        $this->closeQuick();
         $notice = $line === null ? null : $this->creditNotice($line);
         session()->flash('status', $notice ?? __('Операция записана.'));
         $this->tellFamily(__('новый ').$this->factPhrase($category->type, $cents, $category->name));
+
+        if ($this->quickKind === 'expense') {
+            $this->quickSavedLabel = __('Записано :amount, :category', [
+                'amount' => money($cents),
+                'category' => $category->name,
+            ]);
+            $this->quickAmount = '';
+            $this->quickNote = '';
+            $this->quickReceipt = null;
+            $this->quickLineId = null;
+            $this->quickDate = $this->today()->toDateString();
+            $this->quickDateOpen = false;
+            $this->quickDetailsOpen = false;
+
+            return;
+        }
+
+        $this->closeQuick();
     }
 
     public function cancelOperation(): void
@@ -504,6 +614,128 @@ class Dashboard extends Component
         $this->detailCategoryId = null;
         $this->detailLineId = null;
         $this->reset('operationAmount', 'operationNote', 'operationReceipt');
+    }
+
+    private function defaultExpenseAccountId(): ?int
+    {
+        $operating = $this->household()->accounts()
+            ->where('role', AccountRole::Operating)
+            ->orderBy('sort')
+            ->orderBy('id')
+            ->get();
+
+        $lastAccountId = Transaction::query()
+            ->where('household_id', $this->household()->id)
+            ->where('created_by', auth()->id())
+            ->where('type', CashflowType::Expense)
+            ->whereIn('account_id', $operating->pluck('id'))
+            ->orderByDesc('occurred_on')
+            ->orderByDesc('id')
+            ->value('account_id');
+
+        if ($lastAccountId !== null && $operating->contains(fn (Account $account): bool => (int) $account->id === (int) $lastAccountId)) {
+            return (int) $lastAccountId;
+        }
+
+        if ($operating->count() === 1) {
+            return (int) $operating->first()->id;
+        }
+
+        return null;
+    }
+
+    /**
+     * @return Collection<int, Category>
+     */
+    private function recentExpenseCategories(): Collection
+    {
+        $householdId = $this->household()->id;
+        $valid = Category::query()
+            ->where('household_id', $householdId)
+            ->where('type', CashflowType::Expense)
+            ->whereNull('archived_at')
+            ->withoutSavingsPlan()
+            ->get()
+            ->keyBy('id');
+
+        $orderedIds = [];
+        $mine = Transaction::query()
+            ->where('household_id', $householdId)
+            ->where('created_by', auth()->id())
+            ->where('type', CashflowType::Expense)
+            ->whereNotNull('category_id')
+            ->orderByDesc('occurred_on')
+            ->orderByDesc('id')
+            ->value('category_id');
+
+        if ($mine !== null && $valid->has((int) $mine)) {
+            $orderedIds[] = (int) $mine;
+        }
+
+        $recent = Transaction::query()
+            ->where('household_id', $householdId)
+            ->where('type', CashflowType::Expense)
+            ->whereNotNull('category_id')
+            ->orderByDesc('occurred_on')
+            ->orderByDesc('id')
+            ->limit(80)
+            ->pluck('category_id');
+
+        foreach ($recent as $categoryId) {
+            $id = (int) $categoryId;
+
+            if (! $valid->has($id) || in_array($id, $orderedIds, true)) {
+                continue;
+            }
+
+            $orderedIds[] = $id;
+
+            if (count($orderedIds) >= 6) {
+                break;
+            }
+        }
+
+        return collect($orderedIds)
+            ->take(6)
+            ->map(fn (int $id): Category => $valid->get($id))
+            ->values();
+    }
+
+    private function repeatableExpense(): ?Transaction
+    {
+        $transaction = Transaction::query()
+            ->with(['category', 'account'])
+            ->where('household_id', $this->household()->id)
+            ->where('created_by', auth()->id())
+            ->where('type', CashflowType::Expense)
+            ->orderByDesc('occurred_on')
+            ->orderByDesc('id')
+            ->first();
+
+        if (! $transaction instanceof Transaction) {
+            return null;
+        }
+
+        $category = $transaction->category;
+        $account = $transaction->account;
+
+        if (! $category instanceof Category || $category->archived_at !== null || $category->icon === Category::SAVINGS_PLAN_ICON) {
+            return null;
+        }
+
+        if ((int) $category->household_id !== (int) $this->household()->id || $category->type !== CashflowType::Expense) {
+            return null;
+        }
+
+        if (! $account instanceof Account || (int) $account->household_id !== (int) $this->household()->id || $account->role !== AccountRole::Operating) {
+            return null;
+        }
+
+        if ($transaction->plan_line_id !== null && DebtInstallment::query()->where('plan_line_id', $transaction->plan_line_id)->exists()) {
+            return null;
+        }
+
+        return $transaction;
     }
 
     private function quickLines(): Collection
@@ -1891,6 +2123,9 @@ class Dashboard extends Component
                 ->get(),
             'entryPlanLines' => $period->planLines->where('category_id', $this->entryCategoryId)->values(),
             'quickLines' => $this->quickLines(),
+            'quickRecentCategories' => $this->quickKind === 'expense' ? $this->recentExpenseCategories() : collect(),
+            'quickRepeat' => $this->quickKind === 'expense' ? $this->repeatableExpense() : null,
+            'quickOperatingAccounts' => $accounts->filter(fn (Account $account): bool => $account->role === AccountRole::Operating)->values(),
             'noteSuggestions' => $this->noteSuggestions($period),
             'factFrom' => ($currentPeriod = app(PeriodGenerator::class)->periodFor($period->household, $today))->starts_on->toDateString(),
             'factTo' => $currentPeriod->ends_on->toDateString(),
