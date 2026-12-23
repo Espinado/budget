@@ -126,6 +126,8 @@ class Settings extends Component
 
     public bool $showPasswordForm = false;
 
+    public bool $paymentRemindersEnabled = true;
+
     public string $profileEmail = '';
 
     public string $currentPassword = '';
@@ -149,6 +151,24 @@ class Settings extends Component
             ?? $this->ownedPeriod(is_numeric($remembered) ? (int) $remembered : null);
         $period ??= $periods->periodFor($household, CarbonImmutable::now($household->timezone));
         $this->fillFrom($household, $period);
+        $this->paymentRemindersEnabled = (bool) auth()->user()->payment_reminders_enabled;
+    }
+
+    public function updatedPaymentRemindersEnabled(bool $enabled): void
+    {
+        $user = auth()->user();
+        $user->forceFill(['payment_reminders_enabled' => $enabled])->save();
+
+        if ($enabled) {
+            $this->dispatch('payment-reminders-enabled');
+            session()->flash('status', __('Уведомления разрешены. Телефон или браузер может отдельно спросить разрешение.'));
+
+            return;
+        }
+
+        $user->pushSubscriptions()->delete();
+        $this->dispatch('payment-reminders-disabled');
+        session()->flash('status', __('Уведомления запрещены. Напоминания больше не отправляются.'));
     }
 
     public function saveAnchor(PeriodGenerator $periods): void
@@ -949,6 +969,7 @@ class Settings extends Component
             'resolvedOpening' => $summary->openingCents($period),
             'hasPrevious' => $this->hasPrevious($period),
             'lastMember' => $household->users()->where('users.id', '!=', auth()->id())->doesntExist(),
+            'vapidPublicKey' => (string) config('webpush.public_key'),
         ])->title(match ($this->section) {
             'categories' => __('Категории — Family Money'),
             'accounts' => __('Счета — Family Money'),

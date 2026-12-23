@@ -1,5 +1,5 @@
-const VERSION = 'family-money-11';
-const CACHE = 'family-money-budget-11';
+const VERSION = 'family-money-12';
+const CACHE = 'family-money-budget-12';
 const SHELL = [
     '/offline-budget.js',
     '/pwa.js',
@@ -238,6 +238,45 @@ async function precacheBuild(cache) {
         // The page visit still caches build files through the fetch handler.
     }
 }
+
+self.addEventListener('push', (event) => {
+    let payload = {};
+
+    try {
+        payload = event.data ? event.data.json() : {};
+    } catch (error) {
+        payload = { body: event.data ? event.data.text() : '' };
+    }
+
+    const title = payload.title || 'Family Money';
+    const options = {
+        body: payload.body || '',
+        icon: '/icons/family-money-192.png',
+        badge: '/icons/family-money-192.png',
+        data: { url: payload.url || '/budget' },
+    };
+
+    event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+    const target = event.notification.data?.url || '/budget';
+
+    event.waitUntil((async () => {
+        const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+
+        for (const client of windows) {
+            if (new URL(client.url).pathname === target && 'focus' in client) {
+                await client.focus();
+
+                return;
+            }
+        }
+
+        await self.clients.openWindow(target);
+    })());
+});
 
 async function clearBudgetPages() {
     const cache = await caches.open(CACHE);

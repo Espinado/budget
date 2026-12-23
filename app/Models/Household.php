@@ -45,6 +45,13 @@ class Household extends Model
         return $this->hasMany(ShoppingList::class);
     }
 
+    public function timezoneName(): string
+    {
+        $timezone = is_string($this->timezone) ? trim($this->timezone) : '';
+
+        return $timezone !== '' ? $timezone : 'Europe/Riga';
+    }
+
     protected function casts(): array
     {
         return [
