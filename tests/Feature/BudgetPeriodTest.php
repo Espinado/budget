@@ -1797,6 +1797,7 @@ class BudgetPeriodTest extends TestCase
         $html = Livewire::actingAs($user)
             ->test(Dashboard::class)
             ->call('openQuick', 'expense')
+            ->call('toggleQuickDetails')
             ->assertSeeHtml('list="note-suggestions-expense"')
             ->html();
 
@@ -1847,7 +1848,8 @@ class BudgetPeriodTest extends TestCase
             ->set('quickReceipt', UploadedFile::fake()->image('check.jpg'))
             ->call('saveQuick')
             ->assertHasNoErrors()
-            ->assertSet('quickKind', null)
+            ->assertSet('quickKind', 'expense')
+            ->assertSee('Ещё расход')
             ->call('openQuick', 'income')
             ->set('quickCategoryId', $income->id)
             ->set('quickAccountId', $cash->id)
@@ -1864,7 +1866,8 @@ class BudgetPeriodTest extends TestCase
             ->set('quickNote', 'мелочь')
             ->call('saveQuick')
             ->assertHasNoErrors()
-            ->assertSet('quickKind', null);
+            ->assertSet('quickKind', 'expense')
+            ->assertSee('Ещё расход');
 
         $expense = Transaction::query()->where('household_id', $household->id)->where('note', 'киоск')->firstOrFail();
         $this->assertSame(450, $expense->amount_cents);

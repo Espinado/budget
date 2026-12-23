@@ -58,6 +58,8 @@ class DateFieldsTest extends TestCase
             ->assertSet('quickDate', '')
             ->call('openQuick', 'expense')
             ->assertSet('quickDate', '2026-12-14')
+            ->assertSee('сегодня, 14/12/2026')
+            ->call('revealQuickDate')
             ->assertSee('data-date-field', false)
             ->assertDontSee('type="date"', false)
             ->call('closeQuick')
