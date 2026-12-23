@@ -543,12 +543,20 @@ span.budget-ratio {
 
 .budget-record {
     border: 0;
-    background: transparent;
-    padding: 0;
-    color: var(--tide-text);
+    border-radius: 9999px;
+    background: var(--tide-fill);
+    padding: 0.35rem 0.8rem;
+    color: var(--on-fill);
     font: inherit;
     font-weight: 600;
+    line-height: 1.2;
     cursor: pointer;
+}
+
+.budget-over-plan .budget-record,
+html.dark .budget-record {
+    background: var(--tide-fill);
+    color: var(--on-fill);
 }
 
 .budget-chevron {
@@ -2152,6 +2160,18 @@ html.dark .bg-rose-50 {
 
 .bg-emerald-600 {
     background-color: #047857;
+}
+
+.quick-sheet-save {
+    background-color: #047857;
+    color: var(--on-fill);
+    opacity: 1;
+}
+
+.quick-sheet-save:disabled {
+    background-color: var(--line);
+    color: var(--ink);
+    opacity: 1;
 }
 
 html.dark .bg-emerald-50 {
