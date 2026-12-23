@@ -1753,6 +1753,61 @@ body.has-tab-bar .fm-scroll-top {
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent);
 }
 
+@media (max-width: 767px) {
+    .fm-header-help svg {
+        width: 1.85rem;
+        height: 1.85rem;
+    }
+
+    .fm-header-theme svg {
+        width: 1.7rem;
+        height: 1.7rem;
+    }
+
+    .fm-language-select.is-compact .fm-flag {
+        width: 1.42rem;
+        height: 0.95rem;
+    }
+}
+
+@media (min-width: 390px) and (max-width: 767px) {
+    .fm-header-help svg {
+        width: 1.95rem;
+        height: 1.95rem;
+    }
+
+    .fm-header-theme svg {
+        width: 1.78rem;
+        height: 1.78rem;
+    }
+
+    .fm-language-select.is-compact .fm-flag {
+        width: 1.55rem;
+        height: 1.03rem;
+    }
+
+    .fm-language-select.is-compact .fm-language-trigger {
+        min-height: 2.7rem;
+    }
+}
+
+@media (max-width: 359px) {
+    .fm-header-help svg {
+        width: 1.8rem;
+        height: 1.8rem;
+    }
+
+    .fm-header-theme svg {
+        width: 1.62rem;
+        height: 1.62rem;
+    }
+
+    .fm-language-select.is-compact .fm-flag {
+        width: 1.35rem;
+        height: 0.9rem;
+    }
+}
+
 .fm-language-choice {
     margin: 0;
 }
@@ -1842,10 +1897,17 @@ body.has-tab-bar .fm-scroll-top {
     }
 }
 
+@media (max-width: 389px) {
+    .fm-language-select.is-compact .fm-language-trigger {
+        padding: 0 0.02rem;
+        gap: 0.1rem;
+    }
+}
+
 @media (max-width: 359px) {
     .fm-language-select.is-compact .fm-language-trigger {
-        padding: 0 0.08rem 0 0.1rem;
-        gap: 0.1rem;
+        padding: 0;
+        gap: 0.08rem;
     }
 }
 
@@ -1870,6 +1932,24 @@ body.has-tab-bar .fm-scroll-top {
     font-weight: 600;
     line-height: 1;
     letter-spacing: 0.02em;
+}
+
+@media (max-width: 767px) {
+    .fm-language-select.is-compact .fm-language-trigger-name {
+        font-size: 0.9rem;
+    }
+}
+
+@media (min-width: 390px) and (max-width: 767px) {
+    .fm-language-select.is-compact .fm-language-trigger-name {
+        font-size: 0.95rem;
+    }
+}
+
+@media (max-width: 359px) {
+    .fm-language-select.is-compact .fm-language-trigger-name {
+        font-size: 0.88rem;
+    }
 }
 
 .fm-language-chevron {

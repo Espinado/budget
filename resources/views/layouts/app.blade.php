@@ -185,19 +185,38 @@
             }
             .fm-icon-row form { display: inline-flex; margin: 0; flex: 0 0 auto; }
             .fm-icon-row > a { flex: 0 0 auto; }
+            @media (max-width: 767px) {
+                .fm-brand-row > a:first-child span { font-size: 1.333rem; line-height: 1.2; }
+            }
+            @media (min-width: 360px) and (max-width: 767px) {
+                .fm-brand-row img { width: 2.35rem; height: 2.35rem; }
+            }
+            @media (min-width: 390px) and (max-width: 767px) {
+                .fm-brand-row > a:first-child span { font-size: 1.375rem; }
+                .fm-brand-row img { width: 2.5rem; height: 2.5rem; }
+                .fm-header-help,
+                .fm-header-theme { width: 2.7rem !important; height: 2.7rem !important; }
+            }
             @media (max-width: 430px) {
                 header .mx-auto { padding-left: 0.25rem; padding-right: 0.25rem; }
                 .fm-brand-bar { gap: 0.25rem; }
                 .fm-brand-row { gap: 0.25rem; }
                 .fm-header-tools { gap: 0.2rem; }
             }
+            @media (max-width: 389px) {
+                header .mx-auto { padding-left: 0.08rem; padding-right: 0.08rem; }
+                .fm-brand-bar { gap: 0.1rem; }
+                .fm-brand-row > a:first-child { gap: 0.25rem; }
+                .fm-header-tools { gap: 0.08rem; }
+            }
             @media (max-width: 359px) {
-                header .mx-auto { padding-left: 0.05rem; padding-right: 0.05rem; }
-                .fm-brand-bar { gap: 0.15rem; }
+                header .mx-auto { padding-left: 0; padding-right: 0; }
+                .fm-brand-bar { gap: 0.1rem; }
                 .fm-brand-row { gap: 0.2rem; }
-                .fm-brand-row > a:first-child { gap: 0.2rem; }
+                .fm-brand-row > a:first-child { gap: 0.16rem; }
+                .fm-brand-row > a:first-child span { font-size: 1.28rem; }
                 .fm-brand-row img { width: 2rem; height: 2rem; }
-                .fm-header-tools { gap: 0.12rem; }
+                .fm-header-tools { gap: 0.06rem; }
                 .fm-header-help,
                 .fm-header-theme { width: 2rem !important; height: 2rem !important; }
             }
