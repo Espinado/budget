@@ -176,6 +176,27 @@
             }
             .fm-icon-row form { display: inline-flex; margin: 0; flex: 0 0 auto; }
             .fm-icon-row > a { flex: 0 0 auto; }
+            @media (max-width: 479px) {
+                .fm-brand-bar {
+                    flex-wrap: wrap;
+                    align-items: center;
+                    row-gap: 0.35rem;
+                }
+                .fm-brand-row {
+                    flex: 1 1 100%;
+                    min-width: 0;
+                }
+                .fm-brand-row > a:first-child { min-width: auto; }
+                .fm-brand-row > a:first-child span {
+                    overflow: visible;
+                    text-overflow: clip;
+                }
+                .fm-header-tools {
+                    width: 100%;
+                    margin-left: 0;
+                }
+                .fm-theme-control { margin-left: auto; }
+            }
             @media (min-width: 768px) {
                 .fm-top { flex-direction: row; align-items: center; justify-content: space-between; gap: 1rem; }
                 .fm-brand-bar { flex: 1 1 auto; }
