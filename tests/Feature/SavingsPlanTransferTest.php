@@ -434,9 +434,9 @@ class SavingsPlanTransferTest extends TestCase
         $this->withHeader('Accept-Language', 'lv')
             ->get('/help')
             ->assertOk()
-            ->assertSee('Rinda «Atlikt» rezervē summu «paliks» skaitlī, bet tas nav izdevums: nauda aiziet pārskaitījumā uz uzkrājumu kontu.', false)
+            ->assertSee('Poga «Atlikt» atver pārskaitījumu no norēķinu konta uz uzkrājumu kontu: kontu izvēlas šoreiz.', false)
             ->assertSee('Rindai «Atlikt» pārskaitījums iet no norēķinu konta uz jebkuru uzkrājumu kontu, kuru izvēlaties šoreiz.', false)
-            ->assertDontSee('Строка «Отложить» резервирует сумму', false)
+            ->assertDontSee('«Добавить запись в бюджет» умеет тип «Отложить»', false)
             ->assertDontSee('У строки «Отложить» перевод идёт', false);
     }
 
