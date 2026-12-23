@@ -1,5 +1,23 @@
-const VERSION = 'family-money-9';
-const CACHE = 'family-money-budget-9';
+const VERSION = 'family-money-11';
+const CACHE = 'family-money-budget-11';
+const SHELL = [
+    '/offline-budget.js',
+    '/pwa.js',
+    '/manifest.webmanifest',
+    '/favicon.ico',
+    '/icons/family-money-180.png',
+    '/icons/family-money-192.png',
+    '/icons/family-money-512.png',
+    '/icons/family-money-maskable-512.png',
+];
+
+self.addEventListener('install', (event) => {
+    event.waitUntil((async () => {
+        const cache = await caches.open(CACHE);
+        await cache.addAll(SHELL);
+        await precacheBuild(cache);
+    })());
+});
 
 self.addEventListener('activate', (event) => {
     event.waitUntil((async () => {
@@ -16,6 +34,10 @@ self.addEventListener('message', (event) => {
 
     if (event.data === 'clear-budget-cache') {
         event.waitUntil(clearBudgetPages());
+    }
+
+    if (event.data && event.data.type === 'cache-budget-shell') {
+        event.waitUntil(cacheBudgetShell(event.data.urls || []));
     }
 });
 
@@ -38,6 +60,12 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
+    if (request.mode === 'navigate') {
+        event.respondWith(appPage(request));
+
+        return;
+    }
+
     if (shellAsset(url)) {
         event.respondWith(shellFile(request));
     }
@@ -55,6 +83,7 @@ function blocked(url) {
 
 function shellAsset(url) {
     return url.pathname.startsWith('/build/')
+        || url.pathname.startsWith('/livewire-')
         || url.pathname === '/offline-budget.js'
         || url.pathname === '/pwa.js'
         || url.pathname === '/manifest.webmanifest'
@@ -66,24 +95,48 @@ async function budgetPage(request) {
     try {
         const fresh = await fetch(request);
 
-        if (fresh.ok && !fresh.redirected && (fresh.headers.get('content-type') || '').includes('text/html')) {
+        if (isBudgetHtml(fresh)) {
+            await rememberBudget(request, fresh.clone());
+        }
+
+        return fresh;
+    } catch (error) {
+        const cached = await cachedBudget(request);
+
+        if (cached) {
+            return cached;
+        }
+
+        return offlinePage();
+    }
+}
+
+async function appPage(request) {
+    try {
+        const fresh = await fetch(request);
+
+        if (fresh.ok && !fresh.redirected) {
             const cache = await caches.open(CACHE);
             await cache.put(request, fresh.clone());
         }
 
         return fresh;
     } catch (error) {
-        const cached = await caches.match(request) || await caches.match('/budget');
+        const cached = await caches.match(request) || await caches.match(request, { ignoreSearch: true });
 
         if (cached) {
             return cached;
         }
 
-        return new Response(
-            '<!DOCTYPE html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Family Money</title><body style="font-family: sans-serif; padding: 1.5rem;"><p>Нет связи. Последний бюджет мог устареть. Запись появится, когда связь вернётся.</p></body></html>',
-            { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
-        );
+        return offlinePage();
     }
+}
+
+function offlinePage() {
+    return new Response(
+        '<!DOCTYPE html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Family Money</title><body style="font-family: sans-serif; padding: 1.5rem;"><p>Офлайн</p></body></html>',
+        { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
+    );
 }
 
 async function shellFile(request) {
@@ -97,13 +150,92 @@ async function shellFile(request) {
 
         return fresh;
     } catch (error) {
-        const cached = await caches.match(request);
+        const cached = await caches.match(request) || await caches.match(request, { ignoreSearch: true });
 
         if (cached) {
             return cached;
         }
 
         throw error;
+    }
+}
+
+function isBudgetHtml(response) {
+    return response.ok
+        && !response.redirected
+        && (response.headers.get('content-type') || '').includes('text/html')
+        && new URL(response.url).pathname === '/budget';
+}
+
+async function rememberBudget(request, response) {
+    const cache = await caches.open(CACHE);
+    await cache.put(request, response.clone());
+    await cache.put('/budget', response);
+}
+
+async function cachedBudget(request) {
+    return await caches.match(request)
+        || await caches.match(request, { ignoreSearch: true })
+        || await caches.match('/budget')
+        || await caches.match('/budget', { ignoreSearch: true });
+}
+
+async function cacheBudgetShell(urls) {
+    const cache = await caches.open(CACHE);
+
+    try {
+        const page = await fetch('/budget', { credentials: 'include', cache: 'no-store' });
+
+        if (isBudgetHtml(page)) {
+            await rememberBudget('/budget', page);
+        }
+    } catch (error) {
+        // The next online visit stores the budget page again.
+    }
+
+    await Promise.all(urls.map(async (value) => {
+        try {
+            const url = new URL(value, self.location.origin);
+
+            if (url.origin !== self.location.origin || blocked(url) || !shellAsset(url)) {
+                return;
+            }
+
+            const response = await fetch(url.href, { credentials: 'same-origin' });
+
+            if (response.ok) {
+                await cache.put(url.href, response);
+            }
+        } catch (error) {
+            // A missing file can be cached on the next visit.
+        }
+    }));
+}
+
+async function precacheBuild(cache) {
+    try {
+        const response = await fetch('/build/manifest.json', { cache: 'no-store' });
+
+        if (!response.ok) {
+            return;
+        }
+
+        await cache.put('/build/manifest.json', response.clone());
+        const manifest = await response.json();
+        const files = new Set();
+
+        Object.values(manifest).forEach((entry) => {
+            if (entry.file) {
+                files.add('/build/' + entry.file);
+            }
+
+            (entry.css || []).forEach((file) => files.add('/build/' + file));
+            (entry.assets || []).forEach((file) => files.add('/build/' + file));
+        });
+
+        await Promise.all([...files].map((url) => cache.add(url).catch(() => {})));
+    } catch (error) {
+        // The page visit still caches build files through the fetch handler.
     }
 }
 
