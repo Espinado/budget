@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Support\AppLocale;
 use Database\Seeders\DemoBudgetSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -146,6 +147,32 @@ class LanguageSwitcherTest extends TestCase
         $this->assertRegisterLocaleIsSelected($html, 'lv');
     }
 
+    public function test_language_selects_list_exactly_the_shipped_locales(): void
+    {
+        $expected = [AppLocale::Russian];
+
+        foreach (glob(lang_path('*.json')) ?: [] as $path) {
+            $expected[] = basename($path, '.json');
+        }
+
+        $this->assertSame($expected, AppLocale::supported());
+        $this->assertFileExists(lang_path('lv.json'));
+        $this->assertFileDoesNotExist(lang_path('en.json'));
+
+        $register = $this->get('/register')->assertOk()->getContent();
+        $this->assertSame($expected, $this->selectOptionValues($register, 'register-locale'));
+        $this->assertSame($expected, $this->listboxLocales($register, 'register-locale-list'));
+        $this->assertStringNotContainsString('Dummy', $register);
+
+        $this->seed(DemoBudgetSeeder::class);
+        $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
+        $header = $this->actingAs($user)->get('/budget')->assertOk()->getContent();
+
+        $this->assertSame($expected, $this->selectOptionValues($header, 'header-locale'));
+        $this->assertSame($expected, $this->listboxLocales($header, 'header-locale-list'));
+        $this->assertStringNotContainsString('Dummy', $header);
+    }
+
     public function test_guest_header_does_not_show_the_language_switcher(): void
     {
         $this->get('/login')
@@ -160,5 +187,27 @@ class LanguageSwitcherTest extends TestCase
 
         $this->assertMatchesRegularExpression('/<option[^>]*value="'.$locale.'"[^>]*selected/', $html);
         $this->assertDoesNotMatchRegularExpression('/<option[^>]*value="'.$other.'"[^>]*selected/', $html);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function selectOptionValues(string $html, string $selectId): array
+    {
+        $this->assertSame(1, preg_match('/<select[^>]*id="'.$selectId.'"[^>]*>(.*?)<\/select>/s', $html, $select));
+        preg_match_all('/<option[^>]*value="([^"]+)"/', $select[1], $options);
+
+        return $options[1];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function listboxLocales(string $html, string $listId): array
+    {
+        $this->assertSame(1, preg_match('/<ul[^>]*id="'.$listId.'"[^>]*>(.*?)<\/ul>/s', $html, $list));
+        preg_match_all('/data-locale="([^"]+)"/', $list[1], $locales);
+
+        return $locales[1];
     }
 }

@@ -13,18 +13,37 @@ final class AppLocale
     public const SessionKey = 'locale';
 
     /**
-     * Languages shown in the interface switcher.
-     * Add a locale here, a native name, a flag in the language-flag component,
-     * a translation file, and Accept-Language detection follows automatically.
+     * Native names for locales the interface can show.
+     * Russian is the source language of the UI strings.
+     * Any other locale is offered only when lang/{locale}.json exists.
      *
      * @return array<string, array{name: string}>
      */
-    public static function languages(): array
+    public static function catalog(): array
     {
         return [
             self::Russian => ['name' => 'Русский'],
             self::Latvian => ['name' => 'Latviešu'],
         ];
+    }
+
+    /**
+     * Locales that actually ship with the app: the Russian source strings,
+     * plus every catalog locale that has a translation file.
+     *
+     * @return array<string, array{name: string}>
+     */
+    public static function languages(): array
+    {
+        $languages = [];
+
+        foreach (self::catalog() as $locale => $meta) {
+            if ($locale === self::Russian || is_file(lang_path($locale.'.json'))) {
+                $languages[$locale] = $meta;
+            }
+        }
+
+        return $languages;
     }
 
     /**
@@ -43,7 +62,7 @@ final class AppLocale
     public static function nativeName(string $locale): string
     {
         return self::languages()[$locale]['name']
-            ?? self::languages()[self::Russian]['name'];
+            ?? self::catalog()[self::Russian]['name'];
     }
 
     public static function detect(Request $request): string
