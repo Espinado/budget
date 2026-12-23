@@ -1460,6 +1460,7 @@ function enhanceLanguageSelects() {
         }
 
         root.classList.add('is-enhanced');
+        parts.native.hidden = true;
         parts.native.tabIndex = -1;
         parts.native.setAttribute('aria-hidden', 'true');
         languageSelectOptions(parts.list).forEach((item) => {
@@ -1539,6 +1540,12 @@ document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
         event.preventDefault();
         closeLanguageList(openRoot, true);
+        return;
+    }
+
+    if (event.key === 'Tab') {
+        closeLanguageList(openRoot);
+        parts.trigger.focus();
         return;
     }
 
