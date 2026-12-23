@@ -457,4 +457,56 @@ class QuickExpenseFlowTest extends TestCase
             ->assertDontSee('Kā pagājušajā reizē:', false)
             ->assertDontSee('сегодня, 18/10/2026', false);
     }
+
+    public function test_choosing_a_category_replaces_a_leftover_amount_with_that_category_last_payment(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
+        $this->seed(DemoBudgetSeeder::class);
+
+        $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
+        $household = $user->currentHousehold();
+        $food = $household->categories()->where('name', 'Питание')->firstOrFail();
+        $cigarettes = $household->categories()->where('name', 'Сигареты')->firstOrFail();
+        $cash = $household->accounts()->where('name', 'Наличные')->firstOrFail();
+        $debit = $household->accounts()->where('name', 'Luminor Debet')->firstOrFail();
+
+        app(PeriodGenerator::class)->record(
+            $household,
+            $food,
+            CashflowType::Expense,
+            449,
+            CarbonImmutable::parse('2026-10-17'),
+            null,
+            null,
+            $user->id,
+            $debit,
+        );
+        app(PeriodGenerator::class)->record(
+            $household,
+            $cigarettes,
+            CashflowType::Expense,
+            320,
+            CarbonImmutable::parse('2026-10-17'),
+            null,
+            null,
+            $user->id,
+            $cash,
+        );
+
+        $before = Transaction::query()->where('household_id', $household->id)->count();
+
+        Livewire::actingAs($user)
+            ->test(Dashboard::class)
+            ->call('openQuick', 'expense')
+            ->set('quickAmount', '49,99')
+            ->call('chooseQuickCategory', $food->id)
+            ->assertSet('quickAmount', '4,49')
+            ->assertSet('quickAccountId', $debit->id)
+            ->call('chooseQuickCategory', $cigarettes->id)
+            ->assertSet('quickAmount', '3,20')
+            ->assertSet('quickAccountId', $cash->id)
+            ->call('closeQuick');
+
+        $this->assertSame($before, Transaction::query()->where('household_id', $household->id)->count());
+    }
 }

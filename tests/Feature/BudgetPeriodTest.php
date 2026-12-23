@@ -1100,7 +1100,7 @@ class BudgetPeriodTest extends TestCase
         Livewire::actingAs($user)
             ->test(Dashboard::class)
             ->call('toggleDetail', $line->id)
-            ->assertSet('operationAmount', '')
+            ->assertSet('operationAmount', '4,50')
             ->assertSeeHtml('placeholder="7,99"')
             ->call('toggleDeals', $line->id)
             ->assertSee('11/11/2026')
