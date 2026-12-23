@@ -195,8 +195,8 @@ class BudgetPeriodTest extends TestCase
             ->assertSee('+187,51')
             ->assertSee('data-forecast-total', false)
             ->assertDontSee('Сводка и баланс этого месяца не считаются.')
-            ->assertDontSee('Tet')
-            ->assertDontSee('Аванс');
+            ->assertDontSee('План: Tet')
+            ->assertDontSee('План: Аванс');
     }
 
     public function test_savings_stay_out_of_the_spendable_total(): void

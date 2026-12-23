@@ -21,6 +21,7 @@ use App\Models\PlanTemplate;
 use App\Models\Transaction;
 use App\Models\Transfer;
 use App\Rules\AppDay;
+use App\Services\Budget\BudgetOfflineCatalog;
 use App\Services\Budget\CategorySnapshot;
 use App\Services\Budget\DebtBook;
 use App\Services\Budget\FamilyActivity;
@@ -2135,6 +2136,7 @@ class Dashboard extends Component
             'noteSuggestions' => $this->noteSuggestions($period),
             'factFrom' => ($currentPeriod = app(PeriodGenerator::class)->periodFor($period->household, $today))->starts_on->toDateString(),
             'factTo' => $currentPeriod->ends_on->toDateString(),
+            'offlineCatalog' => app(BudgetOfflineCatalog::class)->for($period->household, auth()->user()),
         ])->title('Family Money');
     }
 

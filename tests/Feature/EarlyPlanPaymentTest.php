@@ -64,7 +64,7 @@ class EarlyPlanPaymentTest extends TestCase
             ->withQueryParams(['period' => $march->id])
             ->test(Dashboard::class)
             ->assertDontSee('Налог на недвижимость')
-            ->assertDontSee('Записать');
+            ->assertDontSee('budget-record', false);
 
         Livewire::actingAs($user)
             ->withQueryParams(['period' => $february->id])

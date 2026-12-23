@@ -71,6 +71,22 @@ async function checkAppVersion() {
     }
 }
 
+function clearBudgetSnapshot() {
+    if (!('serviceWorker' in navigator)) {
+        return;
+    }
+
+    navigator.serviceWorker.ready.then((registration) => {
+        registration.active?.postMessage('clear-budget-cache');
+    }).catch(() => {});
+}
+
+if (window.location.pathname === '/login' || window.location.pathname === '/register') {
+    clearBudgetSnapshot();
+}
+
+document.querySelector('form[action$="/logout"]')?.addEventListener('submit', clearBudgetSnapshot);
+
 function familyMoneyInstalled() {
     return window.matchMedia('(display-mode: standalone)').matches
         || window.matchMedia('(display-mode: fullscreen)').matches
