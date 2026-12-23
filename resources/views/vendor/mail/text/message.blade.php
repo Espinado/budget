@@ -21,7 +21,7 @@
     {{-- Footer --}}
     <x-slot:footer>
         <x-mail::footer>
-            Family Money · семейный бюджет
+            Family Money · {{ __('семейный бюджет') }}
         </x-mail::footer>
     </x-slot:footer>
 </x-mail::layout>

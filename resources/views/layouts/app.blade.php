@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" style="--fm-sheet-progress: {{ json_encode(__('Прогресс')) }}; --fm-sheet-income: {{ json_encode(__('% дохода')) }}; --fm-sheet-plan: {{ json_encode(__('План')) }}; --fm-sheet-actual: {{ json_encode(__('Факт')) }}; --fm-sheet-difference: {{ json_encode(__('Разница')) }};">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -12,6 +12,15 @@
             <meta name="notification-copy-server" content="{{ __('Уведомления разрешены, но сервер ещё не готов их отправлять.') }}">
             <meta name="notification-copy-save-failed" content="{{ __('Не удалось сохранить устройство для уведомлений.') }}">
         @endauth
+        <meta name="confirm-copy-prompt" content="{{ __('Подтвердите действие.') }}">
+        <meta name="confirm-copy-title" content="{{ __('Подтвердите') }}">
+        <meta name="confirm-copy-delete-title" content="{{ __('Удалить?') }}">
+        <meta name="confirm-copy-yes" content="{{ __('Да') }}">
+        <meta name="confirm-copy-delete" content="{{ __('Удалить') }}">
+        <meta name="confirm-copy-cancel" content="{{ __('Отмена') }}">
+        <meta name="confirm-copy-ok" content="{{ __('Хорошо') }}">
+        <meta name="update-copy-progress" content="{{ __('Обновляем…') }}">
+        <meta name="offline-copy" content="{{ __('Офлайн') }}">
         <script>
             (function () {
                 var pref = 'system';
@@ -116,7 +125,7 @@
         @unless (request()->routeIs('home'))
         <div id="install-banner" hidden class="border-b border-sky-200 bg-sky-50">
             <div class="mx-auto flex max-w-6xl flex-col gap-3 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
-                <p id="install-text" class="text-base font-medium">{{ __('Установите Family Money на этот телефон или компьютер.') }}</p>
+                <p id="install-text" class="text-base font-medium" data-ios-copy="{{ __('Установите Family Money на этот iPhone.') }}">{{ __('Установите Family Money на этот телефон или компьютер.') }}</p>
                 <div class="flex shrink-0 gap-2">
                     <button type="button" id="install-button" class="rounded-full bg-sky-800 px-4 py-2 text-base font-medium text-white">{{ __('Установить') }}</button>
                     <button type="button" id="install-later" class="rounded-full px-4 py-2 text-base font-medium text-stone-600">{{ __('Позже') }}</button>

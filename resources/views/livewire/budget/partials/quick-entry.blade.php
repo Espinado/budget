@@ -21,7 +21,7 @@
 @else
 <form wire:submit="saveQuick" class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5">
     <h2 class="text-lg font-semibold {{ $quickKind === 'income' ? 'text-emerald-800' : 'text-rose-800' }}">
-        {{ $quickKind === 'income' ? 'Новый приход' : 'Новый расход' }}
+        {{ $quickKind === 'income' ? __('Новый приход') : __('Новый расход') }}
     </h2>
 
     <div class="mt-3 grid grid-cols-1 gap-3 {{ $quickIsExpense ? '' : 'sm:grid-cols-2' }}">
@@ -86,7 +86,7 @@
                     'property' => 'quickCategoryId',
                     'value' => $quickCategoryId,
                     'categories' => $quickCategories,
-                    'placeholder' => 'Выберите категорию',
+                    'placeholder' => __('Выберите категорию'),
                 ])
                 @error('quickCategoryId') <p class="mt-1 text-base text-rose-700">{{ $message }}</p> @enderror
             </div>

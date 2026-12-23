@@ -49,7 +49,7 @@ class SiteReachableTest extends TestCase
         $this->assertStringContainsString("cache: 'no-store'", $reachable);
         $this->assertStringContainsString("url.pathname === '/app-version'", $worker);
         $this->assertStringContainsString("'/site-reachable.js'", $worker);
-        $this->assertStringContainsString('family-money-12', $worker);
+        $this->assertStringContainsString('family-money-13', $worker);
     }
 
     public function test_browser_offline_failed_probe_and_successful_probe_decide_program_online(): void

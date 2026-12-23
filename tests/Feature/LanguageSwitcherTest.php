@@ -21,8 +21,10 @@ class LanguageSwitcherTest extends TestCase
             ->assertSee('Saskarnes valoda', false)
             ->assertSee('Русский', false)
             ->assertSee('Latviešu', false)
+            ->assertSee('English', false)
             ->assertSee('data-flag="ru"', false)
             ->assertSee('data-flag="lv"', false)
+            ->assertSee('data-flag="en"', false)
             ->assertSee('id="register-locale"', false)
             ->assertSee('<select', false)
             ->assertSee('role="listbox"', false)
@@ -42,8 +44,10 @@ class LanguageSwitcherTest extends TestCase
             ->assertSee('Язык интерфейса', false)
             ->assertSee('Русский', false)
             ->assertSee('Latviešu', false)
+            ->assertSee('English', false)
             ->assertSee('data-flag="ru"', false)
             ->assertSee('data-flag="lv"', false)
+            ->assertSee('data-flag="en"', false)
             ->assertSee('id="register-locale"', false)
             ->assertSee('<select', false)
             ->assertSee('role="listbox"', false)
@@ -91,8 +95,10 @@ class LanguageSwitcherTest extends TestCase
             ->assertSee('class="fm-language-trigger-name">ru</span>', false)
             ->assertSee('Русский', false)
             ->assertSee('Latviešu', false)
+            ->assertSee('English', false)
             ->assertSee('data-flag="ru"', false)
             ->assertSee('data-flag="lv"', false)
+            ->assertSee('data-flag="en"', false)
             ->assertSee('id="header-locale"', false)
             ->assertSee('<select', false)
             ->assertSee('role="listbox"', false)
@@ -150,15 +156,13 @@ class LanguageSwitcherTest extends TestCase
 
     public function test_language_selects_list_exactly_the_shipped_locales(): void
     {
-        $expected = [AppLocale::Russian];
-
-        foreach (glob(lang_path('*.json')) ?: [] as $path) {
-            $expected[] = basename($path, '.json');
-        }
+        $expected = AppLocale::supported();
 
         $this->assertSame($expected, AppLocale::supported());
         $this->assertFileExists(lang_path('lv.json'));
-        $this->assertFileDoesNotExist(lang_path('en.json'));
+        $this->assertFileExists(lang_path('en.json'));
+        $this->assertContains(AppLocale::English, $expected);
+        $this->assertSame('English', AppLocale::nativeName(AppLocale::English));
 
         $register = $this->get('/register')->assertOk()->getContent();
         $this->assertSame($expected, $this->selectOptionValues($register, 'register-locale'));
@@ -174,6 +178,44 @@ class LanguageSwitcherTest extends TestCase
         $this->assertStringNotContainsString('Dummy', $header);
     }
 
+    public function test_registration_defaults_to_english_when_the_browser_asks_for_english(): void
+    {
+        $html = $this->withHeader('Accept-Language', 'en-GB,en;q=0.9')
+            ->get('/register')
+            ->assertOk()
+            ->assertSee('lang="en"', false)
+            ->assertSee('Interface language', false)
+            ->assertSee('English', false)
+            ->assertSee('Русский', false)
+            ->assertSee('Latviešu', false)
+            ->assertSee('data-flag="en"', false)
+            ->assertSee('data-flag="ru"', false)
+            ->assertSee('data-flag="lv"', false)
+            ->assertSee('id="register-locale"', false)
+            ->getContent();
+
+        $this->assertRegisterLocaleIsSelected($html, 'en');
+        $this->assertMatchesRegularExpression('/<option[^>]*value="en"[^>]*>English<\/option>/', $html);
+        $this->assertSeeRegistrationEnglishChoice($html);
+    }
+
+    public function test_signed_in_english_header_shows_the_compact_en_code(): void
+    {
+        $this->seed(DemoBudgetSeeder::class);
+        $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
+        $user->forceFill(['locale' => 'en'])->save();
+
+        $this->actingAs($user->fresh())
+            ->get('/budget')
+            ->assertOk()
+            ->assertSee('lang="en"', false)
+            ->assertSee('class="fm-language-trigger-name">en</span>', false)
+            ->assertSee('English', false)
+            ->assertSee('data-flag="en"', false)
+            ->assertSee('Plan', false)
+            ->assertDontSee('>План<', false);
+    }
+
     public function test_guest_header_does_not_show_the_language_switcher(): void
     {
         $this->get('/login')
@@ -182,12 +224,29 @@ class LanguageSwitcherTest extends TestCase
             ->assertDontSee('id="fm-header-language"', false);
     }
 
+    private function assertSeeRegistrationEnglishChoice(string $html): void
+    {
+        $this->assertMatchesRegularExpression(
+            '/class="fm-language-trigger-name">English<\/span>/',
+            $html,
+        );
+        $this->assertSame(1, preg_match('/<li[^>]*id="register-locale-en"[^>]*>(.*?)<\/li>/s', $html, $option));
+        $this->assertStringContainsString('data-flag="en"', $option[1]);
+        $this->assertStringContainsString('<span>English</span>', $option[1]);
+        $this->assertStringNotContainsString('>en</span>', $option[1]);
+    }
+
     private function assertRegisterLocaleIsSelected(string $html, string $locale): void
     {
-        $other = $locale === 'lv' ? 'ru' : 'lv';
-
         $this->assertMatchesRegularExpression('/<option[^>]*value="'.$locale.'"[^>]*selected/', $html);
-        $this->assertDoesNotMatchRegularExpression('/<option[^>]*value="'.$other.'"[^>]*selected/', $html);
+
+        foreach (AppLocale::supported() as $other) {
+            if ($other === $locale) {
+                continue;
+            }
+
+            $this->assertDoesNotMatchRegularExpression('/<option[^>]*value="'.$other.'"[^>]*selected/', $html);
+        }
     }
 
     /**

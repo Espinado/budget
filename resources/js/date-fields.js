@@ -8,7 +8,15 @@ const boundFields = new Set();
 function pageLocale() {
     const lang = (document.documentElement.lang || 'ru').toLowerCase();
 
-    return lang.startsWith('lv') ? Latvian : Russian;
+    if (lang.startsWith('lv')) {
+        return Latvian;
+    }
+
+    if (lang.startsWith('en')) {
+        return undefined;
+    }
+
+    return Russian;
 }
 
 function isoFromTyped(raw) {

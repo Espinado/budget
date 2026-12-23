@@ -1,5 +1,5 @@
-const VERSION = 'family-money-12';
-const CACHE = 'family-money-budget-12';
+const VERSION = 'family-money-13';
+const CACHE = 'family-money-budget-13';
 const SHELL = [
     '/offline-budget.js',
     '/site-reachable.js',
@@ -134,9 +134,25 @@ async function appPage(request) {
     }
 }
 
+function offlineCopy() {
+    const lang = String(self.navigator?.language || 'ru').toLowerCase();
+
+    if (lang.startsWith('lv')) {
+        return { lang: 'lv', text: 'Bezsaistē' };
+    }
+
+    if (lang.startsWith('en')) {
+        return { lang: 'en', text: 'Offline' };
+    }
+
+    return { lang: 'ru', text: 'Офлайн' };
+}
+
 function offlinePage() {
+    const copy = offlineCopy();
+
     return new Response(
-        '<!DOCTYPE html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Family Money</title><body style="font-family: sans-serif; padding: 1.5rem;"><p>Офлайн</p></body></html>',
+        '<!DOCTYPE html><html lang="' + copy.lang + '"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Family Money</title><body style="font-family: sans-serif; padding: 1.5rem;"><p>' + copy.text + '</p></body></html>',
         { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
     );
 }

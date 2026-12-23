@@ -154,7 +154,9 @@
                         $chosenAccount = $checkingAccounts->first(fn ($account) => (int) $account->id === (int) ($payAccountId ?? 0));
                         $typedPay = \App\Support\Money::toCents(\App\Support\Money::normalize($operationAmount));
                         $fullPay = $payOpen && $typedPay !== null && $typedPay === (int) $payOutstanding;
-                        $payAsk = 'Оплатить «'.$payLine->title.'» полностью, '.money((int) $payLine->amount_cents).($chosenAccount ? ' со счёта '.$chosenAccount->name : '').'?';
+                        $payAsk = $chosenAccount
+                            ? __('Оплатить «:title» полностью, :amount со счёта :account?', ['title' => $payLine->title, 'amount' => money((int) $payLine->amount_cents), 'account' => $chosenAccount->name])
+                            : __('Оплатить «:title» полностью, :amount?', ['title' => $payLine->title, 'amount' => money((int) $payLine->amount_cents)]);
                     @endphp
                     <form wire:submit="confirmPay" data-focus-fields class="flex flex-col gap-2">
                         <label class="block">

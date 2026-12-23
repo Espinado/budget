@@ -130,7 +130,7 @@ function showInstallOffer() {
     const text = document.getElementById('install-text');
 
     if (text) {
-        text.textContent = 'Установите Family Money на этот iPhone.';
+        text.textContent = text.dataset.iosCopy || 'Установите Family Money на этот iPhone.';
     }
 
     document.getElementById('install-button')?.setAttribute('hidden', '');
@@ -186,7 +186,7 @@ document.getElementById('update-button')?.addEventListener('click', (event) => {
     }
 
     button.disabled = true;
-    button.textContent = 'Обновляем…';
+    button.textContent = document.querySelector('meta[name="update-copy-progress"]')?.content || 'Обновляем…';
     window.setTimeout(() => window.location.reload(), 200);
 });
 

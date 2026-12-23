@@ -120,7 +120,10 @@ class ExpenseDraftTest extends TestCase
         $this->assertMatchesRegularExpression('/async function readReceipt\(key\) \{[\s\S]*?catch \(error\) \{\s*return null;/', $drafts);
         $this->assertStringContainsString("labels.offline || 'Офлайн. Остаток будет пересчитан при подключении интернета.'", $drafts);
         $this->assertStringContainsString('FamilyMoneySiteReachable', $drafts);
-        $this->assertStringContainsString('<p>Офлайн</p>', $script);
+        $this->assertStringContainsString("text: 'Офлайн'", $script);
+        $this->assertStringContainsString("text: 'Offline'", $script);
+        $this->assertStringContainsString("text: 'Bezsaistē'", $script);
+        $this->assertStringContainsString("lang.startsWith('en')", $script);
         $this->assertStringNotContainsString('labels.stale', $drafts);
         $this->assertStringContainsString('/site-reachable.js', $script);
     }

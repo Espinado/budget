@@ -13,7 +13,7 @@ class SetLocale
 {
     /**
      * Prefer the signed-in user's saved language, then a guest session choice,
-     * then Latvian when the browser asks for it; otherwise keep Russian.
+     * then a supported browser language; otherwise keep Russian.
      */
     public function handle(Request $request, Closure $next): Response
     {

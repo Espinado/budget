@@ -10,6 +10,8 @@ final class AppLocale
 
     public const Latvian = 'lv';
 
+    public const English = 'en';
+
     public const SessionKey = 'locale';
 
     /**
@@ -24,6 +26,7 @@ final class AppLocale
         return [
             self::Russian => ['name' => 'Русский'],
             self::Latvian => ['name' => 'Latviešu'],
+            self::English => ['name' => 'English'],
         ];
     }
 

@@ -37,7 +37,7 @@
         </label>
         <label class="mt-3 block">
             <span class="text-base text-stone-500">{{ __('Дата') }}</span>
-            <input id="budget-draft-date" inputmode="numeric" placeholder="дд/мм/гггг" class="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2 text-base outline-none focus:border-sky-500">
+            <input id="budget-draft-date" inputmode="numeric" placeholder="{{ __('дд/мм/гггг') }}" class="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2 text-base outline-none focus:border-sky-500">
         </label>
         <label class="mt-3 block">
             <span class="text-base text-stone-500">{{ __('Примечание') }}</span>

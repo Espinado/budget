@@ -30,7 +30,7 @@
     @else
         <div class="flex flex-wrap items-center justify-between gap-2">
             @if ($children->isNotEmpty())
-                <button type="button" wire:click="toggleCategory({{ $category->id }})" class="inline-flex min-w-0 items-center gap-2 break-words text-left" aria-expanded="{{ $showChildren ? 'true' : 'false' }}" aria-label="{{ $showChildren ? 'Закрыть' : 'Открыть' }} {{ $category->name }}">
+                <button type="button" wire:click="toggleCategory({{ $category->id }})" class="inline-flex min-w-0 items-center gap-2 break-words text-left" aria-expanded="{{ $showChildren ? 'true' : 'false' }}" aria-label="{{ $showChildren ? __('Закрыть') : __('Открыть') }} {{ $category->name }}">
                     <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sky-500 text-white" aria-hidden="true">
                         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                             @if ($showChildren)

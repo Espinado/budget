@@ -32,7 +32,7 @@
             </button>
             <div class="min-w-0">
                 <div class="flex items-center gap-2">
-                    <span class="inline-grid h-8 w-8 shrink-0 place-items-center rounded-full" style="background: conic-gradient(var(--ink) {{ $periodPct }}%, var(--line) 0)" title="День {{ $progress['elapsed'] }} из {{ $progress['length'] }}">
+                    <span class="inline-grid h-8 w-8 shrink-0 place-items-center rounded-full" style="background: conic-gradient(var(--ink) {{ $periodPct }}%, var(--line) 0)" title="{{ __('День :elapsed из :length', ['elapsed' => $progress['elapsed'], 'length' => $progress['length']]) }}">
                         <span class="h-6 w-6 rounded-full bg-paper"></span>
                     </span>
                     <div class="min-w-0">
@@ -42,14 +42,14 @@
                         <p class="break-words text-base text-stone-600">
                             {{ ru_date($period->starts_on) }} — {{ ru_date($period->ends_on) }}
                             @if ($progress['underway'])
-                                · день {{ $progress['elapsed'] }} из {{ $progress['length'] }}
+                                · {{ __('день :elapsed из :length', ['elapsed' => $progress['elapsed'], 'length' => $progress['length']]) }}
                                 @if ($progress['remaining'] > 0)
-                                    · ещё {{ ru_days($progress['remaining']) }}
+                                    · {{ __('ещё') }} {{ ru_days($progress['remaining']) }}
                                 @endif
                             @elseif ($progress['remaining'] === 0)
-                                Период уже закончился
+                                {{ __('Период уже закончился') }}
                             @else
-                                Период ещё не начался
+                                {{ __('Период ещё не начался') }}
                             @endif
                         </p>
                     </div>
@@ -286,7 +286,7 @@
     </section>
 
     <div class="fm-budget-actions flex flex-col gap-2 md:flex-row md:flex-nowrap md:items-stretch md:gap-3">
-        <button type="button" wire:click="copyToNextMonth" wire:confirm="Скопировать бюджет в следующий месяц? Строки, которые уже были скопированы, не повторятся." class="inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-full bg-sky-100 px-3 py-2 text-base font-medium text-sky-900 ring-1 ring-sky-100 md:w-auto">
+        <button type="button" wire:click="copyToNextMonth" wire:confirm="{{ __('Скопировать бюджет в следующий месяц? Строки, которые уже были скопированы, не повторятся.') }}" class="inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-full bg-sky-100 px-3 py-2 text-base font-medium text-sky-900 ring-1 ring-sky-100 md:w-auto">
             {{ __('Копировать бюджет') }}
         </button>
         @if ($accounts->count() > 1)
@@ -368,7 +368,7 @@
 
     @if ($showPlan)
         <form id="plan-entry" wire:submit="addPlanLine" class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5" style="scroll-margin-top: 1rem">
-            <h2 class="font-medium">Запись в {{ ru_month($period->starts_on) }}</h2>
+            <h2 class="font-medium">{{ __('Запись в :month', ['month' => ru_month($period->starts_on)]) }}</h2>
             <x-segmented class="mt-3" :label="__('Тип записи')" :columns="$savingsAccounts->isNotEmpty() ? 3 : 2">
                 <x-segmented-option wire:click="$set('newPlanType', 'expense')" :active="$newPlanType === 'expense'">{{ __('Расход') }}</x-segmented-option>
                 <x-segmented-option wire:click="$set('newPlanType', 'income')" :active="$newPlanType === 'income'">{{ __('Приход') }}</x-segmented-option>
@@ -388,7 +388,7 @@
                         'property' => 'newPlanCategoryId',
                         'value' => $newPlanCategoryId,
                         'categories' => $categories->where('type.value', $newPlanType),
-                        'placeholder' => 'Выберите',
+                        'placeholder' => __('Выберите'),
                     ])
                 </div>
                 @endif

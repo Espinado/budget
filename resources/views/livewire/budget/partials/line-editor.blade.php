@@ -4,7 +4,7 @@
 <form wire:submit="saveLine" class="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-end">
     <label class="block w-36">
         <span class="text-base text-stone-500">{{ __('Сумма плана, €') }}</span>
-        <input wire:model="lineAmount" data-money inputmode="decimal" placeholder="0" aria-label="Сумма плана {{ $line->title }}" class="mt-1 w-full rounded-xl border border-stone-200 px-2 py-1.5 text-lg outline-none focus:border-sky-500 {{ $errors->has('lineAmount') ? 'field-invalid' : '' }}">
+        <input wire:model="lineAmount" data-money inputmode="decimal" placeholder="0" aria-label="{{ __('Сумма плана') }} {{ $line->title }}" class="mt-1 w-full rounded-xl border border-stone-200 px-2 py-1.5 text-lg outline-none focus:border-sky-500 {{ $errors->has('lineAmount') ? 'field-invalid' : '' }}">
     </label>
     @unless ($line->isSavingsTransfer())
     <div class="block min-w-40 flex-1">

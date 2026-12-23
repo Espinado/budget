@@ -30,19 +30,23 @@ class LocaleTest extends TestCase
 
     public function test_default_without_header_stays_russian(): void
     {
-        $this->get('/login')
+        $this->withHeader('Accept-Language', '')
+            ->get('/login')
             ->assertOk()
             ->assertSee('Войти', false)
-            ->assertSee('Запомнить меня', false);
+            ->assertSee('Запомнить меня', false)
+            ->assertSee('lang="ru"', false);
     }
 
-    public function test_english_browser_falls_back_to_russian(): void
+    public function test_english_browser_shows_english_ui(): void
     {
         $this->withHeader('Accept-Language', 'en-US,en;q=0.9')
             ->get('/login')
             ->assertOk()
-            ->assertSee('Войти', false)
-            ->assertDontSee('Ienākt', false);
+            ->assertSee('Log in', false)
+            ->assertDontSee('Войти', false)
+            ->assertDontSee('Ienākt', false)
+            ->assertSee('lang="en"', false);
     }
 
     public function test_help_and_auth_pages_ok_in_latvian(): void
@@ -57,7 +61,9 @@ class LocaleTest extends TestCase
             ->assertSee('Mēneša plāns', false)
             ->assertSee('Maksājuma reference', false)
             ->assertSee('Banka / līzings', false)
-            ->assertSee('Blakus jautājuma zīmei ir tēmas ikona.', false)
+            ->assertSee('Galvene vienmēr ir vienā rindā', false)
+            ->assertSee('«ru», «lv» vai «en»', false)
+            ->assertSee('«Русский», «Latviešu» un «English»', false)
             ->assertSee('Ikona ir katrā ekrānā, kur galvenē ir jautājuma zīme, arī ieejā.', false)
             ->assertSee('Izvēle tiek glabāta šajā ierīcē un nemaina ģimenes datus.', false)
             ->assertDontSee('Iestatījumos ir tā pati izvēle', false)
@@ -80,6 +86,31 @@ class LocaleTest extends TestCase
         $this->withHeader('Accept-Language', 'lv')
             ->get('/forgot-password')
             ->assertOk();
+
+        $this->withHeader('Accept-Language', 'en')
+            ->get('/help')
+            ->assertOk()
+            ->assertSee('Help', false)
+            ->assertSee('Contents', false)
+            ->assertSee('Navigation', false)
+            ->assertSee('How much will remain', false)
+            ->assertSee('The header is always one row', false)
+            ->assertSee('the closed language button shows the flag and the short code', false)
+            ->assertSee('«ru», «lv» or «en»', false)
+            ->assertSee('«Русский», «Latviešu» and «English»', false)
+            ->assertSee('dd/mm/yyyy', false)
+            ->assertDontSee('Помощь', false)
+            ->assertDontSee('дд/мм/гггг', false);
+
+        $this->withHeader('Accept-Language', 'en')
+            ->get('/register')
+            ->assertOk()
+            ->assertSee('Registration', false)
+            ->assertSee('Interface language', false)
+            ->assertSee('English', false)
+            ->assertSee('data-flag="en"', false)
+            ->assertSee('Русский', false)
+            ->assertSee('Latviešu', false);
     }
 
     public function test_help_still_russian_by_default_for_existing_assertions(): void

@@ -8,7 +8,7 @@
 <article class="stats-card" @if ($depth > 0) style="margin-left: {{ min($depth, 4) * 0.75 }}rem" @endif>
     <button
         type="button"
-        @if ($hasChildren) wire:click="toggleCategory({{ $category->id }})" aria-expanded="{{ $open ? 'true' : 'false' }}" aria-label="{{ $open ? 'Закрыть' : 'Открыть' }} {{ $category->name }}" @else wire:click="selectCategory({{ $category->id }})" aria-expanded="{{ $purchasesOpen }}" aria-label="{{ $showPurchases ? 'Закрыть покупки' : 'Покупки' }} {{ $category->name }}" @endif
+        @if ($hasChildren) wire:click="toggleCategory({{ $category->id }})" aria-expanded="{{ $open ? 'true' : 'false' }}" aria-label="{{ $open ? __('Закрыть') : __('Открыть') }} {{ $category->name }}" @else wire:click="selectCategory({{ $category->id }})" aria-expanded="{{ $purchasesOpen }}" aria-label="{{ $showPurchases ? __('Закрыть покупки') : __('Покупки') }} {{ $category->name }}" @endif
         class="inline-flex items-center gap-2 text-left text-lg font-medium text-ink"
     >
         @if ($hasChildren)
@@ -38,7 +38,7 @@
             $ownOpen = (int) $this->category === (int) $category->id && $this->own;
         @endphp
         <article class="stats-card" style="margin-left: {{ min($depth + 1, 4) * 0.75 }}rem">
-            <button type="button" wire:click="selectCategory({{ $category->id }}, true)" class="inline-flex items-center gap-2 text-left text-lg font-medium text-ink" aria-expanded="{{ $ownOpen ? 'true' : 'false' }}" aria-label="{{ $ownOpen ? 'Закрыть покупки' : 'Покупки' }} без подкатегории">
+            <button type="button" wire:click="selectCategory({{ $category->id }}, true)" class="inline-flex items-center gap-2 text-left text-lg font-medium text-ink" aria-expanded="{{ $ownOpen ? 'true' : 'false' }}" aria-label="{{ $ownOpen ? __('Закрыть покупки') : __('Покупки') }} {{ __('без подкатегории') }}">
                 <x-mark :for="$category->name" :kind="$kind" :icon="$category->icon" class="h-9 w-9" />
                 <span>{{ __('Без подкатегории') }}</span>
             </button>

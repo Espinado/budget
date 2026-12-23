@@ -11,7 +11,7 @@
     $operationShowDate = ! $operationIsExpense || $operationDateOpen || ! $operationDateIsToday || $errors->has('operationDate');
 @endphp
 <form wire:submit="addOperation" class="mt-3 border-t border-sky-100 pt-3" data-focus-fields>
-    <p class="text-base text-stone-600">План на месяц {{ money($line->amount_cents) }}. Каждую операцию записываем отдельно, не всю сумму сразу.</p>
+    <p class="text-base text-stone-600">{{ __('План на месяц :amount. Каждую операцию записываем отдельно, не всю сумму сразу.', ['amount' => money($line->amount_cents)]) }}</p>
     @if ($operationIsExpense)
         <div class="mt-2 grid grid-cols-1 gap-3">
             <label class="block">
