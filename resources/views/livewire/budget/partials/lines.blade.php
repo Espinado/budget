@@ -31,7 +31,7 @@
                             @endif
                         </div>
                         <p class="shrink-0 text-right">
-                            <span class="block text-xs text-stone-400">{{ $kind === 'income' ? 'Пришло' : 'Факт' }}</span>
+                            <span class="block text-xs text-stone-400">{{ $kind === 'income' ? __('Пришло') : __('Факт') }}</span>
                             <span class="font-semibold tabular-nums">{{ money($received) }}</span>
                         </p>
                     </div>
@@ -43,7 +43,7 @@
                                 data-money
                                 inputmode="decimal"
                                 placeholder="{{ __('сумма') }}"
-                                aria-label="План {{ $line->title }}"
+                                aria-label="{{ __('План') }} {{ $line->title }}"
                                 class="w-20 bg-transparent text-base font-semibold tabular-nums outline-none placeholder:font-normal placeholder:text-stone-400"
                             >
                             <span class="text-xs text-stone-400">€</span>
@@ -51,28 +51,28 @@
                         <button type="button" wire:click="toggleDetail({{ $line->id }})" class="rounded-full bg-ink px-2.5 py-1 text-xs font-medium text-white">{{ __('Записать') }}</button>
                         <p class="text-xs {{ $over ? 'text-rose-700' : 'text-stone-500' }}">
                             @if ($unplanned && $received === 0)
-                                впишите план
+                                {{ __('впишите план') }}
                             @elseif ($unplanned)
-                                план не задан
+                                {{ __('план не задан') }}
                             @elseif ($kind === 'income')
                                 @if ($received === 0)
-                                    ещё не пришло
+                                    {{ __('ещё не пришло') }}
                                 @elseif ($left === 0)
-                                    пришло
+                                    {{ __('пришло') }}
                                 @elseif ($left > 0)
-                                    ещё {{ money($left) }}
+                                    {{ __('ещё :amount', ['amount' => money($left)]) }}
                                 @else
-                                    больше плана на {{ money(-$left) }}
+                                    {{ __('больше плана на :amount', ['amount' => money(-$left)]) }}
                                 @endif
                             @else
                                 @if ($received === 0)
-                                    осталось {{ money($line->amount_cents) }}
+                                    {{ __('осталось :amount', ['amount' => money($line->amount_cents)]) }}
                                 @elseif ($left === 0)
-                                    совпало
+                                    {{ __('совпало') }}
                                 @elseif ($left > 0)
-                                    осталось {{ money($left) }}
+                                    {{ __('осталось :amount', ['amount' => money($left)]) }}
                                 @else
-                                    больше плана на {{ money(-$left) }}
+                                    {{ __('больше плана на :amount', ['amount' => money(-$left)]) }}
                                 @endif
                             @endif
                         </p>

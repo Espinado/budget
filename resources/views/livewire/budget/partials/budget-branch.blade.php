@@ -22,7 +22,7 @@
     <tr class="budget-subcategory {{ $rowTone($nodePlanned, $nodeActual) }}">
         <td colspan="6" class="py-3 pr-3" style="padding-left: {{ $pad }}rem">
             @if ($hasNested)
-                <button type="button" wire:click="toggleCategory({{ $node->category->id }})" class="inline-flex items-center gap-2 text-left text-lg font-medium" aria-expanded="{{ $nodeOpen ? 'true' : 'false' }}" aria-label="{{ $nodeOpen ? 'Закрыть' : 'Открыть' }} {{ $node->category->name }}">
+                <button type="button" wire:click="toggleCategory({{ $node->category->id }})" class="inline-flex items-center gap-2 text-left text-lg font-medium" aria-expanded="{{ $nodeOpen ? 'true' : 'false' }}" aria-label="{{ $nodeOpen ? __('Закрыть') : __('Открыть') }} {{ $node->category->name }}">
                     <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center budget-chevron rounded-full text-white" aria-hidden="true">
                         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                             @if ($nodeOpen)
@@ -88,7 +88,7 @@
                     </span>
                 </button>
             @else
-                <button type="button" @if ($monthOpen) wire:click="editLine({{ $line->id }})" @endif class="inline-flex items-center gap-2 text-left text-lg font-medium" @if ($monthOpen) aria-label="Изменить план {{ $line->title }}" @endif>
+                <button type="button" @if ($monthOpen) wire:click="editLine({{ $line->id }})" @endif class="inline-flex items-center gap-2 text-left text-lg font-medium" @if ($monthOpen) aria-label="{{ __('Изменить план') }} {{ $line->title }}" @endif>
                     <x-mark :for="$nodeSingle ? $node->category->name : $line->title" :kind="$kind" :icon="$node->category->icon" class="h-9 w-9" />
                     <span>
                         <span class="text-lg {{ $nodeSingle ? 'font-medium' : '' }}">{{ $nodeSingle ? $node->category->name : $line->title }}</span>
@@ -111,7 +111,7 @@
                 'done' => $lineDone,
                 'percent' => $linePercent,
                 'click' => $monthOpen ? 'editLine('.$line->id.')' : null,
-                'label' => 'Изменить план '.$line->title,
+                'label' => __('Изменить план').' '.$line->title,
                 'record' => ($monthCurrent || ($monthFuture && $line->installment === null)) ? $line->id : null,
                 'pay' => $creditPay ? $line->id : null,
                 'payTitle' => $line->title,

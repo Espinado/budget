@@ -131,7 +131,7 @@ class ExpenseDraftAcceptor
                     'transaction_id' => $transaction->id,
                 ]);
 
-                FamilyActivity::tell($household, $user->name.': '.__('новый ').'расход '.money($cents).', '.$category->name);
+                FamilyActivity::tell($household, $user->name.': '.__('новый ').__('расход').' '.money($cents).', '.$category->name);
 
                 return $transaction->fresh();
             });

@@ -90,7 +90,8 @@ class Account extends Model
 
         return ! str_contains($name, 'копил')
             && ! str_contains($name, 'krājk')
-            && ! str_contains($name, 'krajk');
+            && ! str_contains($name, 'krajk')
+            && ! str_contains($name, 'piggy');
     }
 
     public function household(): BelongsTo

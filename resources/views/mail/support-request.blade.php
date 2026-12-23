@@ -1,6 +1,6 @@
-Почта: {{ $senderEmail }}
+{{ __('Почта') }}: {{ $senderEmail }}
 @if ($topic !== '')
-Тема: {{ $topic }}
+{{ __('Тема') }}: {{ $topic }}
 @endif
 
 {{ $text }}

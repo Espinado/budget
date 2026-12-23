@@ -403,20 +403,24 @@ window.addEventListener('pageshow', (event) => {
 
 armAccordionIdle();
 
+function confirmCopy(name, fallback) {
+    return document.querySelector('meta[name="' + name + '"]')?.content || fallback;
+}
+
 function askWithSweetAlert(message) {
-    const text = String(message || 'Подтвердите действие.');
-    const destructive = /удал|убрать/i.test(text);
+    const text = String(message || confirmCopy('confirm-copy-prompt', 'Подтвердите действие.'));
+    const destructive = /удал|убрать|delete|remove/i.test(text);
 
     return Swal.fire({
-        title: destructive ? 'Удалить?' : 'Подтвердите',
+        title: destructive ? confirmCopy('confirm-copy-delete-title', 'Удалить?') : confirmCopy('confirm-copy-title', 'Подтвердите'),
         text,
         icon: 'warning',
         showCancelButton: true,
         focusCancel: true,
         heightAuto: false,
         buttonsStyling: true,
-        confirmButtonText: destructive ? 'Удалить' : 'Да',
-        cancelButtonText: 'Отмена',
+        confirmButtonText: destructive ? confirmCopy('confirm-copy-delete', 'Удалить') : confirmCopy('confirm-copy-yes', 'Да'),
+        cancelButtonText: confirmCopy('confirm-copy-cancel', 'Отмена'),
         confirmButtonColor: destructive ? '#e11d48' : '#0f6e6b',
         cancelButtonColor: '#78716c',
         reverseButtons: true,
@@ -456,7 +460,7 @@ function bindSweetConfirms(root) {
 window.alert = (message) => {
     Swal.fire({
         text: String(message ?? ''),
-        confirmButtonText: 'Хорошо',
+        confirmButtonText: confirmCopy('confirm-copy-ok', 'Хорошо'),
         confirmButtonColor: '#0f6e6b',
         heightAuto: false,
     });

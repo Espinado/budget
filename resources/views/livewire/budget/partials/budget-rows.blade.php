@@ -92,7 +92,7 @@
     @if (! $single)
         <tr class="budget-parent {{ $rowTone($rolledPlanned, $rolledActual) }}" @if ($kind === 'expense') id="plan-expense-{{ $group->category->id }}" data-plan-expense="{{ $group->category->id }}" @endif>
             <td colspan="6" class="px-3 py-3">
-                <button type="button" wire:click="toggleCategory({{ $group->category->id }})" class="inline-flex items-center gap-2 text-left text-lg font-medium" aria-expanded="{{ $open ? 'true' : 'false' }}" aria-label="{{ $open ? 'Закрыть' : 'Открыть' }} {{ $group->category->name }}">
+                <button type="button" wire:click="toggleCategory({{ $group->category->id }})" class="inline-flex items-center gap-2 text-left text-lg font-medium" aria-expanded="{{ $open ? 'true' : 'false' }}" aria-label="{{ $open ? __('Закрыть') : __('Открыть') }} {{ $group->category->name }}">
                     <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center budget-chevron rounded-full text-white" aria-hidden="true">
                         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                             @if ($open)
@@ -159,7 +159,7 @@
                         </span>
                     </button>
                 @else
-                    <button type="button" @if ($monthOpen) wire:click="editLine({{ $line->id }})" @endif class="inline-flex items-center gap-2 text-left text-lg font-medium" @if ($monthOpen) aria-label="Изменить план {{ $line->title }}" @endif>
+                    <button type="button" @if ($monthOpen) wire:click="editLine({{ $line->id }})" @endif class="inline-flex items-center gap-2 text-left text-lg font-medium" @if ($monthOpen) aria-label="{{ __('Изменить план') }} {{ $line->title }}" @endif>
                         <x-mark :for="$single ? $group->category->name : $line->title" :kind="$kind" :icon="$single ? $group->category->icon : $matchedChild?->category->icon" class="h-9 w-9" />
                         <span>
                             <span class="text-lg {{ $single ? 'font-medium' : '' }}">{{ $single ? $group->category->name : $line->title }}</span>
@@ -188,7 +188,7 @@
                     'done' => $lineDone,
                     'percent' => $linePercent,
                     'click' => $monthOpen ? 'editLine('.$line->id.')' : null,
-                    'label' => 'Изменить план '.$line->title,
+                    'label' => __('Изменить план').' '.$line->title,
                     'record' => ($monthCurrent || ($monthFuture && $line->installment === null)) ? $line->id : null,
                     'pay' => $creditPay ? $line->id : null,
                     'payTitle' => $line->title,

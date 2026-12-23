@@ -15,11 +15,11 @@ class AccountIcons
         $role = $account->role instanceof AccountRole ? $account->role->value : (string) $account->role;
         $name = mb_strtolower($account->name);
 
-        if ($role === AccountRole::Savings->value || str_contains($name, 'копил') || str_contains($name, 'krājk') || str_contains($name, 'krajk')) {
+        if ($role === AccountRole::Savings->value || str_contains($name, 'копил') || str_contains($name, 'krājk') || str_contains($name, 'krajk') || str_contains($name, 'piggy')) {
             return ['icon' => 'piggy', 'tone' => 'bg-emerald-100 text-emerald-800'];
         }
 
-        if ($account->kind === 'cash' || str_contains($name, 'налич') || str_contains($name, 'skaidr')) {
+        if ($account->kind === 'cash' || str_contains($name, 'налич') || str_contains($name, 'skaidr') || str_contains($name, 'cash')) {
             return ['icon' => 'coins', 'tone' => 'bg-emerald-100 text-emerald-800'];
         }
 

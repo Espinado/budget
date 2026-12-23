@@ -59,5 +59,7 @@ class HeaderLayoutTest extends TestCase
         $this->assertSame('ru', $trigger[1]);
         $this->assertStringContainsString('Русский', $html);
         $this->assertStringContainsString('Latviešu', $html);
+        $this->assertStringContainsString('English', $html);
+        $this->assertStringContainsString('data-flag="en"', $html);
     }
 }

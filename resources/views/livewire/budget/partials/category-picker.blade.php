@@ -8,7 +8,7 @@
 @php
     $choices = \App\Support\CategoryTree::choices($categories);
     $chosen = $categories->firstWhere('id', (int) $value);
-    $chosenLabel = $chosen ? \App\Support\CategoryTree::label($categories, $chosen) : ($placeholder ?? 'Выберите');
+    $chosenLabel = $chosen ? \App\Support\CategoryTree::label($categories, $chosen) : ($placeholder ?? __('Выберите'));
     $pickerLabel = isset($label) ? $label : __('Категория');
 @endphp
 <details class="category-picker mt-1 {{ $errors->has($property) ? 'field-invalid' : '' }}" ontoggle="if (this.open) this.querySelector('[data-selected]')?.scrollIntoView({ block: 'nearest' })">

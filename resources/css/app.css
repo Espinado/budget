@@ -1100,11 +1100,11 @@ html.dark .budget-record {
         grid-column: 1 / -1;
     }
 
-    .budget-sheet > table > tbody > tr > td:nth-child(2)::before { content: "Прогресс"; }
-    .budget-sheet > table > tbody > tr > td:nth-child(3)::before { content: "% дохода"; }
-    .budget-sheet > table > tbody > tr > td:nth-child(4)::before { content: "План"; }
-    .budget-sheet > table > tbody > tr > td:nth-child(5)::before { content: "Факт"; }
-    .budget-sheet > table > tbody > tr > td:nth-child(6)::before { content: "Разница"; }
+    .budget-sheet > table > tbody > tr > td:nth-child(2)::before { content: var(--fm-sheet-progress, "Прогресс"); }
+    .budget-sheet > table > tbody > tr > td:nth-child(3)::before { content: var(--fm-sheet-income, "% дохода"); }
+    .budget-sheet > table > tbody > tr > td:nth-child(4)::before { content: var(--fm-sheet-plan, "План"); }
+    .budget-sheet > table > tbody > tr > td:nth-child(5)::before { content: var(--fm-sheet-actual, "Факт"); }
+    .budget-sheet > table > tbody > tr > td:nth-child(6)::before { content: var(--fm-sheet-difference, "Разница"); }
 
     .budget-sheet > table > tbody > tr > td:nth-child(n + 2)::before {
         color: var(--faint);
@@ -1837,8 +1837,8 @@ body.has-tab-bar .fm-scroll-top {
 
 @media (max-width: 430px) {
     .fm-language-select.is-compact .fm-language-trigger {
-        padding: 0 0.2rem 0 0.25rem;
-        gap: 0.18rem;
+        padding: 0 0.05rem 0 0.1rem;
+        gap: 0.12rem;
     }
 }
 

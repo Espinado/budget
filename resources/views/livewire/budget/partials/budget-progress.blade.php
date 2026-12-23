@@ -34,7 +34,9 @@
     @php
         $checkingAccounts = collect($accounts ?? [])->filter(fn ($account) => $account->role === \App\Enums\AccountRole::Operating)->values();
         $chosenAccount = $checkingAccounts->first(fn ($account) => (int) $account->id === (int) ($payAccountId ?? 0));
-        $payAsk = 'Оплатить «'.($payTitle ?? '').'» полностью, '.money((int) ($payCents ?? 0)).($chosenAccount ? ' со счёта '.$chosenAccount->name : '').'?';
+        $payAsk = $chosenAccount
+            ? __('Оплатить «:title» полностью, :amount со счёта :account?', ['title' => $payTitle ?? '', 'amount' => money((int) ($payCents ?? 0)), 'account' => $chosenAccount->name])
+            : __('Оплатить «:title» полностью, :amount?', ['title' => $payTitle ?? '', 'amount' => money((int) ($payCents ?? 0))]);
     @endphp
     <div class="mt-2 flex flex-wrap items-center gap-2">
         <label class="block min-w-40">

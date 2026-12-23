@@ -45,6 +45,10 @@ function app_days(int $count): string
         return $count.' '.__('дней');
     }
 
+    if (app()->getLocale() === 'en') {
+        return $count.' '.($count === 1 ? __('день') : __('дней'));
+    }
+
     if ($mod10 === 1 && $mod100 !== 11) {
         return $count.' '.__('день');
     }

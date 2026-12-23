@@ -5,7 +5,7 @@
             <div class="flex items-start justify-between gap-3">
                 <div>
                     <h3 class="font-medium">{{ $group->category->name }}</h3>
-                    <p class="mt-1 text-base text-stone-500">План {{ money($group->planned) }} · факт {{ money($group->actual) }}</p>
+                    <p class="mt-1 text-base text-stone-500">{{ __('План :plan · факт :actual', ['plan' => money($group->planned), 'actual' => money($group->actual)]) }}</p>
                 </div>
                 @if ($group->planned > 0 || $group->actual > 0)
                     <x-variance :delta="$group->variance()" :kind="$kind" />
@@ -31,7 +31,7 @@
                                 data-money
                                 inputmode="decimal"
                                 class="w-28 rounded-xl border border-stone-200 px-2 py-2 text-right {{ $errors->has('planAmounts.'.$line->id) ? 'field-invalid' : '' }}"
-                                aria-label="План: {{ $line->title }}"
+                                aria-label="{{ __('План') }}: {{ $line->title }}"
                             >
                             @if ($line->transactions->isEmpty() && ! ($group->lines->count() === 1 && $group->transactions->contains(fn ($transaction) => $transaction->plan_line_id === null)))
                                 <button type="button" wire:click="deletePlanLine({{ $line->id }})" wire:confirm="{{ __('Убрать «:title» из плана?', ['title' => $line->title]) }}" class="rounded-xl px-2 py-2 text-stone-400 hover:text-rose-700">{{ __('Удалить') }}</button>
