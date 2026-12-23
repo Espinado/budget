@@ -45,14 +45,23 @@ class SiteReachableTest extends TestCase
         $this->assertStringContainsString('let programOnline = false;', $drafts);
         $this->assertStringNotContainsString('let programOnline = navigator.onLine !== false;', $drafts);
         $this->assertStringContainsString("if (!reachabilityReady) {\n            return false;\n        }", $drafts);
-        $this->assertStringContainsString('return !programOnline;', $drafts);
+        $this->assertStringContainsString('return browserOffline() || !reachabilityReady || !programOnline;', $drafts);
         $this->assertStringContainsString("if (browserOffline()) {\n        programOnline = false;\n        reachabilityReady = true;\n        applyReachability();\n    }", $drafts);
         $this->assertStringNotContainsString("applyReachability();\n    refreshReachability(true);", $drafts);
         $this->assertStringContainsString("const PROBE_PATH = '/app-version';", $reachable);
         $this->assertStringContainsString("cache: 'no-store'", $reachable);
         $this->assertStringContainsString("url.pathname === '/app-version'", $worker);
         $this->assertStringContainsString("'/site-reachable.js'", $worker);
-        $this->assertStringContainsString('family-money-14', $worker);
+        $this->assertStringContainsString('family-money-15', $worker);
+    }
+
+    public function test_pending_reachability_holds_an_expense_tap_without_showing_the_offline_card(): void
+    {
+        $process = new Process(['node', base_path('tests/js/offline-budget-pending-check.mjs')], base_path());
+        $process->run();
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput().$process->getOutput());
+        $this->assertSame("offline-budget pending check passed\n", $process->getOutput());
     }
 
     public function test_browser_offline_failed_probe_and_successful_probe_decide_program_online(): void
