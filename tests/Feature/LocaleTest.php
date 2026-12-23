@@ -49,6 +49,18 @@ class LocaleTest extends TestCase
             ->assertSee('lang="en"', false);
     }
 
+    public function test_zero_quality_english_falls_through_to_latvian(): void
+    {
+        $this->withHeader('Accept-Language', 'en;q=0,lv;q=1')
+            ->get('/register')
+            ->assertOk()
+            ->assertSee('lang="lv"', false)
+            ->assertSee('Reģistrācija', false)
+            ->assertSee('Latviešu', false)
+            ->assertSee('value="lv" selected', false)
+            ->assertDontSee('lang="en"', false);
+    }
+
     public function test_help_and_auth_pages_ok_in_latvian(): void
     {
         $this->withHeader('Accept-Language', 'lv')

@@ -94,9 +94,10 @@ final class AppLocale
         }
 
         foreach (explode(',', $header) as $part) {
-            $tag = strtolower(trim(explode(';', $part, 2)[0]));
+            $parameters = explode(';', $part);
+            $tag = strtolower(trim((string) array_shift($parameters)));
 
-            if ($tag === '' || $tag === '*') {
+            if ($tag === '' || $tag === '*' || self::quality($parameters) <= 0.0) {
                 continue;
             }
 
@@ -108,5 +109,25 @@ final class AppLocale
         }
 
         return self::Russian;
+    }
+
+    /**
+     * @param  list<string>  $parameters
+     */
+    private static function quality(array $parameters): float
+    {
+        foreach ($parameters as $parameter) {
+            $parameter = trim($parameter);
+
+            if (! str_starts_with(strtolower($parameter), 'q=')) {
+                continue;
+            }
+
+            $value = trim(substr($parameter, 2));
+
+            return is_numeric($value) ? (float) $value : 0.0;
+        }
+
+        return 1.0;
     }
 }
