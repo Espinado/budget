@@ -6,7 +6,15 @@
         return;
     }
 
+    const deniedCopy = 'Телефон или браузер запретил уведомления. Программа не может включить их сама. Разрешите уведомления в настройках телефона или браузера.';
+
     const statusNode = () => document.getElementById('payment-reminders-status');
+    const switchNode = () => document.getElementById('payment-reminders-switch');
+    const settingsNode = () => document.getElementById('settings-reminders');
+
+    function copy(metaName, fallback) {
+        return document.querySelector('meta[name="' + metaName + '"]')?.content || fallback;
+    }
 
     function showStatus(text) {
         const node = statusNode();
@@ -24,7 +32,40 @@
     }
 
     function vapidPublicKey() {
-        return (document.getElementById('settings-reminders')?.dataset.vapidPublicKey || vapidMeta?.content || '').trim();
+        return (settingsNode()?.dataset.vapidPublicKey || vapidMeta?.content || '').trim();
+    }
+
+    function appAllowsNotifications() {
+        return enabledMeta.content === '1';
+    }
+
+    function phonePermission() {
+        if (!('Notification' in window)) {
+            return 'unsupported';
+        }
+
+        return Notification.permission;
+    }
+
+    function applySwitch(permission) {
+        const input = switchNode();
+
+        if (!input) {
+            return;
+        }
+
+        const appOn = appAllowsNotifications();
+        const blocked = permission === 'denied';
+        const on = appOn && !blocked;
+
+        input.checked = on;
+        input.disabled = blocked;
+        input.setAttribute('aria-checked', on ? 'true' : 'false');
+        input.setAttribute('aria-disabled', blocked ? 'true' : 'false');
+
+        if (blocked) {
+            showStatus(copy('notification-copy-denied', deniedCopy));
+        }
     }
 
     function urlBase64ToUint8Array(value) {
@@ -81,13 +122,23 @@
         }).catch(() => {});
     }
 
-    async function subscribeWhenAllowed(askPermission) {
-        if (enabledMeta.content !== '1') {
+    async function currentSubscription() {
+        if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+            return null;
+        }
+
+        const registration = await navigator.serviceWorker.ready;
+
+        return registration.pushManager.getSubscription();
+    }
+
+    async function subscribeWhenAllowed() {
+        if (!appAllowsNotifications()) {
             return;
         }
 
         if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
-            showStatus('Этот браузер не умеет присылать уведомления.');
+            showStatus(copy('notification-copy-unsupported', 'Этот браузер не умеет присылать уведомления.'));
 
             return;
         }
@@ -95,22 +146,12 @@
         const key = vapidPublicKey();
 
         if (key === '') {
-            showStatus('Уведомления разрешены, но сервер ещё не готов их отправлять.');
+            showStatus(copy('notification-copy-server', 'Уведомления разрешены, но сервер ещё не готов их отправлять.'));
 
             return;
         }
 
-        let permission = Notification.permission;
-
-        if (permission === 'default' && askPermission) {
-            permission = await Notification.requestPermission();
-        }
-
-        if (permission !== 'granted') {
-            if (askPermission) {
-                showStatus('Телефон или браузер не разрешил уведомления.');
-            }
-
+        if (Notification.permission !== 'granted') {
             return;
         }
 
@@ -125,37 +166,132 @@
         showStatus('');
     }
 
-    async function unsubscribeThisDevice() {
-        if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-            return;
+    async function unsubscribeThisDevice(clearStatus) {
+        const subscription = await currentSubscription();
+        await dropSubscription(subscription);
+
+        if (clearStatus !== false) {
+            showStatus('');
+        }
+    }
+
+    async function requestPermissionIfNeeded() {
+        if (!appAllowsNotifications() || phonePermission() !== 'default') {
+            return phonePermission();
         }
 
-        const registration = await navigator.serviceWorker.ready;
-        const subscription = await registration.pushManager.getSubscription();
-        await dropSubscription(subscription);
-        showStatus('');
+        return Notification.requestPermission();
+    }
+
+    async function syncWithPhonePermission(options) {
+        const askPermission = Boolean(options && options.askPermission);
+        let permission = phonePermission();
+
+        if (permission === 'unsupported') {
+            applySwitch(permission);
+
+            return permission;
+        }
+
+        if (askPermission && appAllowsNotifications() && permission === 'default') {
+            permission = await requestPermissionIfNeeded();
+        }
+
+        applySwitch(permission);
+
+        if (permission === 'denied') {
+            await unsubscribeThisDevice(false);
+            showStatus(copy('notification-copy-denied', deniedCopy));
+
+            return permission;
+        }
+
+        if (permission === 'granted' && appAllowsNotifications()) {
+            await subscribeWhenAllowed();
+
+            return permission;
+        }
+
+        if (!appAllowsNotifications() || permission !== 'granted') {
+            const input = switchNode();
+
+            if (input && permission !== 'denied') {
+                showStatus('');
+            }
+        }
+
+        return permission;
+    }
+
+    function onSettingsPage() {
+        return settingsNode() !== null;
     }
 
     document.addEventListener('livewire:init', () => {
         Livewire.on('payment-reminders-enabled', () => {
             enabledMeta.content = '1';
-            subscribeWhenAllowed(true).catch(() => {
-                showStatus('Не удалось сохранить устройство для уведомлений.');
+            syncWithPhonePermission({ askPermission: true }).catch(() => {
+                showStatus(copy('notification-copy-save-failed', 'Не удалось сохранить устройство для уведомлений.'));
             });
         });
 
         Livewire.on('payment-reminders-disabled', () => {
             enabledMeta.content = '0';
+            applySwitch(phonePermission());
             unsubscribeThisDevice().catch(() => {});
         });
+
+        if (typeof Livewire.hook === 'function') {
+            Livewire.hook('morphed', () => {
+                applySwitch(phonePermission());
+            });
+        }
     });
 
-    if (enabledMeta.content === '1' && 'Notification' in window) {
-        window.addEventListener('load', () => {
-            const onSettings = document.getElementById('settings-reminders') !== null;
-            const askPermission = onSettings && Notification.permission === 'default';
+    document.addEventListener('click', (event) => {
+        const input = switchNode();
 
-            subscribeWhenAllowed(askPermission).catch(() => {});
+        if (!input || event.target !== input) {
+            return;
+        }
+
+        if (phonePermission() !== 'denied') {
+            return;
+        }
+
+        event.preventDefault();
+        event.stopPropagation();
+        applySwitch('denied');
+        showStatus(copy('notification-copy-denied', deniedCopy));
+    }, true);
+
+    function startSync(askPermission) {
+        syncWithPhonePermission({ askPermission }).catch(() => {});
+    }
+
+    if ('Notification' in window) {
+        const boot = () => startSync(onSettingsPage() && appAllowsNotifications() && Notification.permission === 'default');
+
+        if (document.readyState === 'complete') {
+            boot();
+        } else {
+            window.addEventListener('load', boot);
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) {
+                startSync(false);
+            }
+        });
+
+        window.addEventListener('pageshow', () => {
+            startSync(false);
         });
     }
+
+    window.FamilyMoneyPushReminders = {
+        syncWithPhonePermission,
+        phonePermission,
+        applySwitch,
+    };
 })();

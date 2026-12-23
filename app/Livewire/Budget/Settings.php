@@ -161,7 +161,7 @@ class Settings extends Component
 
         if ($enabled) {
             $this->dispatch('payment-reminders-enabled');
-            session()->flash('status', __('Уведомления разрешены. Телефон или браузер может отдельно спросить разрешение.'));
+            session()->flash('status', __('Уведомления разрешены. Переключатель следует разрешению телефона или браузера.'));
 
             return;
         }

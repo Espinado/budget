@@ -7,6 +7,10 @@
         @auth
             <meta name="payment-reminders-enabled" content="{{ auth()->user()->payment_reminders_enabled ? '1' : '0' }}">
             <meta name="vapid-public-key" content="{{ config('webpush.public_key') }}">
+            <meta name="notification-copy-denied" content="{{ __('Телефон или браузер запретил уведомления. Программа не может включить их сама. Разрешите уведомления в настройках телефона или браузера.') }}">
+            <meta name="notification-copy-unsupported" content="{{ __('Этот браузер не умеет присылать уведомления.') }}">
+            <meta name="notification-copy-server" content="{{ __('Уведомления разрешены, но сервер ещё не готов их отправлять.') }}">
+            <meta name="notification-copy-save-failed" content="{{ __('Не удалось сохранить устройство для уведомлений.') }}">
         @endauth
         <script>
             (function () {

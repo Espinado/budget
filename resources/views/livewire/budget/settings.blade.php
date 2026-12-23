@@ -101,10 +101,11 @@
     <section id="settings-reminders" class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5" data-vapid-public-key="{{ $vapidPublicKey }}">
         <h2 class="text-lg font-medium">{{ __('Уведомления') }}</h2>
         <p class="mt-1 text-base text-stone-600">{{ __('Утром в день платежа и накануне приходит напоминание, если у платежа есть дата и он ещё не записан как оплаченный. Платёж без даты не напоминается.') }}</p>
-        <p class="mt-2 text-base text-stone-600">{{ __('Разрешение телефона или браузера — отдельный вопрос. Этот переключатель только говорит программе, можно ли слать уведомления.') }}</p>
+        <p class="mt-2 text-base text-stone-600">{{ __('Переключатель следует разрешению телефона или браузера. Если телефон ещё не спрашивал, программа запросит разрешение. Если телефон запретил уведомления, переключатель выключен, и программа сама снова его не включит.') }}</p>
         <label class="mt-4 flex items-center justify-between gap-3">
             <span class="text-lg">{{ __('Разрешить уведомления') }}</span>
             <input
+                id="payment-reminders-switch"
                 type="checkbox"
                 role="switch"
                 wire:model.live="paymentRemindersEnabled"
