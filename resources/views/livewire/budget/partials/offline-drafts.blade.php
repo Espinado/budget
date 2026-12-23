@@ -56,4 +56,5 @@
 </section>
 
 <script type="application/json" id="budget-offline-catalog">@json($offlineCatalog)</script>
+<script src="/site-reachable.js" defer></script>
 <script src="/offline-budget.js" defer></script>

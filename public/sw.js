@@ -2,6 +2,7 @@ const VERSION = 'family-money-12';
 const CACHE = 'family-money-budget-12';
 const SHELL = [
     '/offline-budget.js',
+    '/site-reachable.js',
     '/pwa.js',
     '/manifest.webmanifest',
     '/favicon.ico',
@@ -85,6 +86,7 @@ function shellAsset(url) {
     return url.pathname.startsWith('/build/')
         || url.pathname.startsWith('/livewire-')
         || url.pathname === '/offline-budget.js'
+        || url.pathname === '/site-reachable.js'
         || url.pathname === '/pwa.js'
         || url.pathname === '/manifest.webmanifest'
         || url.pathname.startsWith('/icons/')
