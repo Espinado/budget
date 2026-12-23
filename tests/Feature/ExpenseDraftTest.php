@@ -119,8 +119,10 @@ class ExpenseDraftTest extends TestCase
         $this->assertStringContainsString('async function readReceipt(key)', $drafts);
         $this->assertMatchesRegularExpression('/async function readReceipt\(key\) \{[\s\S]*?catch \(error\) \{\s*return null;/', $drafts);
         $this->assertStringContainsString("labels.offline || 'Офлайн. Остаток будет пересчитан при подключении интернета.'", $drafts);
+        $this->assertStringContainsString('FamilyMoneySiteReachable', $drafts);
         $this->assertStringContainsString('<p>Офлайн</p>', $script);
         $this->assertStringNotContainsString('labels.stale', $drafts);
+        $this->assertStringContainsString('/site-reachable.js', $script);
     }
 
     public function test_accepted_draft_records_an_expense_and_the_server_moves_the_balance(): void

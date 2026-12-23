@@ -36,8 +36,67 @@
         localStorage.setItem(storeKey, JSON.stringify(items));
     }
 
-    function offline() {
+    const reachability = window.FamilyMoneySiteReachable;
+    let programOnline = navigator.onLine !== false;
+    let reachabilitySeq = 0;
+    let reachabilityReady = false;
+
+    function browserOffline() {
+        if (reachability) {
+            return reachability.browserOffline();
+        }
+
         return navigator.onLine === false;
+    }
+
+    function offline() {
+        return browserOffline() || !programOnline;
+    }
+
+    async function confirmProgramOnline() {
+        const seq = ++reachabilitySeq;
+
+        if (browserOffline()) {
+            programOnline = false;
+
+            return false;
+        }
+
+        if (!reachability) {
+            programOnline = navigator.onLine !== false;
+
+            return programOnline;
+        }
+
+        const online = await reachability.programOnline();
+
+        if (seq !== reachabilitySeq) {
+            return programOnline;
+        }
+
+        programOnline = online;
+
+        return programOnline;
+    }
+
+    function applyReachability() {
+        showNote();
+        renderDrafts();
+    }
+
+    async function refreshReachability(sendWaitingDrafts) {
+        const ready = reachabilityReady;
+        const wasOnline = ready && programOnline && !browserOffline();
+        const online = await confirmProgramOnline();
+
+        reachabilityReady = true;
+        applyReachability();
+
+        if (sendWaitingDrafts && online && drafts().length > 0 && (!ready || !wasOnline)) {
+            await sendDrafts();
+        }
+
+        return online;
     }
 
     function servedFromCache() {
@@ -295,7 +354,9 @@
     }
 
     async function sendDrafts() {
-        if (offline()) {
+        if (!(await confirmProgramOnline())) {
+            applyReachability();
+
             return;
         }
 
@@ -346,6 +407,8 @@
                 const message = Array.isArray(first) ? first[0] : (payload.message || '');
                 saveDrafts(drafts().map((draft) => draft.client_key === item.client_key ? { ...draft, error: message } : draft));
             } catch (error) {
+                programOnline = false;
+                applyReachability();
                 break;
             }
         }
@@ -429,9 +492,7 @@
         form.hidden = true;
         renderDrafts();
 
-        if (!offline()) {
-            await sendDrafts();
-        }
+        await sendDrafts();
     });
 
     document.addEventListener('click', (event) => {
@@ -495,19 +556,32 @@
     }, true);
 
     window.addEventListener('online', () => {
-        showNote();
-        renderDrafts();
-        sendDrafts();
+        refreshReachability(true);
     });
     window.addEventListener('offline', () => {
-        showNote();
-        renderDrafts();
+        reachabilitySeq += 1;
+        programOnline = false;
+        applyReachability();
     });
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible') {
+            return;
+        }
 
-    showNote();
-    renderDrafts();
+        refreshReachability(true);
+    });
+    window.setInterval(() => {
+        if (document.hidden) {
+            return;
+        }
 
-    if (!offline() && drafts().length > 0) {
-        sendDrafts();
+        refreshReachability(true);
+    }, 10000);
+
+    if (browserOffline()) {
+        programOnline = false;
     }
+
+    applyReachability();
+    refreshReachability(true);
 })();

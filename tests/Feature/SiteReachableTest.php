@@ -1,0 +1,61 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Database\Seeders\DemoBudgetSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Symfony\Component\Process\Process;
+use Tests\TestCase;
+
+class SiteReachableTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_the_budget_page_loads_the_site_reachable_check_before_offline_drafts(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
+        $this->seed(DemoBudgetSeeder::class);
+        $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
+
+        $page = $this->actingAs($user)->get('/budget');
+
+        $page->assertOk()
+            ->assertSee('src="/site-reachable.js"', false)
+            ->assertSee('src="/offline-budget.js"', false);
+
+        $html = $page->getContent();
+        $reachableAt = strpos($html, 'src="/site-reachable.js"');
+        $draftsAt = strpos($html, 'src="/offline-budget.js"');
+
+        $this->assertNotFalse($reachableAt);
+        $this->assertNotFalse($draftsAt);
+        $this->assertLessThan($draftsAt, $reachableAt);
+    }
+
+    public function test_offline_drafts_confirm_the_site_instead_of_trusting_navigator_online(): void
+    {
+        $drafts = (string) file_get_contents(public_path('offline-budget.js'));
+        $reachable = (string) file_get_contents(public_path('site-reachable.js'));
+        $worker = (string) file_get_contents(public_path('sw.js'));
+
+        $this->assertStringContainsString('FamilyMoneySiteReachable', $drafts);
+        $this->assertStringContainsString('confirmProgramOnline()', $drafts);
+        $this->assertStringContainsString('return browserOffline() || !programOnline;', $drafts);
+        $this->assertStringContainsString("const PROBE_PATH = '/app-version';", $reachable);
+        $this->assertStringContainsString("cache: 'no-store'", $reachable);
+        $this->assertStringContainsString("url.pathname === '/app-version'", $worker);
+        $this->assertStringContainsString("'/site-reachable.js'", $worker);
+        $this->assertStringContainsString('family-money-12', $worker);
+    }
+
+    public function test_browser_offline_failed_probe_and_successful_probe_decide_program_online(): void
+    {
+        $process = new Process(['node', base_path('tests/js/site-reachable-check.mjs')], base_path());
+        $process->run();
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput().$process->getOutput());
+        $this->assertSame("site-reachable check passed\n", $process->getOutput());
+    }
+}

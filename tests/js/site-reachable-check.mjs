@@ -1,0 +1,94 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const source = readFileSync(join(root, 'public', 'site-reachable.js'), 'utf8');
+
+function loadChecker(overrides) {
+    const context = {
+        AbortController,
+        Date,
+        Error,
+        Promise,
+        clearTimeout,
+        console,
+        setTimeout,
+        ...overrides,
+    };
+    context.globalThis = context;
+    vm.createContext(context);
+    vm.runInContext(source, context);
+
+    return context.FamilyMoneySiteReachable;
+}
+
+function assert(condition, message) {
+    if (!condition) {
+        throw new Error(message);
+    }
+}
+
+const offlineFetch = async () => {
+    throw new Error('fetch should not run when the browser is offline');
+};
+
+const browserOffline = loadChecker({
+    navigator: { onLine: false },
+    fetch: offlineFetch,
+});
+
+assert(browserOffline.browserOffline() === true, 'browser offline: navigator.onLine false must count as offline');
+assert(await browserOffline.programOnline() === false, 'browser offline: program online must be false without a request');
+
+let failedCalls = 0;
+const requestFailed = loadChecker({
+    navigator: { onLine: true },
+    fetch: async () => {
+        failedCalls += 1;
+        throw new TypeError('Failed to fetch');
+    },
+});
+
+assert(requestFailed.browserOffline() === false, 'failed request: browser still reports online');
+assert(await requestFailed.programOnline() === false, 'failed request: program online must be false');
+assert(failedCalls === 1, 'failed request: the site must be probed once');
+
+let timeoutCalls = 0;
+const requestTimedOut = loadChecker({
+    navigator: { onLine: true },
+    fetch: () => {
+        timeoutCalls += 1;
+
+        return new Promise(() => {});
+    },
+});
+
+assert(await requestTimedOut.programOnline({ timeoutMs: 20 }) === false, 'timeout: program online must be false');
+assert(timeoutCalls === 1, 'timeout: the site must be probed once');
+
+let successUrl = '';
+let successCache = '';
+const requestSucceeded = loadChecker({
+    navigator: { onLine: true },
+    fetch: async (url, options) => {
+        successUrl = String(url);
+        successCache = options.cache;
+
+        return { ok: true, status: 200 };
+    },
+});
+
+assert(await requestSucceeded.programOnline() === true, 'successful request: program online must be true');
+assert(successUrl.startsWith('/app-version?t='), 'successful request: probe must hit this app');
+assert(successCache === 'no-store', 'successful request: probe must not use the cache');
+
+const httpError = loadChecker({
+    navigator: { onLine: true },
+    fetch: async () => ({ ok: false, status: 500 }),
+});
+
+assert(await httpError.programOnline() === true, 'HTTP error: a server response is not offline');
+
+console.log('site-reachable check passed');
