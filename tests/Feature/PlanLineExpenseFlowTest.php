@@ -53,7 +53,7 @@ class PlanLineExpenseFlowTest extends TestCase
             ->test(Dashboard::class)
             ->call('toggleDetail', $line->id)
             ->assertSet('operationAccountId', $debit->id)
-            ->assertSet('operationAmount', '')
+            ->assertSet('operationAmount', '4,50')
             ->assertSet('operationDate', '2026-10-18')
             ->assertSee('с Luminor Debet')
             ->assertSee('сегодня, 18/10/2026')
@@ -115,7 +115,7 @@ class PlanLineExpenseFlowTest extends TestCase
             ->test(Dashboard::class)
             ->call('toggleDetail', $line->id)
             ->assertSet('operationAccountId', $cash->id)
-            ->assertSet('operationAmount', '')
+            ->assertSet('operationAmount', '2,00')
             ->set('operationAmount', '3,20')
             ->call('addOperation')
             ->assertHasNoErrors()
@@ -205,5 +205,85 @@ class PlanLineExpenseFlowTest extends TestCase
             ->assertDontSeeHtml('>Vairāk<')
             ->assertDontSee('сегодня, 18/10/2026', false)
             ->assertDontSee('Подробнее');
+    }
+
+    public function test_opening_a_plan_line_fills_the_category_last_payment_without_saving(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
+        $this->seed(DemoBudgetSeeder::class);
+
+        $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
+        $household = $user->currentHousehold();
+        $food = $household->categories()->where('name', 'Питание')->firstOrFail();
+        $period = app(PeriodGenerator::class)->periodFor($household, CarbonImmutable::now($household->timezone));
+        $line = $period->planLines()->where('title', 'Продукты домой')->firstOrFail();
+        $cash = $household->accounts()->where('name', 'Наличные')->firstOrFail();
+        $debit = $household->accounts()->where('name', 'Luminor Debet')->firstOrFail();
+
+        app(PeriodGenerator::class)->record(
+            $household,
+            $food,
+            CashflowType::Expense,
+            4999,
+            CarbonImmutable::parse('2026-10-16'),
+            null,
+            $line,
+            $user->id,
+            $cash,
+        );
+        app(PeriodGenerator::class)->record(
+            $household,
+            $food,
+            CashflowType::Expense,
+            449,
+            CarbonImmutable::parse('2026-10-17'),
+            null,
+            $line,
+            $user->id,
+            $debit,
+        );
+
+        $before = Transaction::query()->where('household_id', $household->id)->count();
+
+        Livewire::actingAs($user)
+            ->test(Dashboard::class)
+            ->call('toggleDetail', $line->id)
+            ->assertSet('operationAmount', '4,49')
+            ->assertSet('operationAccountId', $debit->id)
+            ->assertSet('operationDate', '2026-10-18')
+            ->call('cancelOperation');
+
+        $this->assertSame($before, Transaction::query()->where('household_id', $household->id)->count());
+    }
+
+    public function test_opening_a_credit_plan_line_does_not_fill_the_last_payment(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Europe/Riga'));
+        $this->seed(DemoBudgetSeeder::class);
+
+        $user = User::query()->where('email', 'demo@budget.test')->firstOrFail();
+        $household = $user->currentHousehold();
+        $credit = $household->categories()->where('name', 'Кредит')->firstOrFail();
+        $period = app(PeriodGenerator::class)->periodFor($household, CarbonImmutable::now($household->timezone));
+        $line = app(PeriodGenerator::class)->addPlanLine($period, $credit, 'Платеж', 3000);
+        $cash = $household->accounts()->where('name', 'Наличные')->firstOrFail();
+
+        app(PeriodGenerator::class)->record(
+            $household,
+            $credit,
+            CashflowType::Expense,
+            3000,
+            CarbonImmutable::parse('2026-10-17'),
+            null,
+            $line,
+            $user->id,
+            $cash,
+        );
+
+        Livewire::actingAs($user)
+            ->test(Dashboard::class)
+            ->call('toggleDetail', $line->id)
+            ->assertSet('operationAmount', '')
+            ->assertSet('operationAccountId', $cash->id);
     }
 }

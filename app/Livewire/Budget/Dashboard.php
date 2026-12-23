@@ -2205,6 +2205,24 @@ class Dashboard extends Component
         );
         $this->reset('operationAmount', 'operationNote', 'operationReceipt');
         $this->resetErrorBag(['operationAmount', 'operationDate', 'operationNote', 'operationLineId', 'operationAccountId', 'operationReceipt']);
+
+        if ($line->category->type !== CashflowType::Expense || ! $this->categoryAllowsLastPaymentFill($line->category)) {
+            return;
+        }
+
+        $transaction = $this->lastPaymentForCategory($line->category);
+
+        if ($transaction === null) {
+            return;
+        }
+
+        $this->operationAmount = Money::toInput((int) $transaction->amount_cents);
+
+        $account = $transaction->account;
+
+        if ($account instanceof Account && (int) $account->household_id === (int) $this->household()->id && $account->role === AccountRole::Operating) {
+            $this->operationAccountId = (int) $account->id;
+        }
     }
 
     private function categoryNamed(CashflowType $type, string $name, ?string $errorKey = null, ?int $parentId = null, ?string $icon = null, ?string $iconErrorKey = null): Category
