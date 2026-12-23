@@ -39,7 +39,7 @@
         aria-label="{{ __('Язык интерфейса') }}: {{ AppLocale::nativeName($selected) }}"
     >
         <x-language-flag :locale="$selected" />
-        <span class="fm-language-trigger-name">{{ AppLocale::nativeName($selected) }}</span>
+        <span class="fm-language-trigger-name">{{ $compact ? $selected : AppLocale::nativeName($selected) }}</span>
         <svg class="fm-language-chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
             <path d="M4 6.2 8 10l4-3.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
         </svg>

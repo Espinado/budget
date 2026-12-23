@@ -146,11 +146,11 @@
                 display: flex;
                 align-items: center;
                 gap: 0.35rem;
-                min-width: 0;
-                flex: 1 1 auto;
+                min-width: auto;
+                flex: 0 0 auto;
             }
-            .fm-brand-row > a:first-child { min-width: 0; }
-            .fm-brand-row > a:first-child span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+            .fm-brand-row > a:first-child { min-width: auto; flex: 0 0 auto; }
+            .fm-brand-row > a:first-child span { white-space: nowrap; overflow: visible; text-overflow: clip; }
             .fm-header-tools {
                 display: flex;
                 align-items: center;
@@ -176,26 +176,21 @@
             }
             .fm-icon-row form { display: inline-flex; margin: 0; flex: 0 0 auto; }
             .fm-icon-row > a { flex: 0 0 auto; }
-            @media (max-width: 479px) {
-                .fm-brand-bar {
-                    flex-wrap: wrap;
-                    align-items: center;
-                    row-gap: 0.35rem;
-                }
-                .fm-brand-row {
-                    flex: 1 1 100%;
-                    min-width: 0;
-                }
-                .fm-brand-row > a:first-child { min-width: auto; }
-                .fm-brand-row > a:first-child span {
-                    overflow: visible;
-                    text-overflow: clip;
-                }
-                .fm-header-tools {
-                    margin-left: auto;
-                    justify-content: flex-end;
-                    gap: 0.35rem;
-                }
+            @media (max-width: 430px) {
+                header .mx-auto { padding-left: 0.25rem; padding-right: 0.25rem; }
+                .fm-brand-bar { gap: 0.25rem; }
+                .fm-brand-row { gap: 0.25rem; }
+                .fm-header-tools { gap: 0.2rem; }
+            }
+            @media (max-width: 359px) {
+                header .mx-auto { padding-left: 0.05rem; padding-right: 0.05rem; }
+                .fm-brand-bar { gap: 0.15rem; }
+                .fm-brand-row { gap: 0.2rem; }
+                .fm-brand-row > a:first-child { gap: 0.2rem; }
+                .fm-brand-row img { width: 2rem; height: 2rem; }
+                .fm-header-tools { gap: 0.12rem; }
+                .fm-header-help,
+                .fm-header-theme { width: 2rem !important; height: 2rem !important; }
             }
             @media (min-width: 768px) {
                 .fm-top { flex-direction: row; align-items: center; justify-content: space-between; gap: 1rem; }

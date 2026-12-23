@@ -1831,6 +1831,24 @@ body.has-tab-bar .fm-scroll-top {
     gap: 0.3rem;
 }
 
+.fm-language-select.is-compact .fm-language-chevron {
+    display: none;
+}
+
+@media (max-width: 430px) {
+    .fm-language-select.is-compact .fm-language-trigger {
+        padding: 0 0.2rem 0 0.25rem;
+        gap: 0.18rem;
+    }
+}
+
+@media (max-width: 359px) {
+    .fm-language-select.is-compact .fm-language-trigger {
+        padding: 0 0.08rem 0 0.1rem;
+        gap: 0.1rem;
+    }
+}
+
 .fm-language-select.is-compact .fm-language-trigger:hover,
 .fm-language-select.is-compact.is-open .fm-language-trigger {
     background: color-mix(in srgb, var(--card) 80%, transparent);
@@ -1845,10 +1863,13 @@ body.has-tab-bar .fm-scroll-top {
 }
 
 .fm-language-select.is-compact .fm-language-trigger-name {
-    flex: 0 1 auto;
+    flex: 0 0 auto;
+    overflow: visible;
+    text-overflow: clip;
     font-size: 0.85rem;
     font-weight: 600;
     line-height: 1;
+    letter-spacing: 0.02em;
 }
 
 .fm-language-chevron {

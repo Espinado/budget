@@ -88,6 +88,7 @@ class LanguageSwitcherTest extends TestCase
             ->assertOk()
             ->assertSee('id="fm-header-help"', false)
             ->assertSee('id="fm-header-language"', false)
+            ->assertSee('class="fm-language-trigger-name">ru</span>', false)
             ->assertSee('Русский', false)
             ->assertSee('Latviešu', false)
             ->assertSee('data-flag="ru"', false)
