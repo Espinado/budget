@@ -27,11 +27,19 @@ class SupportController extends Controller
             'message.required' => __('Напишите сообщение.'),
         ]);
 
-        Mail::to((string) config('mail.support_address'))->send(new SupportRequest(
-            senderEmail: $data['email'],
-            topic: trim((string) ($data['subject'] ?? '')),
-            text: $data['message'],
-        ));
+        try {
+            Mail::to((string) config('mail.support_address'))->send(new SupportRequest(
+                senderEmail: $data['email'],
+                topic: trim((string) ($data['subject'] ?? '')),
+                text: $data['message'],
+            ));
+        } catch (\Throwable $exception) {
+            report($exception);
+
+            return back()
+                ->withInput()
+                ->withErrors(['message' => __('Сообщение не отправилось. Попробуйте ещё раз.')], 'support');
+        }
 
         return back()->with('support_sent', __('Сообщение отправлено. Мы ответим на эту почту.'));
     }

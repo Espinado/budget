@@ -52,7 +52,10 @@ class SiteReachableTest extends TestCase
         $this->assertStringContainsString("cache: 'no-store'", $reachable);
         $this->assertStringContainsString("url.pathname === '/app-version'", $worker);
         $this->assertStringContainsString("'/site-reachable.js'", $worker);
-        $this->assertStringContainsString('family-money-15', $worker);
+        $this->assertStringContainsString('family-money-16', $worker);
+        $this->assertStringContainsString('gatewayUnavailable', $reachable);
+        $this->assertStringContainsString('markServerUnreachable', $drafts);
+        $this->assertStringContainsString('interceptRequest', $drafts);
     }
 
     public function test_pending_reachability_holds_an_expense_tap_without_showing_the_offline_card(): void
@@ -71,5 +74,14 @@ class SiteReachableTest extends TestCase
 
         $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput().$process->getOutput());
         $this->assertSame("site-reachable check passed\n", $process->getOutput());
+    }
+
+    public function test_a_failed_livewire_or_draft_request_switches_the_budget_page_offline(): void
+    {
+        $process = new Process(['node', base_path('tests/js/offline-budget-unreachable-check.mjs')], base_path());
+        $process->run();
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput().$process->getOutput());
+        $this->assertSame("offline-budget unreachable check passed\n", $process->getOutput());
     }
 }

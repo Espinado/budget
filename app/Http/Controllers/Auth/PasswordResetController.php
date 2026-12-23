@@ -32,7 +32,13 @@ class PasswordResetController extends Controller
             'email.email' => __('Почта выглядит неверно.'),
         ]);
 
-        $status = Password::sendResetLink($request->only('email'));
+        try {
+            $status = Password::sendResetLink($request->only('email'));
+        } catch (\Throwable $exception) {
+            report($exception);
+
+            return back()->with('status', __('Если эта почта зарегистрирована, мы отправили ссылку для нового пароля.'));
+        }
 
         if ($status === Password::RESET_THROTTLED) {
             throw ValidationException::withMessages([

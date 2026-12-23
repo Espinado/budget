@@ -17,6 +17,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\TestCase;
 
 class VaultDocumentTest extends TestCase
@@ -444,6 +445,37 @@ class VaultDocumentTest extends TestCase
         Mail::assertSent(VaultDocumentMessage::class, 5);
     }
 
+    public function test_a_mail_failure_keeps_the_vault_document_email_form_open(): void
+    {
+        Storage::fake(VaultFiles::DISK);
+        [$owner] = $this->family();
+        $pdf = $this->twoPagePdf();
+
+        $page = Livewire::actingAs($owner)
+            ->test(Vault::class)
+            ->set('gatePassword', 'secret-pass')
+            ->call('unlock')
+            ->call('openSectionForm')
+            ->set('sectionName', 'Договор')
+            ->call('saveSection')
+            ->set('pickedFiles', [UploadedFile::fake()->createWithContent('contract.pdf', $pdf)]);
+
+        $document = SecretDocument::query()->where('user_id', $owner->id)->firstOrFail();
+
+        Mail::shouldReceive('to')
+            ->once()
+            ->with('clerk@example.com')
+            ->andThrow(new TransportException('smtp unavailable'));
+
+        $page->call('openEmail', $document->id)
+            ->set('documentEmail', 'clerk@example.com')
+            ->call('sendDocument')
+            ->assertHasErrors(['documentEmail'])
+            ->assertSee('Письмо не отправилось. Проверьте адрес и попробуйте ещё раз.');
+
+        $this->assertSame($document->id, $page->get('emailDocumentId'));
+    }
+
     /**
      * @return array{0: User, 1: User}
      */
@@ -474,13 +506,13 @@ class VaultDocumentTest extends TestCase
         $page1 = 'BT /F1 24 Tf 72 700 Td (Bank contract page 1) Tj ET';
         $page2 = 'BT /F1 24 Tf 72 700 Td (Bank contract page 2) Tj ET';
         $objects = [
-            "<< /Type /Catalog /Pages 2 0 R >>",
-            "<< /Type /Pages /Count 2 /Kids [3 0 R 4 0 R] >>",
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 5 0 R /Resources << /Font << /F1 7 0 R >> >> >>",
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 6 0 R /Resources << /Font << /F1 7 0 R >> >> >>",
-            "<< /Length ".strlen($page1)." >>\nstream\n".$page1."\nendstream",
-            "<< /Length ".strlen($page2)." >>\nstream\n".$page2."\nendstream",
-            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+            '<< /Type /Catalog /Pages 2 0 R >>',
+            '<< /Type /Pages /Count 2 /Kids [3 0 R 4 0 R] >>',
+            '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 5 0 R /Resources << /Font << /F1 7 0 R >> >> >>',
+            '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 6 0 R /Resources << /Font << /F1 7 0 R >> >> >>',
+            '<< /Length '.strlen($page1)." >>\nstream\n".$page1."\nendstream",
+            '<< /Length '.strlen($page2)." >>\nstream\n".$page2."\nendstream",
+            '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
         ];
 
         $pdf = "%PDF-1.4\n";

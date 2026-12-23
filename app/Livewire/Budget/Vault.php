@@ -494,11 +494,19 @@ class Vault extends Component
         $address = $this->documentEmail;
         $bytes = VaultFiles::read($document->path);
 
-        Mail::to($address)->send(new VaultDocumentMessage(
-            filename: $document->downloadFilename(),
-            mime: $document->mime,
-            contents: $bytes,
-        ));
+        try {
+            Mail::to($address)->send(new VaultDocumentMessage(
+                filename: $document->downloadFilename(),
+                mime: $document->mime,
+                contents: $bytes,
+            ));
+        } catch (\Throwable $exception) {
+            report($exception);
+
+            throw ValidationException::withMessages([
+                'documentEmail' => __('Письмо не отправилось. Проверьте адрес и попробуйте ещё раз.'),
+            ]);
+        }
 
         RateLimiter::hit($key, 600);
         $this->closeEmail();
@@ -506,7 +514,7 @@ class Vault extends Component
     }
 
     /**
-     * @param array<int, mixed> $files
+     * @param  array<int, mixed>  $files
      */
     private function saveUploaded(array $files, string $errorKey): void
     {

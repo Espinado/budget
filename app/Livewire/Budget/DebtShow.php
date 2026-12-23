@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use Livewire\Attributes\On;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -432,25 +433,31 @@ class DebtShow extends Component
             ]);
         }
 
-        DB::transaction(function () use ($periods, $line, $cents, $date, $account): void {
-            PlanLine::query()->whereKey($line->id)->lockForUpdate()->firstOrFail();
+        try {
+            DB::transaction(function () use ($periods, $line, $cents, $date, $account): void {
+                PlanLine::query()->whereKey($line->id)->lockForUpdate()->firstOrFail();
 
-            if ($line->transactions()->exists()) {
-                return;
-            }
+                if ($line->transactions()->exists()) {
+                    return;
+                }
 
-            $periods->record(
-                $this->household(),
-                $line->category,
-                CashflowType::Expense,
-                $cents,
-                $date,
-                null,
-                $line,
-                auth()->id(),
-                $account,
-            );
-        });
+                $periods->record(
+                    $this->household(),
+                    $line->category,
+                    CashflowType::Expense,
+                    $cents,
+                    $date,
+                    null,
+                    $line,
+                    auth()->id(),
+                    $account,
+                );
+            });
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages([
+                'pay' => $exception->getMessage(),
+            ]);
+        }
 
         $this->paying = false;
         $this->payAccountId = null;
@@ -542,25 +549,31 @@ class DebtShow extends Component
         $effect = $this->earlyEffect;
         $transaction = null;
 
-        DB::transaction(function () use ($periods, $line, $cents, $date, $account, $nonce, &$transaction): void {
-            PlanLine::query()->whereKey($line->id)->lockForUpdate()->firstOrFail();
+        try {
+            DB::transaction(function () use ($periods, $line, $cents, $date, $account, $nonce, &$transaction): void {
+                PlanLine::query()->whereKey($line->id)->lockForUpdate()->firstOrFail();
 
-            if ($nonce === '' || ! Cache::add('debt-pay:'.$nonce, true, 120)) {
-                return;
-            }
+                if ($nonce === '' || ! Cache::add('debt-pay:'.$nonce, true, 120)) {
+                    return;
+                }
 
-            $transaction = $periods->record(
-                $this->household(),
-                $line->category,
-                $line->category->type,
-                $cents,
-                $date,
-                $this->operationNote !== '' ? $this->operationNote : null,
-                $line,
-                auth()->id(),
-                $account,
-            );
-        });
+                $transaction = $periods->record(
+                    $this->household(),
+                    $line->category,
+                    $line->category->type,
+                    $cents,
+                    $date,
+                    $this->operationNote !== '' ? $this->operationNote : null,
+                    $line,
+                    auth()->id(),
+                    $account,
+                );
+            });
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages([
+                'operationAmount' => $exception->getMessage(),
+            ]);
+        }
 
         if ($transaction === null) {
             $this->payMode = '';
