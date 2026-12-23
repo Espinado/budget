@@ -52,8 +52,7 @@
 
         if (note) {
             note.hidden = !offlineNow;
-            note.textContent = labels.offline || 'Offline';
-            note.classList.add('text-lg', 'font-semibold');
+            note.textContent = labels.offline || 'Офлайн. Остаток будет пересчитан при подключении интернета.';
         }
     }
 

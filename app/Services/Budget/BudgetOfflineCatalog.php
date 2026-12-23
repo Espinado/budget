@@ -106,9 +106,8 @@ class BudgetOfflineCatalog
                     'title' => (string) $line->title,
                 ])->values()->all(),
             'labels' => [
-                'offline' => __('Offline'),
+                'offline' => __('Офлайн. Остаток будет пересчитан при подключении интернета.'),
                 'fresh' => __('данные на :when', ['when' => $now->format('d/m/Y, H:i')]),
-                'not_in_book' => __('Ещё не в книге. В остаток и в «останется» эти суммы не входят.'),
                 'save_draft' => __('Записать в черновики'),
                 'send_now' => __('Отправить сейчас'),
                 'offline_expense' => __('Добавить расход'),

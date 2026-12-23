@@ -1,5 +1,5 @@
-const VERSION = 'family-money-10';
-const CACHE = 'family-money-budget-10';
+const VERSION = 'family-money-11';
+const CACHE = 'family-money-budget-11';
 const SHELL = [
     '/offline-budget.js',
     '/pwa.js',
@@ -134,7 +134,7 @@ async function appPage(request) {
 
 function offlinePage() {
     return new Response(
-        '<!DOCTYPE html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Family Money</title><body style="font-family: sans-serif; padding: 1.5rem;"><p>Offline</p></body></html>',
+        '<!DOCTYPE html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Family Money</title><body style="font-family: sans-serif; padding: 1.5rem;"><p>Офлайн</p></body></html>',
         { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
     );
 }

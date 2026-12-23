@@ -4,12 +4,11 @@
     data-offline-allow
 >
     <p id="budget-snapshot-note" hidden class="rounded-2xl bg-amber-50 px-4 py-3 text-base text-amber-950 ring-1 ring-amber-100">
-        {{ __('Offline') }}
+        {{ __('Офлайн. Остаток будет пересчитан при подключении интернета.') }}
     </p>
 
     <div id="budget-draft-panel" class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5" hidden>
-        <p class="text-base text-stone-600">{{ __('Ещё не в книге. В остаток и в «останется» эти суммы не входят.') }}</p>
-        <ul id="budget-draft-list" class="mt-3 space-y-2"></ul>
+        <ul id="budget-draft-list" class="space-y-2"></ul>
         <div class="mt-3 flex flex-wrap gap-2">
             <button type="button" id="budget-draft-open" class="rounded-full bg-tide px-4 py-2 text-base font-medium text-white">{{ __('Добавить расход') }}</button>
             <button type="button" id="budget-draft-send" class="rounded-full bg-sky-800 px-4 py-2 text-base font-medium text-white">{{ __('Отправить сейчас') }}</button>

@@ -1423,6 +1423,7 @@
     "данные на :when": "dati uz :when",
     "данные на :when, без сети могут быть старше": "dati uz :when, bez tīkla tie var būt vecāki",
     "Offline": "Offline",
+    "Офлайн. Остаток будет пересчитан при подключении интернета.": "Bezsaistē. Atlikums tiks pārrēķināts, kad būs interneta savienojums.",
     "Черновики ждут связи": "Melnraksti gaida savienojumu",
     "Ещё не в книге. В остаток и в «останется» эти суммы не входят.": "Vēl nav grāmatā. Šīs summas neietilpst atlikumā un «paliks».",
     "Записать в черновики": "Ierakstīt melnrakstos",
