@@ -10,6 +10,7 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\PrivacyController;
 use App\Http\Controllers\PropertyContractDocumentController;
+use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\SupportController;
 use App\Http\Controllers\VaultDocumentController;
 use App\Http\Middleware\EnsureOpeningBalances;
@@ -53,6 +54,8 @@ Route::middleware(['auth', EnsureOpeningBalances::class])->group(function () {
     Route::get('/family/pulse', FamilyPulseController::class)->name('family.pulse');
     Route::get('/budget', Dashboard::class)->name('dashboard');
     Route::post('/budget/expense-drafts', ExpenseDraftController::class)->name('budget.expense-drafts');
+    Route::post('/push/subscriptions', [PushSubscriptionController::class, 'store'])->name('push.subscriptions.store');
+    Route::delete('/push/subscriptions', [PushSubscriptionController::class, 'destroy'])->name('push.subscriptions.destroy');
     Route::get('/settings', Settings::class)->name('settings');
     Route::get('/categories', Settings::class)->name('categories');
     Route::get('/accounts', Settings::class)->name('accounts');

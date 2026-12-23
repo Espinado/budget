@@ -4,6 +4,10 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <meta name="csrf-token" content="{{ csrf_token() }}">
+        @auth
+            <meta name="payment-reminders-enabled" content="{{ auth()->user()->payment_reminders_enabled ? '1' : '0' }}">
+            <meta name="vapid-public-key" content="{{ config('webpush.public_key') }}">
+        @endauth
         <script>
             (function () {
                 var pref = 'system';
@@ -478,5 +482,8 @@
         </script>
         @endif
         <script src="/pwa.js" defer></script>
+        @auth
+            <script src="/push-reminders.js" defer></script>
+        @endauth
     </body>
 </html>

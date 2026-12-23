@@ -17,3 +17,7 @@ Schedule::command('credits:accrue-interest')
     ->dailyAt('00:20')
     ->timezone('Europe/Riga')
     ->withoutOverlapping();
+
+Schedule::command('payments:send-reminders')
+    ->everyFifteenMinutes()
+    ->withoutOverlapping();

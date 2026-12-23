@@ -27,6 +27,7 @@ class SettingsSectionsTest extends TestCase
             ->assertOk()
             ->assertSee('Настройки')
             ->assertSee('Профиль')
+            ->assertSee('Разрешить уведомления')
             ->assertDontSee('id="settings-theme"', false)
             ->assertSee('id="fm-header-theme"', false)
             ->assertSee('Семья')
