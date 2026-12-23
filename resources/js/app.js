@@ -1417,6 +1417,7 @@ function submitLocaleChoice(root, locale) {
     }
 
     parts.native.value = locale;
+    closeLanguageList(root);
 
     const headerForm = root.closest('#fm-header-language');
 

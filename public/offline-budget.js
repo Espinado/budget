@@ -50,7 +50,19 @@
     }
 
     function offline() {
-        return browserOffline() || !programOnline;
+        if (browserOffline()) {
+            return true;
+        }
+
+        if (!reachabilityReady) {
+            return false;
+        }
+
+        return !programOnline;
+    }
+
+    function mutationsBlocked() {
+        return browserOffline() || !reachabilityReady || !programOnline;
     }
 
     async function confirmProgramOnline() {
@@ -84,19 +96,44 @@
         renderDrafts();
     }
 
+    let pendingReachability = null;
+    let replayMutationClick = false;
+
     async function refreshReachability(sendWaitingDrafts) {
-        const ready = reachabilityReady;
-        const wasOnline = ready && programOnline && !browserOffline();
-        const online = await confirmProgramOnline();
+        const run = (async () => {
+            const ready = reachabilityReady;
+            const wasOnline = ready && programOnline && !browserOffline();
+            const online = await confirmProgramOnline();
 
-        reachabilityReady = true;
-        applyReachability();
+            reachabilityReady = true;
+            applyReachability();
 
-        if (sendWaitingDrafts && online && drafts().length > 0 && (!ready || !wasOnline)) {
-            await sendDrafts();
+            if (sendWaitingDrafts && online && drafts().length > 0 && (!ready || !wasOnline)) {
+                await sendDrafts();
+            }
+
+            return online;
+        })();
+
+        pendingReachability = run;
+
+        try {
+            return await run;
+        } finally {
+            if (pendingReachability === run) {
+                pendingReachability = null;
+            }
+        }
+    }
+
+    async function waitForReachability() {
+        if (pendingReachability) {
+            await pendingReachability;
+        } else if (!reachabilityReady) {
+            await refreshReachability(false);
         }
 
-        return online;
+        return programOnline && !browserOffline();
     }
 
     function servedFromCache() {
@@ -525,7 +562,7 @@
     });
 
     document.addEventListener('click', (event) => {
-        if (!offline()) {
+        if (replayMutationClick || !mutationsBlocked()) {
             return;
         }
 
@@ -549,6 +586,24 @@
         event.stopPropagation();
 
         const expense = action.getAttribute('wire:click') === "openQuick('expense')";
+
+        if (!reachabilityReady && !browserOffline()) {
+            waitForReachability().then((online) => {
+                if (online) {
+                    replayMutationClick = true;
+                    action.click();
+                    replayMutationClick = false;
+
+                    return;
+                }
+
+                if (expense) {
+                    openForm();
+                }
+            });
+
+            return;
+        }
 
         if (expense) {
             openForm();
@@ -580,8 +635,9 @@
 
     if (browserOffline()) {
         programOnline = false;
+        reachabilityReady = true;
+        applyReachability();
     }
 
-    applyReachability();
     refreshReachability(true);
 })();
