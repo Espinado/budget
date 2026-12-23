@@ -11,7 +11,7 @@
     $pageLead = match ($section) {
         'categories' => __('Категории и то, что повторяется каждый период.'),
         'accounts' => __('Расчётные и накопительные счета.'),
-        'settings' => __('Профиль, семья, день начала периода и удаление аккаунта.'),
+        'settings' => __('Профиль, семья, уведомления, день начала периода и удаление аккаунта.'),
         default => __('Профиль, семья, счета, категории и повторяющиеся строки плана.'),
     };
 @endphp
@@ -24,6 +24,7 @@
         <nav class="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-base">
             @if ($showSettings)
                 <a href="#settings-profile" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Профиль') }}</a>
+                <a href="#settings-reminders" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Уведомления') }}</a>
                 <a href="#settings-family" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Семья') }}</a>
                 <a href="#settings-period" class="font-medium text-sky-800 underline-offset-2 hover:underline">{{ __('Период') }}</a>
             @endif
@@ -95,6 +96,23 @@
                 <button type="button" wire:click="openPasswordForm" class="w-full rounded-2xl bg-sky-800 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Сменить пароль') }}</button>
             </div>
         @endif
+    </section>
+
+    <section id="settings-reminders" class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5" data-vapid-public-key="{{ $vapidPublicKey }}">
+        <h2 class="text-lg font-medium">{{ __('Уведомления') }}</h2>
+        <p class="mt-1 text-base text-stone-600">{{ __('Утром в день платежа и накануне приходит напоминание, если у платежа есть дата и он ещё не записан как оплаченный. Платёж без даты не напоминается.') }}</p>
+        <p class="mt-2 text-base text-stone-600">{{ __('Разрешение телефона или браузера — отдельный вопрос. Этот переключатель только говорит программе, можно ли слать уведомления.') }}</p>
+        <label class="mt-4 flex items-center justify-between gap-3">
+            <span class="text-lg">{{ __('Разрешить уведомления') }}</span>
+            <input
+                type="checkbox"
+                role="switch"
+                wire:model.live="paymentRemindersEnabled"
+                class="h-5 w-5"
+                aria-checked="{{ $paymentRemindersEnabled ? 'true' : 'false' }}"
+            >
+        </label>
+        <p id="payment-reminders-status" class="mt-2 text-base text-stone-600" hidden></p>
     </section>
 
     <section id="settings-family" class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5">
