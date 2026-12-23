@@ -13,11 +13,26 @@ final class AppLocale
     public const SessionKey = 'locale';
 
     /**
+     * Languages shown in the interface switcher.
+     * Add a locale here, a native name, a flag in the language-flag component,
+     * a translation file, and Accept-Language detection follows automatically.
+     *
+     * @return array<string, array{name: string}>
+     */
+    public static function languages(): array
+    {
+        return [
+            self::Russian => ['name' => 'Русский'],
+            self::Latvian => ['name' => 'Latviešu'],
+        ];
+    }
+
+    /**
      * @return list<string>
      */
     public static function supported(): array
     {
-        return [self::Russian, self::Latvian];
+        return array_keys(self::languages());
     }
 
     public static function isSupported(mixed $locale): bool
@@ -27,10 +42,8 @@ final class AppLocale
 
     public static function nativeName(string $locale): string
     {
-        return match ($locale) {
-            self::Latvian => 'Latviešu',
-            default => 'Русский',
-        };
+        return self::languages()[$locale]['name']
+            ?? self::languages()[self::Russian]['name'];
     }
 
     public static function detect(Request $request): string
@@ -67,12 +80,8 @@ final class AppLocale
 
             $primary = explode('-', $tag, 2)[0];
 
-            if ($primary === self::Latvian) {
-                return self::Latvian;
-            }
-
-            if ($primary === self::Russian) {
-                return self::Russian;
+            if (self::isSupported($primary)) {
+                return $primary;
             }
         }
 

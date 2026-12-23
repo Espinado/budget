@@ -48,7 +48,7 @@ class RegisterController extends Controller
             'password.required' => __('Придумайте пароль.'),
             'password.min' => __('Пароль не короче 8 символов.'),
             'password.confirmed' => __('Пароли не совпадают.'),
-            'locale.in' => __('Выберите русский или латышский.'),
+            'locale.in' => __('Выберите язык интерфейса.'),
         ]);
 
         $locale = AppLocale::isSupported($data['locale'] ?? null)

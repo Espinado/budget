@@ -22,10 +22,14 @@ class LanguageSwitcherTest extends TestCase
             ->assertSee('Latviešu', false)
             ->assertSee('data-flag="ru"', false)
             ->assertSee('data-flag="lv"', false)
+            ->assertSee('id="register-locale"', false)
+            ->assertSee('<select', false)
+            ->assertSee('role="listbox"', false)
+            ->assertDontSee('role="radiogroup"', false)
             ->assertDontSee('id="fm-header-language"', false)
             ->getContent();
 
-        $this->assertRegisterLocaleIsChecked($html, 'lv');
+        $this->assertRegisterLocaleIsSelected($html, 'lv');
     }
 
     public function test_registration_defaults_to_russian_when_the_browser_asks_for_russian(): void
@@ -39,9 +43,13 @@ class LanguageSwitcherTest extends TestCase
             ->assertSee('Latviešu', false)
             ->assertSee('data-flag="ru"', false)
             ->assertSee('data-flag="lv"', false)
+            ->assertSee('id="register-locale"', false)
+            ->assertSee('<select', false)
+            ->assertSee('role="listbox"', false)
+            ->assertDontSee('role="radiogroup"', false)
             ->getContent();
 
-        $this->assertRegisterLocaleIsChecked($html, 'ru');
+        $this->assertRegisterLocaleIsSelected($html, 'ru');
     }
 
     public function test_registration_saves_the_chosen_language_on_the_user(): void
@@ -83,6 +91,10 @@ class LanguageSwitcherTest extends TestCase
             ->assertSee('Latviešu', false)
             ->assertSee('data-flag="ru"', false)
             ->assertSee('data-flag="lv"', false)
+            ->assertSee('id="header-locale"', false)
+            ->assertSee('<select', false)
+            ->assertSee('role="listbox"', false)
+            ->assertDontSee('role="radiogroup"', false)
             ->getContent();
 
         $help = strpos($html, 'id="fm-header-help"');
@@ -131,7 +143,7 @@ class LanguageSwitcherTest extends TestCase
             ->assertSee('Saskarnes valoda', false)
             ->getContent();
 
-        $this->assertRegisterLocaleIsChecked($html, 'lv');
+        $this->assertRegisterLocaleIsSelected($html, 'lv');
     }
 
     public function test_guest_header_does_not_show_the_language_switcher(): void
@@ -142,11 +154,11 @@ class LanguageSwitcherTest extends TestCase
             ->assertDontSee('id="fm-header-language"', false);
     }
 
-    private function assertRegisterLocaleIsChecked(string $html, string $locale): void
+    private function assertRegisterLocaleIsSelected(string $html, string $locale): void
     {
         $other = $locale === 'lv' ? 'ru' : 'lv';
 
-        $this->assertMatchesRegularExpression('/id="register-locale-'.$locale.'"[^>]*checked/', $html);
-        $this->assertDoesNotMatchRegularExpression('/id="register-locale-'.$other.'"[^>]*checked/', $html);
+        $this->assertMatchesRegularExpression('/<option[^>]*value="'.$locale.'"[^>]*selected/', $html);
+        $this->assertDoesNotMatchRegularExpression('/<option[^>]*value="'.$other.'"[^>]*selected/', $html);
     }
 }
