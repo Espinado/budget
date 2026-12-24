@@ -23,6 +23,8 @@ class ContactsTest extends TestCase
             ->assertSee('Содержание')
             ->assertSee('id="contacts"', false)
             ->assertSee('id="start"', false)
+            ->assertSee('id="offline"', false)
+            ->assertSee('Офлайн начинается, когда нет интернета или сервер не отвечает.')
             ->assertSee('id="phone"', false)
             ->assertSee('images/help/register.jpg', false)
             ->assertSee('Напишите, если что-то не получается')
@@ -66,6 +68,7 @@ class ContactsTest extends TestCase
             ->assertSee('Palīdzība', false)
             ->assertSee('Saturs', false)
             ->assertSee('Ar ko sākt?', false)
+            ->assertSee('Bezsaistes režīms sākas, kad nav interneta vai serveris neatbild.', false)
             ->assertDontSee('Помощь и контакты', false);
 
         $this->withHeader('Accept-Language', 'en')
@@ -78,6 +81,7 @@ class ContactsTest extends TestCase
             ->assertSee('Help', false)
             ->assertSee('Contents', false)
             ->assertSee('Where to start?', false)
+            ->assertSee('Offline starts when there is no internet, or the server does not answer.', false)
             ->assertDontSee('Помощь и контакты', false);
     }
 

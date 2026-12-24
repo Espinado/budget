@@ -1,7 +1,6 @@
 {{--
-    Public Help copy of resources/views/help.blade.php on current main.
+    Public Help copy of resources/views/help.blade.php.
     Keep this file aligned with the in-app Help when Help changes.
-    After PR 91 merges, copy the Offline section from the in-app Help here too.
 --}}
     <article class="help-page space-y-6">
         <header>
@@ -40,6 +39,7 @@
                 <li><a href="#notifications" class="text-sky-800 underline-offset-2 hover:underline">{{ __('Уведомления') }}</a></li>
                 <li><a href="#delete-account" class="text-sky-800 underline-offset-2 hover:underline">{{ __('Удалить аккаунт') }}</a></li>
                 <li><a href="#vault" class="text-sky-800 underline-offset-2 hover:underline">{{ __('Хранение конфиденциальной информации') }}</a></li>
+                <li><a href="#offline" class="text-sky-800 underline-offset-2 hover:underline">{{ __('Офлайн') }}</a></li>
                 <li><a href="#phone" class="text-sky-800 underline-offset-2 hover:underline">{{ __('Телефон') }}</a></li>
             </ol>
         </nav>
@@ -471,6 +471,18 @@
                     <img src="{{ asset('images/help/vault-delete.jpg') }}" alt="{{ __('Удаление кода: запрос пароля аккаунта, кнопки Удалить и Отмена.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Удаление снова спрашивает пароль.') }}</figcaption>
                 </figure>
+            </div>
+        </section>
+
+        <section id="offline" class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5">
+            <h2 class="text-lg font-medium">{{ __('Офлайн') }}</h2>
+            <div class="help-wrap mt-3 space-y-3 text-lg text-stone-700">
+                <p>{{ __('Офлайн начинается, когда нет интернета или сервер не отвечает. На плане появляется: «Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.»') }}</p>
+                <p>{{ __('Если план уже открывали онлайн после входа, его можно смотреть и листать. Можно сменить тему и открыть меню. Можно записать черновик обычного расхода: сумма, категория, строка плана, расчётный счёт, дата, примечание и фото чека. Этот черновик можно удалить.') }}</p>
+                <p>{{ __('Черновик остаётся на этом телефоне и не меняет показанный остаток, пока сервер его не примет. Когда связь вернётся, черновики отправляются сами. Сервер принимает только обычный расход текущего месяца с расчётного счёта.') }}</p>
+                <p>{{ __('Без связи нельзя оплатить или записать строку плана, записать приход, сделать перевод, править план, править уже сохранённую операцию, работать с кредитами и долгами, сохранять настройки и другие данные, сменить язык и выйти. Эти действия блокируются и не ставятся в очередь. Черновик нельзя изменить: удалите его и запишите заново.') }}</p>
+                <p>{{ __('Если план ни разу не открывали онлайн, без связи видно только «Офлайн».') }}</p>
+                <p>{{ __('«Хранение конфиденциальной информации» без связи недоступно.') }}</p>
             </div>
         </section>
 
