@@ -4,6 +4,7 @@ use App\Http\Controllers\AppVersionController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\ContactsController;
 use App\Http\Controllers\ExpenseDraftController;
 use App\Http\Controllers\FamilyPulseController;
 use App\Http\Controllers\HomeController;
@@ -29,6 +30,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/app-version', AppVersionController::class)->name('app.version');
 
 Route::get('/help', [SupportController::class, 'help'])->name('help');
+Route::get('/contacts', ContactsController::class)->name('contacts');
 Route::get('/privacy', PrivacyController::class)->name('privacy');
 Route::post('/locale', [LocaleController::class, 'update'])->name('locale.update');
 Route::post('/support', [SupportController::class, 'store'])->middleware('throttle:10,1')->name('support.store');

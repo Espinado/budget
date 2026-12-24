@@ -14,9 +14,10 @@ class ExampleTest extends TestCase
     {
         $this->get('/')
             ->assertOk()
-            ->assertSee('Скачать')
+            ->assertSee('Помощь и контакты')
             ->assertSee('display-mode: standalone', false)
-            ->assertSee('downloads/FamilyMoney-Setup.exe', false)
+            ->assertDontSee('Скачать')
+            ->assertDontSee('downloads/FamilyMoney-Setup.exe', false)
             ->assertDontSee('>К бюджету<', false)
             ->assertDontSee('id="install-banner"', false);
         $this->get('/budget')->assertRedirect('/login');
