@@ -104,6 +104,37 @@ html.dark {
         hyphens: manual;
         -webkit-hyphens: manual;
     }
+
+    /* Signed-in Help scrolls above the tab bar, so the last visible line stays readable. */
+    body.has-tab-bar:has(.help-page) {
+        display: flex;
+        flex-direction: column;
+        height: 100dvh;
+        max-height: 100dvh;
+        overflow: hidden;
+        padding-bottom: 0;
+    }
+
+    body.has-tab-bar:has(.help-page) #install-banner,
+    body.has-tab-bar:has(.help-page) .fm-app-chrome {
+        flex: 0 0 auto;
+    }
+
+    body.has-tab-bar:has(.help-page) main {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        padding-bottom: 1.25rem;
+    }
+
+    body.has-tab-bar:has(.help-page) .fm-tab-bar {
+        position: static;
+        flex: 0 0 auto;
+    }
+
+    body.has-tab-bar:has(.help-page) .help-page {
+        padding-bottom: 1.5rem;
+    }
 }
 
 html {
@@ -170,6 +201,23 @@ body {
     letter-spacing: 0;
     text-transform: none;
     white-space: nowrap;
+}
+
+.budget-sheet tr[hidden] {
+    display: none !important;
+}
+
+.offline-need-connection {
+    display: block;
+    margin-top: 0.35rem;
+    font-size: 0.875rem;
+    line-height: 1.25;
+    color: #9a3412;
+}
+
+[data-offline-locked] {
+    opacity: 0.55;
+    cursor: not-allowed;
 }
 
 .budget-sheet > table > tbody > tr.budget-parent > td {
@@ -1022,6 +1070,22 @@ html.dark .budget-record {
         padding: 0.85rem 0.75rem;
     }
 
+    .budget-sheet > table > tbody > tr[hidden] {
+        display: none !important;
+    }
+
+    .budget-progress-row {
+        flex-wrap: wrap;
+        row-gap: 0.4rem;
+    }
+
+    .budget-line-actions {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        margin-left: auto;
+        max-width: 100%;
+    }
+
     .budget-sheet > table > tbody > tr > td {
         display: flex;
         align-items: center;
@@ -1392,6 +1456,7 @@ html.dark .budget-record {
         content: none;
     }
 
+    .budget-sheet > table > tbody > tr.budget-parent:has(+ tr[hidden]),
     .budget-sheet > table > tbody > tr.budget-parent:has(+ tr:not(.budget-nested):not(.budget-subcategory):not(.budget-deals)),
     .budget-sheet > table > tbody > tr.budget-parent:last-child {
         border-radius: 1rem;

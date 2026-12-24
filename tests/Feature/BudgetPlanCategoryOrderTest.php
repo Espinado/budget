@@ -84,8 +84,9 @@ class BudgetPlanCategoryOrderTest extends TestCase
             ->call('toggleCategory', $home->id)
             ->html();
         $closedPlan = $this->planHtml($closed);
-        $this->assertStringNotContainsString('Вода', $closedPlan);
-        $this->assertStringNotContainsString('Ремонт', $closedPlan);
+        $this->assertMatchesRegularExpression('/data-offline-under="'.$home->id.'"\s+hidden/', $closedPlan);
+        $this->assertStringContainsString('Ремонт', $closedPlan);
+        $this->assertStringContainsString('Вода', $closedPlan);
 
         $categories = $this->actingAs($user)
             ->get('/categories?period='.$period->id)

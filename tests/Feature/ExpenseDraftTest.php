@@ -43,9 +43,10 @@ class ExpenseDraftTest extends TestCase
 
         $page->assertOk()
             ->assertSee('Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.')
+            ->assertSee('данные на 18/10/2026, 12:00, без сети могут быть старше')
+            ->assertSee('Нужна связь')
             ->assertDontSee('при подключении интернета')
             ->assertDontSee('Offline')
-            ->assertDontSee('данные на 18/10/2026, 12:00, без сети могут быть старше')
             ->assertDontSee('Без сети можно смотреть снимок и записать черновик обычного расхода. Остальное ждёт связи.')
             ->assertDontSee('Черновики ждут связи')
             ->assertDontSee('Расход без сети')
@@ -53,12 +54,19 @@ class ExpenseDraftTest extends TestCase
             ->assertSee('id="budget-snapshot-note"', false)
             ->assertDontSee('Ещё не в книге. В остаток и в «останется» эти суммы не входят.')
             ->assertSee('Останется к')
-            ->assertSee('id="budget-offline-catalog"', false);
+            ->assertSee('id="budget-offline-catalog"', false)
+            ->assertSee('Выбрать файл')
+            ->assertSee('Файл не выбран')
+            ->assertSee('id="budget-draft-receipt"', false)
+            ->assertDontSee('Choose File')
+            ->assertDontSee('No file chosen');
 
         preg_match('/id="budget-offline-catalog">(.*?)<\/script>/s', $page->getContent(), $match);
         $catalog = json_decode($match[1], true, 512, JSON_THROW_ON_ERROR);
 
         $this->assertSame('Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.', $catalog['labels']['offline']);
+        $this->assertSame('данные на 18/10/2026, 12:00, без сети могут быть старше', $catalog['labels']['snapshot']);
+        $this->assertSame('Нужна связь', $catalog['labels']['need_connection']);
         $this->assertArrayNotHasKey('stale', $catalog['labels']);
         $this->assertArrayNotHasKey('waiting', $catalog['labels']);
         $this->assertArrayNotHasKey('read_only', $catalog['labels']);
@@ -86,8 +94,14 @@ class ExpenseDraftTest extends TestCase
             ->get('/budget')
             ->assertOk()
             ->assertSee('Offline. The balance will be recalculated when the server can be reached again.')
+            ->assertSee('data as of 18/10/2026, 12:00, without a network it may be older')
+            ->assertSee('Need a connection')
+            ->assertSee('Choose file')
+            ->assertSee('No file chosen')
             ->assertDontSee('when the internet is connected')
-            ->assertDontSee('Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.');
+            ->assertDontSee('Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.')
+            ->assertDontSee('Выбрать файл')
+            ->assertDontSee('Файл не выбран');
     }
 
     public function test_latvian_budget_page_uses_latvian_offline_labels(): void
@@ -99,10 +113,15 @@ class ExpenseDraftTest extends TestCase
             ->get('/budget')
             ->assertOk()
             ->assertSee('Bezsaistē. Atlikums tiks pārrēķināts, kad atkal būs savienojums ar serveri.')
+            ->assertSee('dati uz 18/10/2026, 12:00, bez tīkla tie var būt vecāki')
+            ->assertSee('Nepieciešams savienojums')
+            ->assertSee('Izvēlēties failu')
+            ->assertSee('Fails nav izvēlēts')
             ->assertDontSee('Offline')
+            ->assertDontSee('Выбрать файл')
+            ->assertDontSee('Файл не выбран')
             ->assertDontSee('Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.')
             ->assertDontSee('interneta savienojums')
-            ->assertDontSee('dati uz 18/10/2026, 12:00, bez tīkla tie var būt vecāki')
             ->assertDontSee('Bez tīkla var skatīt momentuzņēmumu un ierakstīt parasta izdevuma melnrakstu. Pārējais gaida savienojumu.')
             ->assertDontSee('Melnraksti gaida savienojumu')
             ->assertDontSee('Izdevums bez tīkla')
@@ -139,6 +158,9 @@ class ExpenseDraftTest extends TestCase
         $this->assertStringContainsString("text: 'Offline'", $script);
         $this->assertStringContainsString("text: 'Bezsaistē'", $script);
         $this->assertStringContainsString("lang.startsWith('en')", $script);
+        $this->assertStringContainsString('toggleSnapshotCategory', $drafts);
+        $this->assertStringContainsString('data-offline-draft-line', $drafts);
+        $this->assertStringContainsString('labels.need_connection', $drafts);
         $this->assertStringNotContainsString('labels.stale', $drafts);
         $this->assertStringContainsString('/site-reachable.js', $script);
     }

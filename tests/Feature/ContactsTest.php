@@ -69,6 +69,9 @@ class ContactsTest extends TestCase
             ->assertSee('Saturs', false)
             ->assertSee('Ar ko sākt?', false)
             ->assertSee('Bezsaistes režīms sākas, kad nav interneta vai serveris neatbild.', false)
+            ->assertSee('Kategorijas, kas jau ir momentuzņēmumā, var atvērt: redzamas šī momentuzņēmuma rindas un datumi.', false)
+            ->assertSee('«Ierakstīt» parastā plāna rindā atver šo melnrakstu, un rinda jau ir izvēlēta.', false)
+            ->assertSee('Rindas atlikums, josla un «paliks» nemainās, līdz serveris melnrakstu pieņem.', false)
             ->assertDontSee('Помощь и контакты', false);
 
         $this->withHeader('Accept-Language', 'en')
@@ -82,6 +85,9 @@ class ContactsTest extends TestCase
             ->assertSee('Contents', false)
             ->assertSee('Where to start?', false)
             ->assertSee('Offline starts when there is no internet, or the server does not answer.', false)
+            ->assertSee('Categories that are already on the snapshot can be expanded: the lines and dates from that snapshot are visible.', false)
+            ->assertSee('“Record” on an ordinary plan line opens this draft, and the line is already selected.', false)
+            ->assertSee('The line remainder, the bar, and “will remain” do not change until the server accepts the draft.', false)
             ->assertDontSee('Помощь и контакты', false);
     }
 

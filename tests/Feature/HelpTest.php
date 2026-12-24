@@ -241,14 +241,19 @@ class HelpTest extends TestCase
             ->assertSee('href="#offline"', false)
             ->assertSee('id="offline"', false)
             ->assertSee('Офлайн начинается, когда нет интернета или сервер не отвечает.')
+            ->assertSee('На плане видно время снимка')
             ->assertSee('Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.')
-            ->assertSee('Если план уже открывали онлайн после входа, его можно смотреть и листать.')
+            ->assertSee('Если план уже открывали онлайн после входа, его можно смотреть.')
+            ->assertSee('Категории, которые уже есть на снимке, можно раскрыть: видны строки и даты этого снимка.')
             ->assertSee('Можно записать черновик обычного расхода: сумма, категория, строка плана, расчётный счёт, дата, примечание и фото чека.')
-            ->assertSee('Черновик остаётся на этом телефоне и не меняет показанный остаток, пока сервер его не примет.')
+            ->assertSee('«Записать» на обычной строке плана открывает этот черновик, и строка уже выбрана.')
+            ->assertSee('Черновик остаётся на этом телефоне. Остаток строки, полоска и «останется» не меняются, пока сервер не примет черновик.')
             ->assertSee('Когда связь вернётся, черновики отправляются сами.')
             ->assertSee('Сервер принимает только обычный расход текущего месяца с расчётного счёта.')
-            ->assertSee('Без связи нельзя оплатить или записать строку плана, записать приход, сделать перевод, править план, править уже сохранённую операцию, работать с кредитами и долгами, сохранять настройки и другие данные, сменить язык и выйти.')
-            ->assertSee('Эти действия блокируются и не ставятся в очередь.')
+            ->assertSee('Действия, которым нужна связь, остаются на экране, но выключены, и рядом написано, что нужна связь.')
+            ->assertSee('Без связи нельзя перелистнуть месяц, нажать «Оплатить» у кредита, записать приход, сделать перевод, править план, править уже сохранённую операцию, работать с кредитами и долгами, сохранять настройки и другие данные, сменить язык и выйти.')
+            ->assertDontSee('Без связи нельзя оплатить или записать строку плана')
+            ->assertSee('Эти действия не ставятся в очередь.')
             ->assertSee('Черновик нельзя изменить: удалите его и запишите заново.')
             ->assertSee('Если план ни разу не открывали онлайн, без связи видно только «Офлайн».')
             ->assertSee('«Хранение конфиденциальной информации» без связи недоступно.');
@@ -258,11 +263,14 @@ class HelpTest extends TestCase
             ->assertOk()
             ->assertSee('Bezsaistes režīms sākas, kad nav interneta vai serveris neatbild.', false)
             ->assertSee('Bezsaistē. Atlikums tiks pārrēķināts, kad atkal būs savienojums ar serveri.', false)
-            ->assertSee('Ja plāns jau tika atvērts tiešsaistē pēc ienākšanas, to var skatīt un ritināt.', false)
-            ->assertSee('Var ierakstīt parasta izdevuma melnrakstu: summa, kategorija, plāna rinda, norēķinu konts, datums, piezīme un čeka foto.', false)
-            ->assertSee('Melnraksts paliek šajā tālrunī un nemaina rādīto atlikumu, līdz serveris to pieņem.', false)
+            ->assertSee('Ja plāns jau tika atvērts tiešsaistē pēc ienākšanas, to var skatīt.', false)
+            ->assertSee('Kategorijas, kas jau ir momentuzņēmumā, var atvērt: redzamas šī momentuzņēmuma rindas un datumi.', false)
+            ->assertSee('«Ierakstīt» parastā plāna rindā atver šo melnrakstu, un rinda jau ir izvēlēta.', false)
+            ->assertSee('Rindas atlikums, josla un «paliks» nemainās, līdz serveris melnrakstu pieņem.', false)
             ->assertSee('Serveris pieņem tikai parastu kārtējā mēneša izdevumu no norēķinu konta.', false)
-            ->assertSee('Bez savienojuma nevar samaksāt vai ierakstīt plāna rindu, ierakstīt ienākumu, veikt pārskaitījumu, labot plānu, labot jau saglabātu operāciju, strādāt ar kredītiem un parādiem, saglabāt iestatījumus un citus datus, mainīt valodu un iziet.', false)
+            ->assertSee('Darbības, kurām vajag savienojumu, paliek ekrānā, bet ir izslēgtas, un blakus rakstīts, ka vajag savienojumu.', false)
+            ->assertSee('Bez savienojuma nevar pāršķirt mēnesi, nospiest «Samaksāt» kredītam, ierakstīt ienākumu, veikt pārskaitījumu, labot plānu, labot jau saglabātu operāciju, strādāt ar kredītiem un parādiem, saglabāt iestatījumus un citus datus, mainīt valodu un iziet.', false)
+            ->assertDontSee('Bez savienojuma nevar samaksāt vai ierakstīt plāna rindu', false)
             ->assertSee('Melnrakstu nevar labot: izdzēsiet to un ierakstiet no jauna.', false)
             ->assertSee('Ja plāns nekad nav atvērts tiešsaistē, bezsaistē redzams tikai «Bezsaistē».', false)
             ->assertSee('«Konfidenciālas informācijas glabāšana» bezsaistē nav pieejama.', false)
@@ -274,11 +282,14 @@ class HelpTest extends TestCase
             ->assertOk()
             ->assertSee('Offline starts when there is no internet, or the server does not answer.', false)
             ->assertSee('Offline. The balance will be recalculated when the server can be reached again.', false)
-            ->assertSee('If the plan was already opened online after sign-in, you can view it and scroll it.', false)
-            ->assertSee('You can record an ordinary expense draft: amount, category, plan line, current account, date, note and receipt photo.', false)
-            ->assertSee('The draft stays on this phone and does not change the shown balance until the server accepts it.', false)
+            ->assertSee('If the plan was already opened online after sign-in, you can view it.', false)
+            ->assertSee('Categories that are already on the snapshot can be expanded: the lines and dates from that snapshot are visible.', false)
+            ->assertSee('“Record” on an ordinary plan line opens this draft, and the line is already selected.', false)
+            ->assertSee('The line remainder, the bar, and “will remain” do not change until the server accepts the draft.', false)
             ->assertSee('The server accepts only an ordinary expense of the current month on a current account.', false)
-            ->assertSee('Without a connection you cannot pay or record a plan line, record income, make a transfer, edit the plan, edit a saved operation, use credits and debts, save settings and other data, change the language, or sign out.', false)
+            ->assertSee('Actions that need a connection stay on the screen, but they are disabled, and beside them it says that a connection is needed.', false)
+            ->assertSee('Without a connection you cannot switch the month, press “Pay” on a credit, record income, make a transfer, edit the plan, edit a saved operation, use credits and debts, save settings and other data, change the language, or sign out.', false)
+            ->assertDontSee('Without a connection you cannot pay or record a plan line', false)
             ->assertSee('A draft cannot be edited: delete it and write it again.', false)
             ->assertSee('If the plan was never opened online, offline shows only “Offline”.', false)
             ->assertSee('“Confidential storage” is not available offline.', false)
@@ -301,6 +312,10 @@ class HelpTest extends TestCase
         $this->assertStringContainsString('.help-page {', $css);
         $this->assertStringContainsString('padding-inline-end: 3.25rem;', $css);
         $this->assertStringContainsString('padding-bottom: 4.5rem;', $css);
+        $this->assertStringContainsString('body.has-tab-bar:has(.help-page) main {', $css);
+        $this->assertStringContainsString('overflow-y: auto;', $css);
+        $this->assertStringContainsString('body.has-tab-bar:has(.help-page) .fm-tab-bar {', $css);
+        $this->assertStringContainsString('position: static;', $css);
         $this->assertMatchesRegularExpression('/@media \(max-width: 767px\) \{[\s\S]*?\.help-page p,[\s\S]*?text-align: left;/', $css);
     }
 }

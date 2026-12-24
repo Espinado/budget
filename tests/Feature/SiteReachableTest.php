@@ -52,7 +52,7 @@ class SiteReachableTest extends TestCase
         $this->assertStringContainsString("cache: 'no-store'", $reachable);
         $this->assertStringContainsString("url.pathname === '/app-version'", $worker);
         $this->assertStringContainsString("'/site-reachable.js'", $worker);
-        $this->assertStringContainsString('family-money-16', $worker);
+        $this->assertStringContainsString('family-money-20', $worker);
         $this->assertStringContainsString('gatewayUnavailable', $reachable);
         $this->assertStringContainsString('markServerUnreachable', $drafts);
         $this->assertStringContainsString('interceptRequest', $drafts);
@@ -83,5 +83,14 @@ class SiteReachableTest extends TestCase
 
         $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput().$process->getOutput());
         $this->assertSame("offline-budget unreachable check passed\n", $process->getOutput());
+    }
+
+    public function test_offline_plan_snapshot_can_expand_and_open_an_ordinary_line_draft(): void
+    {
+        $process = new Process(['node', base_path('tests/js/offline-budget-snapshot-check.mjs')], base_path());
+        $process->run();
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput().$process->getOutput());
+        $this->assertSame("offline-budget snapshot check passed\n", $process->getOutput());
     }
 }

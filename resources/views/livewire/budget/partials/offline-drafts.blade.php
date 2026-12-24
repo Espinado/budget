@@ -4,7 +4,9 @@
     data-offline-allow
 >
     <p id="budget-snapshot-note" hidden class="rounded-2xl bg-amber-50 px-4 py-3 text-base text-amber-950 ring-1 ring-amber-100">
+        {{ __('данные на :when, без сети могут быть старше', ['when' => $offlineCatalog['snapshot_label']]) }}
         {{ __('Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.') }}
+        {{ __('Нужна связь') }}
     </p>
 
     <div id="budget-draft-panel" class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5" hidden>
@@ -45,7 +47,13 @@
         </label>
         <label class="mt-3 block">
             <span class="text-base text-stone-500">{{ __('Чек') }}</span>
-            <input id="budget-draft-receipt" type="file" accept="image/*" capture="environment" class="mt-1 w-full text-base">
+            <span class="mt-1 flex flex-wrap items-center gap-2">
+                <span class="inline-flex min-h-11 cursor-pointer items-center rounded-xl bg-sky-50 px-3 py-2 text-base font-medium text-sky-900 ring-1 ring-sky-100">
+                    {{ __('Выбрать файл') }}
+                    <input id="budget-draft-receipt" type="file" accept="image/*" capture="environment" class="sr-only">
+                </span>
+                <span id="budget-draft-receipt-name" class="text-base text-stone-600" data-empty="{{ __('Файл не выбран') }}">{{ __('Файл не выбран') }}</span>
+            </span>
         </label>
         <p id="budget-draft-error" class="mt-2 text-base text-rose-700" hidden></p>
         <div class="mt-3 flex flex-wrap gap-2">

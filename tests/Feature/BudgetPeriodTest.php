@@ -1454,7 +1454,8 @@ class BudgetPeriodTest extends TestCase
             ->call('toggleCategory', $telecom->id);
 
         $this->assertStringContainsString('Открыть Питание', $table->html());
-        $this->assertStringNotContainsString('wire:key="line-'.$cafeLineId.'"', $table->html());
+        $this->assertStringContainsString('wire:key="line-'.$cafeLineId.'"', $table->html());
+        $this->assertMatchesRegularExpression('/data-offline-under="'.$food->id.'"\s+hidden/', $table->html());
 
         $table->call('toggleCategory', $food->id);
 

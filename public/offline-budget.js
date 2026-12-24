@@ -133,9 +133,206 @@
         return programOnline;
     }
 
+    function viewingSnapshot() {
+        return offline() || servedFromCache();
+    }
+
+    function catalogLine(lineId) {
+        return (catalog.lines || []).find((line) => line.id === Number(lineId)) || null;
+    }
+
+    function snapshotToggleId(action) {
+        const click = action.getAttribute('wire:click') || '';
+        const match = /^toggleCategory\((\d+)\)$/.exec(click);
+
+        return match ? Number(match[1]) : null;
+    }
+
+    function allowsSnapshotAction(action) {
+        if (!viewingSnapshot()) {
+            return false;
+        }
+
+        if (snapshotToggleId(action) !== null) {
+            return true;
+        }
+
+        return Boolean(action.getAttribute('data-offline-draft-line'));
+    }
+
+    function categoryHasToggle(categoryId) {
+        return Boolean(document.querySelector('[wire\\:click="toggleCategory(' + categoryId + ')"]'));
+    }
+
+    function setCategoryPaint(categoryId, open) {
+        if (typeof document.querySelectorAll !== 'function') {
+            return;
+        }
+
+        document.querySelectorAll('[wire\\:click="toggleCategory(' + categoryId + ')"]').forEach((button) => {
+            button.setAttribute('aria-expanded', open ? 'true' : 'false');
+            const path = button.querySelector('svg path');
+
+            if (path) {
+                path.setAttribute('d', open ? 'M6 9l6 6 6-6' : 'M9 6l6 6-6 6');
+            }
+        });
+    }
+
+    function hideUnder(categoryId) {
+        if (typeof document.querySelectorAll !== 'function') {
+            return;
+        }
+
+        document.querySelectorAll('[data-offline-under="' + categoryId + '"]').forEach((row) => {
+            row.hidden = true;
+            const childId = row.getAttribute('data-offline-category');
+
+            if (childId) {
+                setCategoryPaint(Number(childId), false);
+                hideUnder(Number(childId));
+            }
+        });
+    }
+
+    function revealUnder(categoryId) {
+        if (typeof document.querySelectorAll !== 'function') {
+            return;
+        }
+
+        document.querySelectorAll('[data-offline-under="' + categoryId + '"]').forEach((row) => {
+            row.hidden = false;
+            const childId = row.getAttribute('data-offline-category');
+
+            if (childId && !categoryHasToggle(childId)) {
+                revealUnder(Number(childId));
+            }
+        });
+    }
+
+    function toggleSnapshotCategory(categoryId) {
+        const button = document.querySelector('[wire\\:click="toggleCategory(' + categoryId + ')"]');
+        const open = !(button && button.getAttribute('aria-expanded') === 'true');
+
+        setCategoryPaint(categoryId, open);
+
+        if (open) {
+            revealUnder(categoryId);
+        } else {
+            hideUnder(categoryId);
+        }
+    }
+
+    function lockServerControl(control) {
+        if (!(control instanceof Element) || control.closest('[data-offline-allow]')) {
+            return;
+        }
+
+        if (control.closest('form[action$="/logout"]')) {
+            return;
+        }
+
+        if (snapshotToggleId(control) !== null || control.getAttribute('data-offline-draft-line')) {
+            return;
+        }
+
+        if (control.getAttribute('wire:click') === "openQuick('expense')") {
+            return;
+        }
+
+        if (!control.hasAttribute('data-offline-locked')) {
+            control.setAttribute('data-offline-locked', '1');
+            control.setAttribute('data-offline-was-disabled', control.disabled ? '1' : '0');
+        }
+
+        control.disabled = true;
+        control.setAttribute('aria-disabled', 'true');
+        control.setAttribute('title', labels.need_connection || 'Нужна связь');
+    }
+
+    function connectionReasonText() {
+        return labels.need_connection || 'Нужна связь';
+    }
+
+    function attachActionReason(control) {
+        const click = control.getAttribute('wire:click') || '';
+
+        if (!/^payLine\(\d+\)$/.test(click) && !/^toggleDetail\(\d+\)$/.test(click)) {
+            return;
+        }
+
+        if (control.getAttribute('data-offline-draft-line')) {
+            return;
+        }
+
+        const group = typeof control.closest === 'function' ? control.closest('.budget-line-actions') : null;
+        const row = group && (group.parentElement || group.parent) ? (group.parentElement || group.parent) : control;
+        const next = row.nextElementSibling;
+
+        if (next && next.classList && next.classList.contains('offline-need-connection')) {
+            return;
+        }
+
+        const reason = document.createElement('span');
+        reason.className = 'offline-need-connection';
+        reason.textContent = connectionReasonText();
+
+        if (typeof row.insertAdjacentElement === 'function') {
+            row.insertAdjacentElement('afterend', reason);
+        }
+    }
+
+    function clearConnectionReasons() {
+        if (typeof document.querySelectorAll !== 'function') {
+            return;
+        }
+
+        document.querySelectorAll('.offline-need-connection').forEach((reason) => {
+            reason.remove();
+        });
+    }
+
+    function unlockServerControl(control) {
+        if (!(control instanceof Element) || !control.hasAttribute('data-offline-locked')) {
+            return;
+        }
+
+        control.disabled = control.getAttribute('data-offline-was-disabled') === '1';
+        control.removeAttribute('data-offline-locked');
+        control.removeAttribute('data-offline-was-disabled');
+        control.removeAttribute('aria-disabled');
+        control.removeAttribute('title');
+    }
+
+    function applySnapshotLocks() {
+        if (typeof document.querySelectorAll !== 'function') {
+            return;
+        }
+
+        const locked = viewingSnapshot();
+        const controls = document.querySelectorAll('[wire\\:click], [wire\\:submit], button[type="submit"]');
+
+        controls.forEach((control) => {
+            if (locked) {
+                lockServerControl(control);
+            } else {
+                unlockServerControl(control);
+            }
+        });
+
+        if (locked) {
+            controls.forEach((control) => {
+                attachActionReason(control);
+            });
+        } else {
+            clearConnectionReasons();
+        }
+    }
+
     function applyReachability() {
         showNote();
         renderDrafts();
+        applySnapshotLocks();
     }
 
     let pendingReachability = null;
@@ -189,8 +386,12 @@
         const offlineNow = offline() || servedFromCache();
 
         if (note) {
+            const snapshot = labels.snapshot || '';
+            const offlineText = labels.offline || 'Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.';
+            const reason = connectionReasonText();
+
             note.hidden = !offlineNow;
-            note.textContent = labels.offline || 'Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.';
+            note.textContent = (snapshot === '' ? offlineText : snapshot + ' ' + offlineText) + ' ' + reason;
         }
     }
 
@@ -340,9 +541,26 @@
         wrap.hidden = false;
     }
 
-    function openForm() {
+    function openForm(prefill) {
         fillForm();
         showLines();
+
+        const category = document.getElementById('budget-draft-category');
+        const lineSelect = document.getElementById('budget-draft-line');
+        const amount = document.getElementById('budget-draft-amount');
+
+        if (prefill && category) {
+            category.value = String(prefill.category_id);
+            showLines();
+
+            if (lineSelect && prefill.plan_line_id) {
+                lineSelect.value = String(prefill.plan_line_id);
+            }
+
+            if (amount && prefill.amount) {
+                amount.value = prefill.amount;
+            }
+        }
 
         const form = document.getElementById('budget-draft-form');
 
@@ -351,6 +569,20 @@
         }
 
         document.getElementById('budget-draft-amount')?.focus();
+    }
+
+    function openLineDraft(lineId) {
+        const line = catalogLine(lineId);
+
+        if (!line) {
+            return;
+        }
+
+        openForm({
+            category_id: line.category_id,
+            plan_line_id: line.id,
+            amount: line.remaining && line.remaining !== '0,00' ? line.remaining : '',
+        });
     }
 
     function showError(message) {
@@ -572,6 +804,7 @@
         }
 
         form.reset();
+        showReceiptName();
         form.hidden = true;
         renderDrafts();
 
@@ -601,9 +834,29 @@
             }
         }
     });
+    function showReceiptName() {
+        const input = document.getElementById('budget-draft-receipt');
+        const name = document.getElementById('budget-draft-receipt-name');
+
+        if (!name) {
+            return;
+        }
+
+        const file = input && input.files && input.files[0] ? input.files[0].name : '';
+        name.textContent = file === '' ? (name.getAttribute('data-empty') || '') : file;
+    }
+
     document.addEventListener('change', (event) => {
-        if (event.target instanceof Element && event.target.id === 'budget-draft-category') {
+        if (!(event.target instanceof Element)) {
+            return;
+        }
+
+        if (event.target.id === 'budget-draft-category') {
             showLines();
+        }
+
+        if (event.target.id === 'budget-draft-receipt') {
+            showReceiptName();
         }
     });
 
@@ -625,6 +878,22 @@
         }
 
         if (action.closest('form[action$="/logout"]')) {
+            return;
+        }
+
+        if (allowsSnapshotAction(action)) {
+            event.preventDefault();
+            event.stopPropagation();
+
+            const categoryId = snapshotToggleId(action);
+            const draftLine = action.getAttribute('data-offline-draft-line');
+
+            if (categoryId !== null) {
+                toggleSnapshotCategory(categoryId);
+            } else if (draftLine) {
+                openLineDraft(draftLine);
+            }
+
             return;
         }
 
