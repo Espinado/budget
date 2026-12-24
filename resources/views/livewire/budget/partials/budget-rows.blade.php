@@ -90,7 +90,7 @@
 
     @php $open = $this->categoryOpen($group->category->id); @endphp
     @if (! $single)
-        <tr class="budget-parent {{ $rowTone($rolledPlanned, $rolledActual) }}" @if ($kind === 'expense') id="plan-expense-{{ $group->category->id }}" data-plan-expense="{{ $group->category->id }}" @endif>
+        <tr class="budget-parent {{ $rowTone($rolledPlanned, $rolledActual) }}" data-offline-category="{{ $group->category->id }}" @if ($kind === 'expense') id="plan-expense-{{ $group->category->id }}" data-plan-expense="{{ $group->category->id }}" @endif>
             <td colspan="6" class="px-3 py-3">
                 <button type="button" wire:click="toggleCategory({{ $group->category->id }})" class="inline-flex items-center gap-2 text-left text-lg font-medium" aria-expanded="{{ $open ? 'true' : 'false' }}" aria-label="{{ $open ? __('Закрыть') : __('Открыть') }} {{ $group->category->name }}">
                     <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center budget-chevron rounded-full text-white" aria-hidden="true">
@@ -119,7 +119,6 @@
         </tr>
     @endif
 
-    @if ($single || $open)
     @foreach ($group->lines as $line)
         @php
             $deals = $lineDeals($group->transactions, $group->lines, $line);
@@ -127,9 +126,11 @@
             $received = (int) $deals->sum('amount_cents');
             [$lineMeter, $lineDone, $linePercent] = $face($line->amount_cents, $received);
             $matchedChild = $kids->first(fn ($kid) => mb_strtolower($kid->category->name) === mb_strtolower($line->title));
-            $creditPay = $monthCurrent && $received === 0 && (int) $line->amount_cents > 0 && \App\Services\Budget\Solvency::tracksCreditPlan($group->category);
+            $creditPlan = \App\Services\Budget\Solvency::tracksCreditPlan($group->category);
+            $creditPay = $monthCurrent && $received === 0 && (int) $line->amount_cents > 0 && $creditPlan;
+            $draftRecord = $kind === 'expense' && ! $creditPlan;
         @endphp
-        <tr wire:key="line-{{ $line->id }}" class="{{ $single ? 'budget-parent' : 'budget-nested' }} {{ $single ? $rowTone($group->planned, $group->actual) : $rowTone($line->amount_cents, $received) }}" @if ($kind === 'expense' && $single) id="plan-expense-{{ $group->category->id }}" data-plan-expense="{{ $group->category->id }}" @endif>
+        <tr wire:key="line-{{ $line->id }}" class="{{ $single ? 'budget-parent' : 'budget-nested' }} {{ $single ? $rowTone($group->planned, $group->actual) : $rowTone($line->amount_cents, $received) }}" @if (! $single) data-offline-under="{{ $group->category->id }}" @if (! $open) hidden @endif @endif @if ($kind === 'expense' && $single) id="plan-expense-{{ $group->category->id }}" data-plan-expense="{{ $group->category->id }}" @endif>
             <td colspan="6" class="px-3 py-3 {{ $single ? '' : 'pl-12' }}">
                 <div class="flex w-full items-start justify-between gap-2">
                 <div class="min-w-0 flex-1">
@@ -190,6 +191,7 @@
                     'click' => $monthOpen ? 'editLine('.$line->id.')' : null,
                     'label' => __('Изменить план').' '.$line->title,
                     'record' => ($monthCurrent || ($monthFuture && $line->installment === null)) ? $line->id : null,
+                    'draft' => $draftRecord,
                     'pay' => $creditPay ? $line->id : null,
                     'payTitle' => $line->title,
                     'payCents' => (int) $line->amount_cents,
@@ -206,17 +208,17 @@
             </td>
         </tr>
         @if ($editingLineId === $line->id)
-            <tr class="bg-sky-50/70">
+            <tr class="bg-sky-50/70" @if (! $single) data-offline-under="{{ $group->category->id }}" @if (! $open) hidden @endif @endif>
                 <td colspan="6" class="px-3 py-2">
                     @include('livewire.budget.partials.line-editor')
                 </td>
             </tr>
         @endif
         @error('planAmounts.'.$line->id)
-            <tr><td colspan="6" class="px-3 pb-1 text-base text-rose-700">{{ $message }}</td></tr>
+            <tr @if (! $single) data-offline-under="{{ $group->category->id }}" @if (! $open) hidden @endif @endif><td colspan="6" class="px-3 pb-1 text-base text-rose-700">{{ $message }}</td></tr>
         @enderror
         @error('pay.'.$line->id)
-            <tr><td colspan="6" class="px-3 pb-1 text-base text-rose-700">{{ $message }}</td></tr>
+            <tr @if (! $single) data-offline-under="{{ $group->category->id }}" @if (! $open) hidden @endif @endif><td colspan="6" class="px-3 pb-1 text-base text-rose-700">{{ $message }}</td></tr>
         @enderror
         @if ($dealsOpen)
             @include('livewire.budget.partials.deals', [
@@ -236,10 +238,11 @@
                     'forceShow' => true,
                 ])
             @endif
+        @endif
+        @if (! $single)
             @foreach ($kids as $child)
-                @include('livewire.budget.partials.budget-branch', ['node' => $child, 'depth' => 1])
+                @include('livewire.budget.partials.budget-branch', ['node' => $child, 'depth' => 1, 'shown' => $open, 'under' => $group->category->id])
             @endforeach
         @endif
-    @endif
 
 @endforeach

@@ -7,7 +7,7 @@
         ? null
         : $percent.'%'.($dealCount > 0 ? ' ('.$dealCount.')' : '');
 @endphp
-<div class="mt-2 flex items-baseline justify-between gap-2">
+<div class="budget-progress-row mt-2 flex items-baseline justify-between gap-2">
     @if ($click)
         <button type="button" wire:click="{{ $click }}" class="budget-ratio" @isset($label) aria-label="{{ $label }}" @endisset>
             <span class="budget-figure {{ $done ? 'budget-figure-done' : '' }}">{{ money($actual) }}</span>
@@ -20,12 +20,12 @@
         </span>
     @endif
     @if (! empty($record) || ! empty($pay))
-        <span class="flex shrink-0 items-center gap-3">
+        <span class="budget-line-actions flex shrink-0 items-center gap-3">
             @if (! empty($pay) && (int) ($payingLineId ?? 0) !== (int) $pay)
                 <button type="button" wire:click="payLine({{ $pay }})" class="budget-record">{{ __('Оплатить') }}</button>
             @endif
             @if (! empty($record))
-                <button type="button" wire:click="toggleDetail({{ $record }})" class="budget-record">{{ __('Записать') }}</button>
+                <button type="button" wire:click="toggleDetail({{ $record }})" class="budget-record" @if (! empty($draft)) data-offline-draft-line="{{ $record }}" @endif>{{ __('Записать') }}</button>
             @endif
         </span>
     @endif

@@ -10,6 +10,7 @@ use App\Models\Household;
 use App\Models\PlanLine;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Support\Money;
 use Carbon\CarbonImmutable;
 
 class BudgetOfflineCatalog
@@ -30,7 +31,7 @@ class BudgetOfflineCatalog
      *     accounts: list<array{id: int, name: string}>,
      *     categories: list<array{id: int, name: string}>,
      *     recent_category_ids: list<int>,
-     *     lines: list<array{id: int, category_id: int, title: string}>,
+     *     lines: list<array{id: int, category_id: int, title: string, remaining: string}>,
      *     labels: array<string, string>
      * }
      */
@@ -104,9 +105,12 @@ class BudgetOfflineCatalog
                     'id' => (int) $line->id,
                     'category_id' => (int) $line->category_id,
                     'title' => (string) $line->title,
+                    'remaining' => Money::toInput($line->outstandingCents()),
                 ])->values()->all(),
             'labels' => [
                 'offline' => __('Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.'),
+                'snapshot' => __('данные на :when, без сети могут быть старше', ['when' => $now->format('d/m/Y, H:i')]),
+                'need_connection' => __('Нужна связь'),
                 'fresh' => __('данные на :when', ['when' => $now->format('d/m/Y, H:i')]),
                 'save_draft' => __('Записать в черновики'),
                 'send_now' => __('Отправить сейчас'),

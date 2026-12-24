@@ -1446,6 +1446,7 @@
     "Отложить можно записать только при связи.": "Atlikt var ierakstīt tikai ar savienojumu.",
     "По снимку эта дата вне текущего периода. Сервер проверит ещё раз при отправке.": "Pēc momentuzņēmuma šis datums ir ārpus pašreizējā perioda. Serveris to vēlreiz pārbaudīs nosūtīšanas brīdī.",
     "Нет связи. Последний бюджет мог устареть. Запись появится, когда связь вернётся.": "Nav savienojuma. Pēdējais budžets var būt novecojis. Ieraksts parādīsies, kad savienojums atgriezīsies.",
+    "Нужна связь": "Nepieciešams savienojums",
     "Язык интерфейса": "Saskarnes valoda",
     "Выберите язык интерфейса.": "Izvēlieties saskarnes valodu.",
     "Выберите русский или латышский.": "Izvēlieties krievu vai latviešu valodu.",

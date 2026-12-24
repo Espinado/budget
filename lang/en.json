@@ -1446,6 +1446,7 @@
     "Отложить можно записать только при связи.": "Set aside can be recorded only when there is a connection.",
     "По снимку эта дата вне текущего периода. Сервер проверит ещё раз при отправке.": "From the snapshot this date is outside the current period. The server will check again when you send.",
     "Нет связи. Последний бюджет мог устареть. Запись появится, когда связь вернётся.": "No connection. The last budget may be out of date. The entry will appear when the connection returns.",
+    "Нужна связь": "Need a connection",
     "Язык интерфейса": "Interface language",
     "Выберите язык интерфейса.": "Choose the interface language.",
     "Выберите русский или латышский.": "Choose Russian or Latvian.",

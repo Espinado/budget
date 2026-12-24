@@ -1,4 +1,6 @@
 @php
+    $shown = $shown ?? true;
+    $under = $under ?? $node->category->id;
     $nested = $childrenByParent->get($node->category->id, collect())
         ->filter(fn ($child) => $branchActive($child))
         ->values();
@@ -17,9 +19,11 @@
     [$nodeMeter, $nodeDone, $nodePercent] = $face($nodePlanned, $nodeActual);
     $pad = 3 + ($depth - 1) * 2;
     $nodeOpen = $hasNested && $this->categoryOpen($node->category->id);
+    $linesShown = $shown && ($nodeSingle || ! $hasNested || $nodeOpen);
+    $creditPlan = \App\Services\Budget\Solvency::tracksCreditPlan($node->category);
 @endphp
 @if (! $nodeSingle)
-    <tr class="budget-subcategory {{ $rowTone($nodePlanned, $nodeActual) }}">
+    <tr class="budget-subcategory {{ $rowTone($nodePlanned, $nodeActual) }}" data-offline-category="{{ $node->category->id }}" data-offline-under="{{ $under }}" @if (! $shown) hidden @endif>
         <td colspan="6" class="py-3 pr-3" style="padding-left: {{ $pad }}rem">
             @if ($hasNested)
                 <button type="button" wire:click="toggleCategory({{ $node->category->id }})" class="inline-flex items-center gap-2 text-left text-lg font-medium" aria-expanded="{{ $nodeOpen ? 'true' : 'false' }}" aria-label="{{ $nodeOpen ? __('Закрыть') : __('Открыть') }} {{ $node->category->name }}">
@@ -54,7 +58,6 @@
         </td>
     </tr>
 @endif
-@if ($nodeSingle || ! $hasNested || $nodeOpen)
 @foreach ($node->lines as $line)
     @php
         $deals = $lineDeals($node->transactions, $node->lines, $line);
@@ -62,9 +65,11 @@
         $received = (int) $deals->sum('amount_cents');
         [$lineMeter, $lineDone, $linePercent] = $face($line->amount_cents, $received);
         $linePad = $nodeSingle ? $pad : $pad + 2;
-        $creditPay = $monthCurrent && $received === 0 && (int) $line->amount_cents > 0 && \App\Services\Budget\Solvency::tracksCreditPlan($node->category);
+        $creditPay = $monthCurrent && $received === 0 && (int) $line->amount_cents > 0 && $creditPlan;
+        $lineUnder = $nodeSingle ? $under : $node->category->id;
+        $draftRecord = $kind === 'expense' && ! $creditPlan;
     @endphp
-    <tr wire:key="line-{{ $line->id }}" class="{{ $nodeSingle ? 'budget-subcategory' : 'budget-nested' }} {{ $nodeSingle ? $rowTone($node->planned, $node->actual) : $rowTone($line->amount_cents, $received) }}">
+    <tr wire:key="line-{{ $line->id }}" class="{{ $nodeSingle ? 'budget-subcategory' : 'budget-nested' }} {{ $nodeSingle ? $rowTone($node->planned, $node->actual) : $rowTone($line->amount_cents, $received) }}" data-offline-under="{{ $lineUnder }}" @if ($nodeSingle ? ! $shown : ! $linesShown) hidden @endif>
         <td colspan="6" class="py-3 pr-3" style="padding-left: {{ $linePad }}rem">
             <div class="flex w-full items-start justify-between gap-2">
             <div class="min-w-0 flex-1">
@@ -113,6 +118,7 @@
                 'click' => $monthOpen ? 'editLine('.$line->id.')' : null,
                 'label' => __('Изменить план').' '.$line->title,
                 'record' => ($monthCurrent || ($monthFuture && $line->installment === null)) ? $line->id : null,
+                'draft' => $draftRecord,
                 'pay' => $creditPay ? $line->id : null,
                 'payTitle' => $line->title,
                 'payCents' => (int) $line->amount_cents,
@@ -129,17 +135,17 @@
         </td>
     </tr>
     @if ($editingLineId === $line->id)
-        <tr class="bg-sky-50/70">
+        <tr class="bg-sky-50/70" data-offline-under="{{ $lineUnder }}" @if ($nodeSingle ? ! $shown : ! $linesShown) hidden @endif>
             <td colspan="6" class="px-3 py-2">
                 @include('livewire.budget.partials.line-editor')
             </td>
         </tr>
     @endif
     @error('planAmounts.'.$line->id)
-        <tr><td colspan="6" class="px-3 pb-1 text-base text-rose-700">{{ $message }}</td></tr>
+        <tr data-offline-under="{{ $lineUnder }}" @if ($nodeSingle ? ! $shown : ! $linesShown) hidden @endif><td colspan="6" class="px-3 pb-1 text-base text-rose-700">{{ $message }}</td></tr>
     @enderror
     @error('pay.'.$line->id)
-        <tr><td colspan="6" class="px-3 pb-1 text-base text-rose-700">{{ $message }}</td></tr>
+        <tr data-offline-under="{{ $lineUnder }}" @if ($nodeSingle ? ! $shown : ! $linesShown) hidden @endif><td colspan="6" class="px-3 pb-1 text-base text-rose-700">{{ $message }}</td></tr>
     @enderror
     @if ($dealsOpen)
         @include('livewire.budget.partials.deals', [
@@ -150,8 +156,7 @@
         ])
     @endif
 @endforeach
-@endif
-@if ($nodeOpen || ($nodeSingle && ! $hasNested))
+@if ($shown && ($nodeOpen || ($nodeSingle && ! $hasNested)))
     @php
         $branchOrphans = $node->lines->isEmpty()
             ? $node->transactions->values()
@@ -175,8 +180,6 @@
         ])
     @endif
 @endif
-@if (! $hasNested || $nodeOpen)
 @foreach ($nested as $child)
-    @include('livewire.budget.partials.budget-branch', ['node' => $child, 'depth' => $depth + 1])
+    @include('livewire.budget.partials.budget-branch', ['node' => $child, 'depth' => $depth + 1, 'shown' => $linesShown, 'under' => $node->category->id])
 @endforeach
-@endif
