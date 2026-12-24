@@ -25,7 +25,7 @@
                 <button type="button" wire:click="payLine({{ $pay }})" class="budget-record">{{ __('Оплатить') }}</button>
             @endif
             @if (! empty($record))
-                <button type="button" wire:click="toggleDetail({{ $record }})" class="budget-record" @if (! empty($draft)) data-offline-draft-line="{{ $record }}" @endif>{{ __('Записать') }}</button>
+                <button type="button" wire:click="toggleDetail({{ $record }})" class="budget-record" @if (! empty($draft)) data-offline-draft-line="{{ $record }}" data-offline-draft-kind="{{ $kind ?? 'expense' }}" @endif>{{ __('Записать') }}</button>
             @endif
         </span>
     @endif
