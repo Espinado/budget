@@ -312,6 +312,10 @@ class HelpTest extends TestCase
         $this->assertStringContainsString('.help-page {', $css);
         $this->assertStringContainsString('padding-inline-end: 3.25rem;', $css);
         $this->assertStringContainsString('padding-bottom: 4.5rem;', $css);
+        $this->assertStringContainsString('body.has-tab-bar:has(.help-page) main {', $css);
+        $this->assertStringContainsString('overflow-y: auto;', $css);
+        $this->assertStringContainsString('body.has-tab-bar:has(.help-page) .fm-tab-bar {', $css);
+        $this->assertStringContainsString('position: static;', $css);
         $this->assertMatchesRegularExpression('/@media \(max-width: 767px\) \{[\s\S]*?\.help-page p,[\s\S]*?text-align: left;/', $css);
     }
 }
