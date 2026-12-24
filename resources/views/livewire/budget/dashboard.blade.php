@@ -87,36 +87,8 @@
         // Closed months: operating wallets as of period end (savings excluded).
         // cashNow is already reconstructed through ends_on in Dashboard::postedBalances.
         $forecast = $periodEnded ? $cashNow : $previousBalance + $stillIncome - $stillExpense - $stillSavings;
-        $structureSlices = [];
-        foreach ($expenseGroups as $group) {
-            if ($group->category->parent_id !== null) {
-                continue;
-            }
-            $descendantIds = \App\Support\CategoryTree::descendantIds(
-                $expenseGroups->map(fn ($item) => $item->category),
-                $group->category->id,
-            );
-            $planned = $group->planned + (int) $expenseGroups
-                ->filter(fn ($item) => in_array($item->category->id, $descendantIds, true))
-                ->sum('planned');
-            if ($planned <= 0) {
-                continue;
-            }
-            $structureSlices[] = [
-                'id' => $group->category->id,
-                'name' => $group->category->name,
-                'planned' => $planned,
-            ];
-        }
-        usort($structureSlices, fn (array $left, array $right): int => $right['planned'] <=> $left['planned']);
-        $structureColors = ['#38bdf8', '#34d399', '#fde68a', '#fb923c', '#fb7185', '#a78bfa', '#94a3b8', '#f472b6', '#2dd4bf'];
-        $structureTotal = max(1, (int) array_sum(array_column($structureSlices, 'planned')));
-        foreach ($structureSlices as $index => $slice) {
-            $share = $slice['planned'] / $structureTotal * 100;
-            $structureSlices[$index]['color'] = $structureColors[$index % count($structureColors)];
-            $structureSlices[$index]['percent'] = (int) round($share);
-            $structureSlices[$index]['share'] = $share;
-        }
+        $structureSlices = \App\Support\BudgetStructure::slices($expenseGroups);
+        $structureTotal = \App\Support\BudgetStructure::total($structureSlices);
     @endphp
 
     <section class="grid gap-3 lg:grid-cols-5" wire:key="budget-summary-{{ $previousBalance }}-{{ $periodBalance }}-{{ $forecast }}-{{ $structureTotal }}">

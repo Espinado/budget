@@ -154,6 +154,29 @@ function still(data, type) {
     }, 0)
 }
 
+function structurePercent(planned, total) {
+  if (planned <= 0 || total <= 0) {
+    return '0'
+  }
+
+  const share = planned / total * 100
+  const rounded = Math.round(share)
+
+  if (rounded > 0) {
+    return String(rounded)
+  }
+
+  for (let decimals = 1; decimals <= 4; decimals++) {
+    const label = share.toFixed(decimals).replace('.', ',').replace(/,?0+$/, '').replace(/,$/, '')
+
+    if (label !== '' && label !== '0') {
+      return label
+    }
+  }
+
+  return '0,0001'
+}
+
 function pie(data) {
   const colors = ['#38bdf8', '#34d399', '#fde68a', '#fb923c', '#fb7185', '#a78bfa', '#94a3b8', '#f472b6', '#2dd4bf']
   const slices = data.categories
@@ -172,7 +195,7 @@ function pie(data) {
   const rows = slices.map((slice, index) => {
     const share = slice.planned / total * 100
     const color = colors[index % colors.length]
-    const percent = Math.round(share)
+    const percent = structurePercent(slice.planned, total)
 
     return `<li>
       <div class="structure-row"><span>${escapeHtml(slice.name)}</span><b>${percent} %</b></div>
