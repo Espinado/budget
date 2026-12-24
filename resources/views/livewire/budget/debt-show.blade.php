@@ -6,18 +6,29 @@
         @if (session('status'))
             <p class="mt-3 rounded-2xl bg-emerald-50 px-4 py-3 text-base text-emerald-800">{{ session('status') }}</p>
         @endif
-        @if ($earlyNotice && ! session('status'))
-            <p class="mt-3 rounded-2xl bg-tide-soft px-4 py-3 text-base text-tide">
-                <span class="inline-flex items-center gap-1">
-                    {{ $earlyNotice }}
+        @if ($earlyNotice && (! session('status') || app(\App\Support\EarlyPayoff::class)->isScheduleNotice($earlyNotice)))
+            @if ($earlyNotice === __('Кредит закрыт.'))
+                <p class="mt-3 rounded-2xl bg-tide-soft px-4 py-3 text-base text-tide">
+                    <span class="inline-flex items-center gap-1">
+                        {{ $earlyNotice }}
+                        <details class="forecast-tip">
+                            <summary aria-label="{{ __('Пояснение: пересчёт после оплаты') }}">i</summary>
+                            <div class="forecast-bubble" role="tooltip">
+                                <dl>{{ __('Режим меняется в форме «Досрочно». Пока другой не выбран, действует «Сократить срок».') }}</dl>
+                            </div>
+                        </details>
+                    </span>
+                </p>
+            @else
+                <p class="mt-3">
                     <details class="forecast-tip">
                         <summary aria-label="{{ __('Пояснение: пересчёт после оплаты') }}">i</summary>
                         <div class="forecast-bubble" role="tooltip">
-                            <dl>{{ __('Режим меняется в форме «Досрочно». Пока другой не выбран, действует «Сократить срок».') }}</dl>
+                            <dl>{{ $earlyNotice }} {{ __('Режим меняется в форме «Досрочно». Пока другой не выбран, действует «Сократить срок».') }}</dl>
                         </div>
                     </details>
-                </span>
-            </p>
+                </p>
+            @endif
         @endif
     </div>
 

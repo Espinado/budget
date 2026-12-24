@@ -56,7 +56,8 @@ class EarlyRepaymentEffectTest extends TestCase
             ->set('operationAccountId', $account->id)
             ->call('addOperation')
             ->assertHasNoErrors()
-            ->assertSee('График пересчитан: сокращён срок');
+            ->assertSee('График пересчитан: сокращён срок')
+            ->tap(fn ($page) => $this->assertScheduleNoticeLivesInTooltip($page->html()));
 
         $debt->refresh();
         $open = $debt->installments()->where('total_cents', '>', 0)->whereNull('paid_transaction_id')->orderBy('sequence')->get();
@@ -114,7 +115,8 @@ class EarlyRepaymentEffectTest extends TestCase
             ->call('addOperation')
             ->assertHasNoErrors()
             ->assertSee('График пересчитан: сокращён срок')
-            ->assertSee('10,00 €');
+            ->assertSee('10,00 €')
+            ->tap(fn ($page) => $this->assertScheduleNoticeLivesInTooltip($page->html()));
 
         $open = $debt->fresh()->installments()->where('total_cents', '>', 0)->whereNull('paid_transaction_id')->get();
         $this->assertCount(1, $open);
@@ -178,7 +180,8 @@ class EarlyRepaymentEffectTest extends TestCase
             ->set('operationAccountId', $account->id)
             ->call('addOperation')
             ->assertHasNoErrors()
-            ->assertSee('График пересчитан: сокращён срок');
+            ->assertSee('График пересчитан: сокращён срок')
+            ->tap(fn ($page) => $this->assertScheduleNoticeLivesInTooltip($page->html()));
 
         $open = $debt->fresh()->installments()->where('total_cents', '>', 0)->whereNull('paid_transaction_id')->orderBy('sequence')->get();
 
@@ -389,15 +392,33 @@ class EarlyRepaymentEffectTest extends TestCase
         $this->get('/help')
             ->assertSee('Сократить срок')
             ->assertSee('По умолчанию сокращается срок, платёж остаётся.')
-            ->assertSee('Выбор меняется на карточке долга в форме «Досрочно».');
+            ->assertSee('Выбор меняется на карточке долга в форме «Досрочно».')
+            ->assertSee('После такой оплаты на строке плана и на карточке кредита остаётся значок «i».')
+            ->assertDontSee('После такой оплаты план и карточка показывают новый платёж и сколько платежей осталось.');
 
         $this->withHeader('Accept-Language', 'lv')
             ->get('/help')
             ->assertSee('Saīsināt termiņu', false)
             ->assertSee('Pēc noklusējuma saīsinās termiņš, maksājums paliek.', false)
-            ->assertSee('Pirms termiņa', false);
+            ->assertSee('Pirms termiņa', false)
+            ->assertSee('Pēc šāda maksājuma plāna rindā un kredīta kartītē paliek ikona «i».', false)
+            ->assertDontSee('Pēc šāda maksājuma plāns un kartīte rāda jauno maksājumu un cik maksājumu palicis.', false);
+
+        $this->withHeader('Accept-Language', 'en')
+            ->get('/help')
+            ->assertSee('After such a payment the plan row and the credit card keep the “i” mark.', false)
+            ->assertDontSee('After such a payment the plan and the card show the new payment and how many payments are left.', false);
 
         app()->setLocale('ru');
+    }
+
+    private function assertScheduleNoticeLivesInTooltip(string $html): void
+    {
+        $this->assertStringContainsString('Пояснение: пересчёт после оплаты', $html);
+        $this->assertMatchesRegularExpression('/class="forecast-bubble"[^>]*>\s*<dl>[^<]*График пересчитан:/u', $html);
+
+        $visible = preg_replace('/<div class="forecast-bubble"[^>]*>.*?<\/div>/su', '', $html) ?? $html;
+        $this->assertStringNotContainsString('График пересчитан:', $visible);
     }
 
     /**

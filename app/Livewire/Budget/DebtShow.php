@@ -596,7 +596,9 @@ class DebtShow extends Component
         $this->paymentNonce = '';
         $this->reset('operationAmount', 'operationNote', 'operationReceipt');
         $notice = app(EarlyPayoff::class)->notice($this->debt()->fresh(['installments.planLine.transactions', 'household']));
-        session()->flash('status', $notice ?? (__('Записано: ').money($cents).'.'));
+        session()->flash('status', $notice !== null && ! app(EarlyPayoff::class)->isScheduleNotice($notice)
+            ? $notice
+            : (__('Записано: ').money($cents).'.'));
     }
 
     #[On('family-pulse')]

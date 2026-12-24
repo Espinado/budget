@@ -576,7 +576,9 @@ class Dashboard extends Component
         $this->revealParent($category);
         $this->dealsLineId = $line?->id;
         $notice = $line === null ? null : $this->creditNotice($line);
-        session()->flash('status', $notice ?? __('Операция записана.'));
+        session()->flash('status', $notice !== null && ! app(EarlyPayoff::class)->isScheduleNotice($notice)
+            ? $notice
+            : __('Операция записана.'));
         $this->tellFamily(__('новый ').$this->factPhrase($category->type, $cents, $category->name));
 
         if ($this->quickKind === 'expense') {
@@ -2475,7 +2477,7 @@ class Dashboard extends Component
     {
         $notice = $this->creditNotice($line);
 
-        if ($notice !== null) {
+        if ($notice !== null && ! app(EarlyPayoff::class)->isScheduleNotice($notice)) {
             session()->flash('status', $notice);
         }
     }
