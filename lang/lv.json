@@ -1168,6 +1168,7 @@
     "Крупное число «останется к» дате конца периода и структура бюджета полосками с процентами.": "Liels skaitlis «paliks līdz» perioda beigu datumam un budžeta struktūra joslām ar procentiem.",
     "Крупное число «Останется к концу месяца» и структура бюджета полосками с процентами.": "Liels skaitlis «Paliks līdz mēneša beigām» un budžeta struktūra joslām ar procentiem.",
     "Зелёная цифра — в конце месяца деньги будут. Красная — по этому расчёту их не хватит. «Структура бюджета» всегда открыта: у каждой группы расходов полное название, полоска доли и процент. Над списком написано «% от расходов».": "Zaļais cipars - mēneša beigās nauda būs. Sarkans - pēc šī aprēķina tās nepietiks. «Budžeta struktūra» vienmēr ir atvērta: katrai izdevumu grupai pilns nosaukums, daļas josla un procents. Virs saraksta rakstīts «% no izdevumiem».",
+    "Процент — доля группы во всех расходах месяца, вместе с вложенными строками. Если расход есть, а доля меньше половины процента, пишется доля с десятой, например 0,4 %, а не 0 %.": "Procents ir grupas daļa visos mēneša izdevumos, kopā ar ligzdotajām rindām. Ja izdevums ir, bet daļa ir mazāka par pusi procenta, raksta daļu ar desmitdaļu, piemēram 0,4 %, nevis 0 %.",
     "Платежи": "Maksājumi",
     "Частями": "Pa daļām",
     "Досрочно": "Pirms termiņa",

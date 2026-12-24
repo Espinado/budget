@@ -58,7 +58,8 @@ class BudgetStructureJumpTest extends TestCase
         $this->assertStringContainsString('fm-structure-jump-name', $bars);
         $this->assertStringContainsString('fm-structure-jump-percent', $bars);
         $this->assertMatchesRegularExpression('/fm-structure-jump-percent">\d+ %</', $bars);
-        $this->assertStringContainsString('fm-structure-jump-percent">0 %', $bars);
+        $this->assertStringContainsString('fm-structure-jump-percent">0,1 %', $bars);
+        $this->assertStringNotContainsString('fm-structure-jump-percent">0 %', $bars);
         $this->assertStringContainsString('% от расходов', $bars);
         $this->assertStringNotContainsString('aria-label=', $bars);
         $this->assertTrue(strpos($bars, 'Питание') < strpos($bars, 'Дом и очень длинное название группы расходов'));

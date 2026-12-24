@@ -1168,6 +1168,7 @@
     "Крупное число «останется к» дате конца периода и структура бюджета полосками с процентами.": "Large “will remain by” the period end date and budget structure as bars with percents.",
     "Крупное число «Останется к концу месяца» и структура бюджета полосками с процентами.": "Large “Will remain at the end of the month” figure and budget structure as bars with percents.",
     "Зелёная цифра — в конце месяца деньги будут. Красная — по этому расчёту их не хватит. «Структура бюджета» всегда открыта: у каждой группы расходов полное название, полоска доли и процент. Над списком написано «% от расходов».": "A green figure means money will be there at the end of the month. Red means this calculation says it will not be enough. “Budget structure” is always open: each expense group has the full name, a share bar and a percent. Above the list it says “% of expenses”.",
+    "Процент — доля группы во всех расходах месяца, вместе с вложенными строками. Если расход есть, а доля меньше половины процента, пишется доля с десятой, например 0,4 %, а не 0 %.": "The percent is the group's share of all expenses of the month, including nested lines. If there is an expense and the share is under half a percent, the share is written with a tenth, for example 0,4 %, not 0 %.",
     "Платежи": "Payments",
     "Частями": "In parts",
     "Досрочно": "Early",
