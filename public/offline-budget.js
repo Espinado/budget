@@ -138,7 +138,16 @@
     }
 
     function catalogLine(lineId) {
-        return (catalog.lines || []).find((line) => line.id === Number(lineId)) || null;
+        const id = Number(lineId);
+        const expense = (catalog.lines || []).find((line) => line.id === id);
+
+        if (expense) {
+            return { ...expense, kind: 'expense' };
+        }
+
+        const income = (catalog.income_lines || []).find((line) => line.id === id);
+
+        return income ? { ...income, kind: 'income' } : null;
     }
 
     function snapshotToggleId(action) {
@@ -146,6 +155,24 @@
         const match = /^toggleCategory\((\d+)\)$/.exec(click);
 
         return match ? Number(match[1]) : null;
+    }
+
+    function draftKindFromAction(action) {
+        const click = action.getAttribute('wire:click') || '';
+
+        if (click === "openQuick('expense')") {
+            return 'expense';
+        }
+
+        if (click === "openQuick('income')") {
+            return 'income';
+        }
+
+        if (click === 'openTransfer') {
+            return 'transfer';
+        }
+
+        return action.getAttribute('data-offline-draft-kind') || (action.getAttribute('data-offline-draft-line') ? 'expense' : null);
     }
 
     function allowsSnapshotAction(action) {
@@ -157,7 +184,25 @@
             return true;
         }
 
-        return Boolean(action.getAttribute('data-offline-draft-line'));
+        if (action.getAttribute('data-offline-draft-line')) {
+            return true;
+        }
+
+        return draftKindFromAction(action) !== null;
+    }
+
+    function keepsCategoryLook(control) {
+        const click = control.getAttribute('wire:click') || '';
+
+        if (snapshotToggleId(control) !== null) {
+            return true;
+        }
+
+        if (control.getAttribute('data-offline-draft-line')) {
+            return true;
+        }
+
+        return /^toggleDeals\(\d+\)$/.test(click) || /^editLine\(\d+\)$/.test(click);
     }
 
     function categoryHasToggle(categoryId) {
@@ -223,20 +268,18 @@
         }
     }
 
+    function connectionReasonText() {
+        return labels.need_connection || 'Нужна связь';
+    }
+
     function lockServerControl(control) {
         if (!(control instanceof Element) || control.closest('[data-offline-allow]')) {
             return;
         }
 
-        if (control.closest('form[action$="/logout"]')) {
-            return;
-        }
+        if (keepsCategoryLook(control) || draftKindFromAction(control) !== null) {
+            unlockServerControl(control);
 
-        if (snapshotToggleId(control) !== null || control.getAttribute('data-offline-draft-line')) {
-            return;
-        }
-
-        if (control.getAttribute('wire:click') === "openQuick('expense')") {
             return;
         }
 
@@ -245,51 +288,12 @@
             control.setAttribute('data-offline-was-disabled', control.disabled ? '1' : '0');
         }
 
-        control.disabled = true;
+        if ('disabled' in control) {
+            control.disabled = true;
+        }
+
         control.setAttribute('aria-disabled', 'true');
-        control.setAttribute('title', labels.need_connection || 'Нужна связь');
-    }
-
-    function connectionReasonText() {
-        return labels.need_connection || 'Нужна связь';
-    }
-
-    function attachActionReason(control) {
-        const click = control.getAttribute('wire:click') || '';
-
-        if (!/^payLine\(\d+\)$/.test(click) && !/^toggleDetail\(\d+\)$/.test(click)) {
-            return;
-        }
-
-        if (control.getAttribute('data-offline-draft-line')) {
-            return;
-        }
-
-        const group = typeof control.closest === 'function' ? control.closest('.budget-line-actions') : null;
-        const row = group && (group.parentElement || group.parent) ? (group.parentElement || group.parent) : control;
-        const next = row.nextElementSibling;
-
-        if (next && next.classList && next.classList.contains('offline-need-connection')) {
-            return;
-        }
-
-        const reason = document.createElement('span');
-        reason.className = 'offline-need-connection';
-        reason.textContent = connectionReasonText();
-
-        if (typeof row.insertAdjacentElement === 'function') {
-            row.insertAdjacentElement('afterend', reason);
-        }
-    }
-
-    function clearConnectionReasons() {
-        if (typeof document.querySelectorAll !== 'function') {
-            return;
-        }
-
-        document.querySelectorAll('.offline-need-connection').forEach((reason) => {
-            reason.remove();
-        });
+        control.setAttribute('title', connectionReasonText());
     }
 
     function unlockServerControl(control) {
@@ -297,15 +301,60 @@
             return;
         }
 
-        control.disabled = control.getAttribute('data-offline-was-disabled') === '1';
+        if ('disabled' in control) {
+            control.disabled = control.getAttribute('data-offline-was-disabled') === '1';
+        }
+
         control.removeAttribute('data-offline-locked');
         control.removeAttribute('data-offline-was-disabled');
         control.removeAttribute('aria-disabled');
         control.removeAttribute('title');
     }
 
+    function navNeedsServer(control) {
+        if (!(control instanceof Element)) {
+            return false;
+        }
+
+        if (control.id === 'fm-more-tab' || control.closest('#fm-more-tab')) {
+            return false;
+        }
+
+        if (control.closest('#fm-tab-bar') && control.getAttribute('href') && /\/budget(?:\?|$)/.test(control.getAttribute('href'))) {
+            return false;
+        }
+
+        return Boolean(
+            control.closest('#fm-tab-bar')
+            || control.closest('#fm-more-sheet')
+            || control.id === 'fm-header-help'
+            || control.closest('#fm-header-language')
+            || control.closest('.fm-debts-link')
+            || (control.matches && control.matches('a[href*="/statistics"], a[href*="/shopping"], a[href*="/debts"], a[href*="/categories"], a[href*="/accounts"], a[href*="/settings"], a[href*="/help"], a[href*="/objects"], a[href*="/vault"]')),
+        );
+    }
+
+    function applyNavLocks() {
+        if (typeof document.querySelectorAll !== 'function') {
+            return;
+        }
+
+        const locked = viewingSnapshot();
+        const controls = document.querySelectorAll('#fm-tab-bar a, #fm-tab-bar button, #fm-more-sheet a, #fm-more-sheet button, #fm-header-help, #fm-header-language select, #fm-header-language button, a.fm-debts-link, a[href*="/statistics"], a[href*="/shopping"]');
+
+        controls.forEach((control) => {
+            if (locked && navNeedsServer(control)) {
+                lockServerControl(control);
+            } else {
+                unlockServerControl(control);
+            }
+        });
+    }
+
     function applySnapshotLocks() {
         if (typeof document.querySelectorAll !== 'function') {
+            applyNavLocks();
+
             return;
         }
 
@@ -320,13 +369,7 @@
             }
         });
 
-        if (locked) {
-            controls.forEach((control) => {
-                attachActionReason(control);
-            });
-        } else {
-            clearConnectionReasons();
-        }
+        applyNavLocks();
     }
 
     function applyReachability() {
@@ -386,12 +429,8 @@
         const offlineNow = offline() || servedFromCache();
 
         if (note) {
-            const snapshot = labels.snapshot || '';
-            const offlineText = labels.offline || 'Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.';
-            const reason = connectionReasonText();
-
             note.hidden = !offlineNow;
-            note.textContent = (snapshot === '' ? offlineText : snapshot + ' ' + offlineText) + ' ' + reason;
+            note.textContent = labels.offline || 'Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.';
         }
     }
 
@@ -399,14 +438,23 @@
         return amount + ' €';
     }
 
+    function draftTitle(item) {
+        const kind = item.kind || 'expense';
+
+        if (kind === 'transfer') {
+            return moneyLabel(item.amount) + ', ' + item.from_account_name + ' → ' + item.to_account_name + ', ' + item.occurred_on;
+        }
+
+        return moneyLabel(item.amount) + ', ' + item.category_name + ', ' + item.account_name + ', ' + item.occurred_on;
+    }
+
     function renderDrafts() {
         const items = drafts();
-        const show = items.length > 0 || offline();
         const panel = document.getElementById('budget-draft-panel');
         const list = document.getElementById('budget-draft-list');
 
         if (panel) {
-            panel.hidden = !show;
+            panel.hidden = items.length === 0;
         }
 
         if (!list) {
@@ -419,7 +467,7 @@
             const row = document.createElement('li');
             row.className = 'rounded-2xl bg-stone-50 px-3 py-2 text-base';
             const title = document.createElement('p');
-            title.textContent = moneyLabel(item.amount) + ', ' + item.category_name + ', ' + item.account_name + ', ' + item.occurred_on;
+            title.textContent = draftTitle(item);
             row.appendChild(title);
 
             if (item.error) {
@@ -443,76 +491,61 @@
         });
     }
 
-    function fillForm() {
-        refreshCatalog();
-        const category = document.getElementById('budget-draft-category');
-        const account = document.getElementById('budget-draft-account');
-        const recent = document.getElementById('budget-draft-recent');
-        const date = document.getElementById('budget-draft-date');
+    function fillSelect(select, items, placeholder, selectedId) {
+        if (!select) {
+            return;
+        }
 
-        if (category && category.options.length === 0) {
-            const emptyCategory = document.createElement('option');
-            emptyCategory.value = '';
-            emptyCategory.textContent = labels.choose_category || '';
-            category.appendChild(emptyCategory);
+        if (select.options.length === 0) {
+            const empty = document.createElement('option');
+            empty.value = '';
+            empty.textContent = placeholder || '';
+            select.appendChild(empty);
 
-            (catalog.categories || []).forEach((item) => {
+            (items || []).forEach((item) => {
                 const option = document.createElement('option');
                 option.value = String(item.id);
                 option.textContent = item.name;
-                category.appendChild(option);
+                select.appendChild(option);
             });
         }
 
-        if (account && account.options.length === 0) {
-            const emptyAccount = document.createElement('option');
-            emptyAccount.value = '';
-            emptyAccount.textContent = labels.choose_account || '';
-            account.appendChild(emptyAccount);
-
-            (catalog.accounts || []).forEach((item) => {
-                const option = document.createElement('option');
-                option.value = String(item.id);
-                option.textContent = item.name;
-                account.appendChild(option);
-            });
-        }
-
-        if (recent && recent.childElementCount === 0) {
-            (catalog.recent_category_ids || []).forEach((id) => {
-                const item = (catalog.categories || []).find((categoryItem) => categoryItem.id === id);
-
-                if (!item) {
-                    return;
-                }
-
-                const button = document.createElement('button');
-                button.type = 'button';
-                button.className = 'rounded-full bg-sky-50 px-3 py-2 text-base text-sky-900 ring-1 ring-sky-100';
-                button.textContent = item.name;
-                button.addEventListener('click', () => {
-                    category.value = String(item.id);
-                    showLines();
-                });
-                recent.appendChild(button);
-            });
-        }
-
-        if (date && date.value === '') {
-            date.value = catalog.today || '';
-        }
-
-        if (account && catalog.default_account_id) {
-            account.value = String(catalog.default_account_id);
+        if (selectedId) {
+            select.value = String(selectedId);
         }
     }
 
-    function showLines() {
-        const category = document.getElementById('budget-draft-category');
-        const wrap = document.getElementById('budget-draft-line-wrap');
-        const select = document.getElementById('budget-draft-line');
+    function fillRecent(recent, categoryIds, categories, select, showLineFn) {
+        if (!recent || recent.childElementCount !== 0) {
+            return;
+        }
+
+        (categoryIds || []).forEach((id) => {
+            const item = (categories || []).find((categoryItem) => categoryItem.id === id);
+
+            if (!item) {
+                return;
+            }
+
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'rounded-full bg-sky-50 px-3 py-2 text-base text-sky-900 ring-1 ring-sky-100';
+            button.textContent = item.name;
+            button.addEventListener('click', () => {
+                select.value = String(item.id);
+                showLineFn();
+            });
+            recent.appendChild(button);
+        });
+    }
+
+    function showKindLines(kind) {
+        const category = document.getElementById(kind === 'income' ? 'budget-income-draft-category' : 'budget-draft-category');
+        const wrap = document.getElementById(kind === 'income' ? 'budget-income-draft-line-wrap' : 'budget-draft-line-wrap');
+        const select = document.getElementById(kind === 'income' ? 'budget-income-draft-line' : 'budget-draft-line');
         const categoryId = Number(category?.value || 0);
-        const lines = (catalog.lines || []).filter((line) => line.category_id === categoryId);
+        const source = kind === 'income' ? (catalog.income_lines || []) : (catalog.lines || []);
+        const lines = source.filter((line) => line.category_id === categoryId);
 
         if (!wrap || !select) {
             return;
@@ -541,9 +574,98 @@
         wrap.hidden = false;
     }
 
+    function hideDraftForms() {
+        ['budget-draft-form', 'budget-income-draft-form', 'budget-transfer-draft-form'].forEach((id) => {
+            const form = document.getElementById(id);
+
+            if (form) {
+                form.hidden = true;
+            }
+        });
+    }
+
+    function fillExpenseForm() {
+        refreshCatalog();
+        fillSelect(
+            document.getElementById('budget-draft-category'),
+            catalog.categories,
+            labels.choose_category,
+        );
+        fillSelect(
+            document.getElementById('budget-draft-account'),
+            catalog.accounts,
+            labels.choose_account,
+            catalog.default_account_id,
+        );
+        fillRecent(
+            document.getElementById('budget-draft-recent'),
+            catalog.recent_category_ids,
+            catalog.categories,
+            document.getElementById('budget-draft-category'),
+            () => showKindLines('expense'),
+        );
+
+        const date = document.getElementById('budget-draft-date');
+
+        if (date && date.value === '') {
+            date.value = catalog.today || '';
+        }
+    }
+
+    function fillIncomeForm() {
+        refreshCatalog();
+        fillSelect(
+            document.getElementById('budget-income-draft-category'),
+            catalog.income_categories,
+            labels.choose_category,
+        );
+        fillSelect(
+            document.getElementById('budget-income-draft-account'),
+            catalog.income_accounts,
+            labels.choose_account,
+            catalog.default_income_account_id,
+        );
+        fillRecent(
+            document.getElementById('budget-income-draft-recent'),
+            catalog.recent_income_category_ids,
+            catalog.income_categories,
+            document.getElementById('budget-income-draft-category'),
+            () => showKindLines('income'),
+        );
+
+        const date = document.getElementById('budget-income-draft-date');
+
+        if (date && date.value === '') {
+            date.value = catalog.today || '';
+        }
+    }
+
+    function fillTransferForm() {
+        refreshCatalog();
+        fillSelect(
+            document.getElementById('budget-transfer-draft-from'),
+            catalog.transfer_accounts,
+            labels.choose_account,
+            catalog.transfer_from_id,
+        );
+        fillSelect(
+            document.getElementById('budget-transfer-draft-to'),
+            catalog.transfer_accounts,
+            labels.choose_account,
+            catalog.transfer_to_id,
+        );
+
+        const date = document.getElementById('budget-transfer-draft-date');
+
+        if (date && date.value === '') {
+            date.value = catalog.today || '';
+        }
+    }
+
     function openForm(prefill) {
-        fillForm();
-        showLines();
+        hideDraftForms();
+        fillExpenseForm();
+        showKindLines('expense');
 
         const category = document.getElementById('budget-draft-category');
         const lineSelect = document.getElementById('budget-draft-line');
@@ -551,7 +673,7 @@
 
         if (prefill && category) {
             category.value = String(prefill.category_id);
-            showLines();
+            showKindLines('expense');
 
             if (lineSelect && prefill.plan_line_id) {
                 lineSelect.value = String(prefill.plan_line_id);
@@ -571,22 +693,82 @@
         document.getElementById('budget-draft-amount')?.focus();
     }
 
-    function openLineDraft(lineId) {
+    function openIncomeForm(prefill) {
+        hideDraftForms();
+        fillIncomeForm();
+        showKindLines('income');
+
+        const category = document.getElementById('budget-income-draft-category');
+        const lineSelect = document.getElementById('budget-income-draft-line');
+        const amount = document.getElementById('budget-income-draft-amount');
+
+        if (prefill && category) {
+            category.value = String(prefill.category_id);
+            showKindLines('income');
+
+            if (lineSelect && prefill.plan_line_id) {
+                lineSelect.value = String(prefill.plan_line_id);
+            }
+
+            if (amount && prefill.amount) {
+                amount.value = prefill.amount;
+            }
+        }
+
+        const form = document.getElementById('budget-income-draft-form');
+
+        if (form) {
+            form.hidden = false;
+        }
+
+        document.getElementById('budget-income-draft-amount')?.focus();
+    }
+
+    function openTransferForm() {
+        hideDraftForms();
+        fillTransferForm();
+
+        const form = document.getElementById('budget-transfer-draft-form');
+
+        if (form) {
+            form.hidden = false;
+        }
+
+        document.getElementById('budget-transfer-draft-amount')?.focus();
+    }
+
+    function openDraft(kind, prefill) {
+        if (kind === 'income') {
+            openIncomeForm(prefill);
+
+            return;
+        }
+
+        if (kind === 'transfer') {
+            openTransferForm();
+
+            return;
+        }
+
+        openForm(prefill);
+    }
+
+    function openLineDraft(lineId, kind) {
         const line = catalogLine(lineId);
 
         if (!line) {
             return;
         }
 
-        openForm({
+        openDraft(kind || line.kind, {
             category_id: line.category_id,
             plan_line_id: line.id,
             amount: line.remaining && line.remaining !== '0,00' ? line.remaining : '',
         });
     }
 
-    function showError(message) {
-        const errorBox = document.getElementById('budget-draft-error');
+    function showError(id, message) {
+        const errorBox = document.getElementById(id);
 
         if (!errorBox) {
             return;
@@ -664,6 +846,20 @@
         return match ? decodeURIComponent(match[1]) : '';
     }
 
+    function draftUrl(item) {
+        const kind = item.kind || 'expense';
+
+        if (kind === 'income') {
+            return catalog.income_accept_url;
+        }
+
+        if (kind === 'transfer') {
+            return catalog.transfer_accept_url;
+        }
+
+        return catalog.accept_url;
+    }
+
     async function sendDrafts() {
         if (!(await confirmProgramOnline())) {
             applyReachability();
@@ -674,29 +870,36 @@
         const items = drafts();
 
         for (const item of items) {
+            const kind = item.kind || 'expense';
             const body = new FormData();
             body.append('client_key', item.client_key);
             body.append('amount', item.amount);
-            body.append('category_id', String(item.category_id));
-            body.append('account_id', String(item.account_id));
             body.append('occurred_on', item.occurred_on);
 
-            if (item.note) {
-                body.append('note', item.note);
-            }
+            if (kind === 'transfer') {
+                body.append('from_account_id', String(item.from_account_id));
+                body.append('to_account_id', String(item.to_account_id));
+            } else {
+                body.append('category_id', String(item.category_id));
+                body.append('account_id', String(item.account_id));
 
-            if (item.plan_line_id) {
-                body.append('plan_line_id', String(item.plan_line_id));
-            }
+                if (item.note) {
+                    body.append('note', item.note);
+                }
 
-            const receipt = await readReceipt(item.client_key);
+                if (item.plan_line_id) {
+                    body.append('plan_line_id', String(item.plan_line_id));
+                }
 
-            if (receipt) {
-                body.append('receipt', receipt, receipt.name || 'receipt.jpg');
+                const receipt = await readReceipt(item.client_key);
+
+                if (receipt) {
+                    body.append('receipt', receipt, receipt.name || 'receipt.jpg');
+                }
             }
 
             try {
-                const response = await fetch(catalog.accept_url, {
+                const response = await fetch(draftUrl(item), {
                     method: 'POST',
                     headers: {
                         Accept: 'application/json',
@@ -735,48 +938,50 @@
         }
     }
 
-    document.addEventListener('submit', async (event) => {
-        const form = event.target;
+    function validAmount(amount) {
+        return /^\d+(,\d{1,2})?$/.test(amount) && amount !== '0' && amount !== '0,0' && amount !== '0,00';
+    }
 
-        if (!(form instanceof HTMLFormElement) || form.id !== 'budget-draft-form') {
-            return;
-        }
-
-        event.preventDefault();
+    async function saveFactDraft(kind) {
         refreshCatalog();
-        showError('');
+        const prefix = kind === 'income' ? 'budget-income-draft-' : 'budget-draft-';
+        showError(prefix + 'error', '');
 
-        const amount = (document.getElementById('budget-draft-amount')?.value || '').trim().replace('.', ',');
-        const categoryId = Number(document.getElementById('budget-draft-category')?.value || 0);
-        const accountId = Number(document.getElementById('budget-draft-account')?.value || 0);
-        const occurredOn = (document.getElementById('budget-draft-date')?.value || '').trim();
-        const noteText = (document.getElementById('budget-draft-note')?.value || '').trim();
-        const lineId = Number(document.getElementById('budget-draft-line')?.value || 0);
-        const category = (catalog.categories || []).find((item) => item.id === categoryId);
-        const account = (catalog.accounts || []).find((item) => item.id === accountId);
-        const lines = (catalog.lines || []).filter((line) => line.category_id === categoryId);
-        const receipt = document.getElementById('budget-draft-receipt')?.files?.[0] || null;
+        const amount = (document.getElementById(prefix + 'amount')?.value || '').trim().replace('.', ',');
+        const categoryId = Number(document.getElementById(prefix + 'category')?.value || 0);
+        const accountId = Number(document.getElementById(prefix + 'account')?.value || 0);
+        const occurredOn = (document.getElementById(prefix + 'date')?.value || '').trim();
+        const noteText = (document.getElementById(prefix + 'note')?.value || '').trim();
+        const lineId = Number(document.getElementById(prefix + 'line')?.value || 0);
+        const categories = kind === 'income' ? (catalog.income_categories || []) : (catalog.categories || []);
+        const accounts = kind === 'income' ? (catalog.income_accounts || []) : (catalog.accounts || []);
+        const sourceLines = kind === 'income' ? (catalog.income_lines || []) : (catalog.lines || []);
+        const category = categories.find((item) => item.id === categoryId);
+        const account = accounts.find((item) => item.id === accountId);
+        const lines = sourceLines.filter((line) => line.category_id === categoryId);
+        const receipt = document.getElementById(prefix + 'receipt')?.files?.[0] || null;
+        const form = document.getElementById(kind === 'income' ? 'budget-income-draft-form' : 'budget-draft-form');
 
-        if (!/^\d+(,\d{1,2})?$/.test(amount) || amount === '0' || amount === '0,0' || amount === '0,00') {
-            showError(labels.need_amount || '');
+        if (!validAmount(amount)) {
+            showError(prefix + 'error', labels.need_amount || '');
 
             return;
         }
 
         if (!category) {
-            showError(labels.choose_category || '');
+            showError(prefix + 'error', labels.choose_category || '');
 
             return;
         }
 
         if (!account) {
-            showError(labels.choose_account || '');
+            showError(prefix + 'error', labels.choose_account || '');
 
             return;
         }
 
         if (lines.length > 1 && !lineId) {
-            showError(labels.choose_line || '');
+            showError(prefix + 'error', labels.choose_line || '');
 
             return;
         }
@@ -784,6 +989,7 @@
         const key = newKey();
         const next = drafts();
         next.push({
+            kind,
             client_key: key,
             amount,
             category_id: category.id,
@@ -803,12 +1009,97 @@
             // The amount is already stored. The receipt can be added again later.
         }
 
-        form.reset();
-        showReceiptName();
-        form.hidden = true;
-        renderDrafts();
+        if (form) {
+            form.reset();
+            form.hidden = true;
+        }
 
+        showReceiptName(kind);
+        renderDrafts();
         await sendDrafts();
+    }
+
+    async function saveTransferDraft() {
+        refreshCatalog();
+        showError('budget-transfer-draft-error', '');
+
+        const amount = (document.getElementById('budget-transfer-draft-amount')?.value || '').trim().replace('.', ',');
+        const fromId = Number(document.getElementById('budget-transfer-draft-from')?.value || 0);
+        const toId = Number(document.getElementById('budget-transfer-draft-to')?.value || 0);
+        const occurredOn = (document.getElementById('budget-transfer-draft-date')?.value || '').trim();
+        const accounts = catalog.transfer_accounts || [];
+        const from = accounts.find((item) => item.id === fromId);
+        const to = accounts.find((item) => item.id === toId);
+        const form = document.getElementById('budget-transfer-draft-form');
+
+        if (!validAmount(amount)) {
+            showError('budget-transfer-draft-error', labels.need_transfer_amount || labels.need_amount || '');
+
+            return;
+        }
+
+        if (!from) {
+            showError('budget-transfer-draft-error', labels.choose_from || labels.choose_account || '');
+
+            return;
+        }
+
+        if (!to) {
+            showError('budget-transfer-draft-error', labels.choose_to || labels.choose_account || '');
+
+            return;
+        }
+
+        if (from.id === to.id) {
+            showError('budget-transfer-draft-error', labels.choose_different || '');
+
+            return;
+        }
+
+        const next = drafts();
+        next.push({
+            kind: 'transfer',
+            client_key: newKey(),
+            amount,
+            from_account_id: from.id,
+            from_account_name: from.name,
+            to_account_id: to.id,
+            to_account_name: to.name,
+            occurred_on: occurredOn,
+            error: null,
+        });
+        saveDrafts(next);
+
+        if (form) {
+            form.reset();
+            form.hidden = true;
+        }
+
+        renderDrafts();
+        await sendDrafts();
+    }
+
+    document.addEventListener('submit', async (event) => {
+        const form = event.target;
+
+        if (!(form instanceof HTMLFormElement)) {
+            return;
+        }
+
+        if (form.id === 'budget-draft-form') {
+            event.preventDefault();
+            await saveFactDraft('expense');
+        }
+
+        if (form.id === 'budget-income-draft-form') {
+            event.preventDefault();
+            await saveFactDraft('income');
+        }
+
+        if (form.id === 'budget-transfer-draft-form') {
+            event.preventDefault();
+            await saveTransferDraft();
+        }
     });
 
     document.addEventListener('click', (event) => {
@@ -818,25 +1109,19 @@
             return;
         }
 
-        if (target.closest('#budget-draft-open')) {
-            openForm();
-        }
-
-        if (target.closest('#budget-draft-send')) {
-            sendDrafts();
-        }
-
         if (target.closest('#budget-draft-cancel')) {
-            const form = document.getElementById('budget-draft-form');
+            hideDraftForms();
+        }
 
-            if (form) {
-                form.hidden = true;
-            }
+        if (target.closest('#budget-income-draft-cancel') || target.closest('#budget-transfer-draft-cancel')) {
+            hideDraftForms();
         }
     });
-    function showReceiptName() {
-        const input = document.getElementById('budget-draft-receipt');
-        const name = document.getElementById('budget-draft-receipt-name');
+
+    function showReceiptName(kind) {
+        const prefix = kind === 'income' ? 'budget-income-draft-' : 'budget-draft-';
+        const input = document.getElementById(prefix + 'receipt');
+        const name = document.getElementById(prefix + 'receipt-name');
 
         if (!name) {
             return;
@@ -852,11 +1137,19 @@
         }
 
         if (event.target.id === 'budget-draft-category') {
-            showLines();
+            showKindLines('expense');
+        }
+
+        if (event.target.id === 'budget-income-draft-category') {
+            showKindLines('income');
         }
 
         if (event.target.id === 'budget-draft-receipt') {
-            showReceiptName();
+            showReceiptName('expense');
+        }
+
+        if (event.target.id === 'budget-income-draft-receipt') {
+            showReceiptName('income');
         }
     });
 
@@ -871,13 +1164,18 @@
             return;
         }
 
-        const action = target.closest('[wire\\:click], [wire\\:submit], button[type="submit"]');
+        const lockedNav = target.closest('[data-offline-locked]');
 
-        if (!action) {
+        if (lockedNav && navNeedsServer(lockedNav)) {
+            event.preventDefault();
+            event.stopPropagation();
+
             return;
         }
 
-        if (action.closest('form[action$="/logout"]')) {
+        const action = target.closest('[wire\\:click], [wire\\:submit], button[type="submit"]');
+
+        if (!action) {
             return;
         }
 
@@ -887,11 +1185,14 @@
 
             const categoryId = snapshotToggleId(action);
             const draftLine = action.getAttribute('data-offline-draft-line');
+            const kind = draftKindFromAction(action);
 
             if (categoryId !== null) {
                 toggleSnapshotCategory(categoryId);
             } else if (draftLine) {
-                openLineDraft(draftLine);
+                openLineDraft(draftLine, action.getAttribute('data-offline-draft-kind'));
+            } else if (kind) {
+                openDraft(kind);
             }
 
             return;
@@ -900,7 +1201,7 @@
         event.preventDefault();
         event.stopPropagation();
 
-        const expense = action.getAttribute('wire:click') === "openQuick('expense')";
+        const pendingKind = draftKindFromAction(action);
 
         if (!reachabilityReady && !browserOffline()) {
             waitForReachability().then((online) => {
@@ -912,16 +1213,16 @@
                     return;
                 }
 
-                if (expense) {
-                    openForm();
+                if (pendingKind) {
+                    openDraft(pendingKind);
                 }
             });
 
             return;
         }
 
-        if (expense) {
-            openForm();
+        if (pendingKind) {
+            openDraft(pendingKind);
         }
     }, true);
 
@@ -958,4 +1259,8 @@
     }
 
     refreshReachability(true);
+
+    window.FamilyMoneyOfflineDrafts = {
+        send: sendDrafts,
+    };
 })();

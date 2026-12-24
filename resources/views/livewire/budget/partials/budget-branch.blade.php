@@ -67,7 +67,7 @@
         $linePad = $nodeSingle ? $pad : $pad + 2;
         $creditPay = $monthCurrent && $received === 0 && (int) $line->amount_cents > 0 && $creditPlan;
         $lineUnder = $nodeSingle ? $under : $node->category->id;
-        $draftRecord = $monthCurrent && $kind === 'expense' && ! $creditPlan;
+        $draftRecord = $monthCurrent && (($kind === 'expense' && ! $creditPlan) || $kind === 'income');
     @endphp
     <tr wire:key="line-{{ $line->id }}" class="{{ $nodeSingle ? 'budget-subcategory' : 'budget-nested' }} {{ $nodeSingle ? $rowTone($node->planned, $node->actual) : $rowTone($line->amount_cents, $received) }}" data-offline-under="{{ $lineUnder }}" @if ($nodeSingle ? ! $shown : ! $linesShown) hidden @endif>
         <td colspan="6" class="py-3 pr-3" style="padding-left: {{ $linePad }}rem">

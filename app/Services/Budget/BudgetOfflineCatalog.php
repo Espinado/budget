@@ -5,6 +5,7 @@ namespace App\Services\Budget;
 use App\Enums\AccountRole;
 use App\Enums\CashflowType;
 use App\Enums\PlanFulfillment;
+use App\Models\Account;
 use App\Models\Category;
 use App\Models\Household;
 use App\Models\PlanLine;
@@ -12,6 +13,7 @@ use App\Models\Transaction;
 use App\Models\User;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 
 class BudgetOfflineCatalog
 {
@@ -27,11 +29,21 @@ class BudgetOfflineCatalog
      *     period_to: string,
      *     snapshot_label: string,
      *     accept_url: string,
+     *     income_accept_url: string,
+     *     transfer_accept_url: string,
      *     default_account_id: int|null,
+     *     default_income_account_id: int|null,
+     *     transfer_from_id: int|null,
+     *     transfer_to_id: int|null,
      *     accounts: list<array{id: int, name: string}>,
+     *     income_accounts: list<array{id: int, name: string}>,
+     *     transfer_accounts: list<array{id: int, name: string}>,
      *     categories: list<array{id: int, name: string}>,
+     *     income_categories: list<array{id: int, name: string}>,
      *     recent_category_ids: list<int>,
+     *     recent_income_category_ids: list<int>,
      *     lines: list<array{id: int, category_id: int, title: string, remaining: string}>,
+     *     income_lines: list<array{id: int, category_id: int, title: string, remaining: string}>,
      *     labels: array<string, string>
      * }
      */
@@ -41,11 +53,16 @@ class BudgetOfflineCatalog
         $today = $now->startOfDay();
         $period = $this->periods->periodFor($household, $today);
 
-        $accounts = $household->accounts()
+        $operatingAccounts = $household->accounts()
             ->where('role', AccountRole::Operating)
             ->orderBy('sort')
             ->orderBy('id')
             ->get(['id', 'name']);
+
+        $allAccounts = $household->accounts()
+            ->orderBy('sort')
+            ->orderBy('id')
+            ->get();
 
         $lines = PlanLine::query()
             ->with('installment')
@@ -80,7 +97,18 @@ class BudgetOfflineCatalog
             ->reject(fn (Category $category): bool => in_array((int) $category->id, $blockedCategoryIds, true) || Solvency::tracksCreditPlan($category))
             ->values();
 
+        $incomeCategories = Category::query()
+            ->where('household_id', $household->id)
+            ->where('type', CashflowType::Income)
+            ->whereNull('archived_at')
+            ->orderBy('sort')
+            ->orderBy('id')
+            ->get()
+            ->values();
+
         $categoryIds = $categories->pluck('id')->map(fn ($id): int => (int) $id)->all();
+        $incomeCategoryIds = $incomeCategories->pluck('id')->map(fn ($id): int => (int) $id)->all();
+        [$transferFromId, $transferToId] = Account::transferPair($allAccounts);
 
         return [
             'user_id' => (int) $user->id,
@@ -89,32 +117,31 @@ class BudgetOfflineCatalog
             'period_to' => $period->ends_on->format('d/m/Y'),
             'snapshot_label' => $now->format('d/m/Y, H:i'),
             'accept_url' => route('budget.expense-drafts'),
-            'default_account_id' => $this->defaultAccountId($household, $user, $accounts->pluck('id')->all()),
-            'accounts' => $accounts->map(fn ($account): array => [
-                'id' => (int) $account->id,
-                'name' => (string) $account->name,
-            ])->values()->all(),
+            'income_accept_url' => route('budget.income-drafts'),
+            'transfer_accept_url' => route('budget.transfer-drafts'),
+            'default_account_id' => $this->defaultAccountId($household, $user, $operatingAccounts->pluck('id')->all(), CashflowType::Expense),
+            'default_income_account_id' => $this->defaultAccountId($household, $user, $allAccounts->pluck('id')->all(), CashflowType::Income),
+            'transfer_from_id' => $transferFromId,
+            'transfer_to_id' => $transferToId,
+            'accounts' => $this->accountRows($operatingAccounts),
+            'income_accounts' => $this->accountRows($allAccounts),
+            'transfer_accounts' => $this->accountRows($allAccounts),
             'categories' => $categories->map(fn (Category $category): array => [
                 'id' => (int) $category->id,
                 'name' => (string) $category->name,
             ])->values()->all(),
-            'recent_category_ids' => $this->recentCategoryIds($household, $user, $categoryIds),
-            'lines' => $ordinaryLines
-                ->filter(fn (PlanLine $line): bool => in_array((int) $line->category_id, $categoryIds, true))
-                ->map(fn (PlanLine $line): array => [
-                    'id' => (int) $line->id,
-                    'category_id' => (int) $line->category_id,
-                    'title' => (string) $line->title,
-                    'remaining' => Money::toInput($line->unpaidCents()),
-                ])->values()->all(),
+            'income_categories' => $incomeCategories->map(fn (Category $category): array => [
+                'id' => (int) $category->id,
+                'name' => (string) $category->name,
+            ])->values()->all(),
+            'recent_category_ids' => $this->recentCategoryIds($household, $user, $categoryIds, CashflowType::Expense),
+            'recent_income_category_ids' => $this->recentCategoryIds($household, $user, $incomeCategoryIds, CashflowType::Income),
+            'lines' => $this->lineRows($ordinaryLines, $categoryIds),
+            'income_lines' => $this->lineRows($ordinaryLines, $incomeCategoryIds),
             'labels' => [
                 'offline' => __('Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.'),
-                'snapshot' => __('данные на :when, без сети могут быть старше', ['when' => $now->format('d/m/Y, H:i')]),
                 'need_connection' => __('Нужна связь'),
-                'fresh' => __('данные на :when', ['when' => $now->format('d/m/Y, H:i')]),
                 'save_draft' => __('Записать в черновики'),
-                'send_now' => __('Отправить сейчас'),
-                'offline_expense' => __('Добавить расход'),
                 'amount' => __('Сумма, €'),
                 'category' => __('Категория'),
                 'account' => __('Счёт'),
@@ -122,28 +149,67 @@ class BudgetOfflineCatalog
                 'note' => __('Примечание'),
                 'receipt' => __('Чек'),
                 'line' => __('К какой строке'),
+                'income_line' => __('Пункт плана'),
+                'from' => __('Откуда'),
+                'to' => __('Куда'),
                 'choose_category' => __('Выберите категорию'),
                 'choose_account' => __('Выберите счёт'),
+                'choose_from' => __('Выберите счёт, откуда перевести.'),
+                'choose_to' => __('Выберите счёт, куда перевести.'),
+                'choose_different' => __('Выберите разные счета.'),
                 'choose_line' => __('Выберите пункт плана.'),
                 'delete' => __('Удалить'),
                 'saved_local' => __('Черновик сохранён на этом телефоне.'),
                 'need_amount' => __('Укажите сумму.'),
+                'need_transfer_amount' => __('Укажите сумму перевода.'),
                 'outside_period' => __('По снимку эта дата вне текущего периода. Сервер проверит ещё раз при отправке.'),
+                'new_expense' => __('Новый расход'),
+                'new_income' => __('Новый приход'),
+                'new_transfer' => __('Перевод между счетами'),
             ],
         ];
     }
 
     /**
-     * @param  list<int|string>  $operatingIds
+     * @param  Collection<int, Account>  $accounts
+     * @return list<array{id: int, name: string}>
      */
-    private function defaultAccountId(Household $household, User $user, array $operatingIds): ?int
+    private function accountRows(Collection $accounts): array
     {
-        $ids = array_map(fn ($id): int => (int) $id, $operatingIds);
+        return $accounts->map(fn (Account $account): array => [
+            'id' => (int) $account->id,
+            'name' => (string) $account->name,
+        ])->values()->all();
+    }
+
+    /**
+     * @param  Collection<int, PlanLine>  $ordinaryLines
+     * @param  list<int>  $categoryIds
+     * @return list<array{id: int, category_id: int, title: string, remaining: string}>
+     */
+    private function lineRows(Collection $ordinaryLines, array $categoryIds): array
+    {
+        return $ordinaryLines
+            ->filter(fn (PlanLine $line): bool => in_array((int) $line->category_id, $categoryIds, true))
+            ->map(fn (PlanLine $line): array => [
+                'id' => (int) $line->id,
+                'category_id' => (int) $line->category_id,
+                'title' => (string) $line->title,
+                'remaining' => Money::toInput($line->unpaidCents()),
+            ])->values()->all();
+    }
+
+    /**
+     * @param  list<int|string>  $accountIds
+     */
+    private function defaultAccountId(Household $household, User $user, array $accountIds, CashflowType $type): ?int
+    {
+        $ids = array_map(fn ($id): int => (int) $id, $accountIds);
 
         $lastAccountId = Transaction::query()
             ->where('household_id', $household->id)
             ->where('created_by', $user->id)
-            ->where('type', CashflowType::Expense)
+            ->where('type', $type)
             ->whereIn('account_id', $ids)
             ->orderByDesc('occurred_on')
             ->orderByDesc('id')
@@ -164,7 +230,7 @@ class BudgetOfflineCatalog
      * @param  list<int>  $validIds
      * @return list<int>
      */
-    private function recentCategoryIds(Household $household, User $user, array $validIds): array
+    private function recentCategoryIds(Household $household, User $user, array $validIds, CashflowType $type): array
     {
         $valid = array_fill_keys($validIds, true);
         $ordered = [];
@@ -172,7 +238,7 @@ class BudgetOfflineCatalog
         $mine = Transaction::query()
             ->where('household_id', $household->id)
             ->where('created_by', $user->id)
-            ->where('type', CashflowType::Expense)
+            ->where('type', $type)
             ->whereNotNull('category_id')
             ->orderByDesc('occurred_on')
             ->orderByDesc('id')
@@ -184,7 +250,7 @@ class BudgetOfflineCatalog
 
         $recent = Transaction::query()
             ->where('household_id', $household->id)
-            ->where('type', CashflowType::Expense)
+            ->where('type', $type)
             ->whereNotNull('category_id')
             ->orderByDesc('occurred_on')
             ->orderByDesc('id')

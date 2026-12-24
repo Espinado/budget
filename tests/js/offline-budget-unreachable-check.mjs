@@ -90,7 +90,6 @@ function createHarness(fetchImpl) {
     node('budget-draft-amount');
     node('budget-draft-error', true);
     node('budget-draft-receipt');
-    const send = node('budget-draft-send');
 
     const document = {
         hidden: false,
@@ -159,24 +158,21 @@ function createHarness(fetchImpl) {
                 return true;
             },
         },
-        clickSend() {
-            const event = {
-                target: send,
-                preventDefault() {},
-                stopPropagation() {},
-            };
-
-            for (const listener of documentClickListeners) {
-                listener(event);
-            }
-        },
     };
     context.window = context;
     context.globalThis = context;
     vm.createContext(context);
     vm.runInContext(source, context);
 
-    return { note, panel, interceptors, store, clickSend: context.clickSend };
+    return {
+        note,
+        panel,
+        interceptors,
+        store,
+        async send() {
+            await context.FamilyMoneyOfflineDrafts.send();
+        },
+    };
 }
 
 async function settle() {
@@ -213,14 +209,14 @@ assert(livewireHarness.panel.hidden === true, 'application 500: draft panel stay
 
 livewireHooks.onFailure({ error: new TypeError('Failed to fetch') });
 assert(livewireHarness.note.hidden === false, 'failed Livewire request: offline note appears');
-assert(livewireHarness.panel.hidden === false, 'failed Livewire request: draft panel appears');
+assert(livewireHarness.panel.hidden === true, 'failed Livewire request: empty draft panel stays hidden');
 
 const gatewayHarness = createHarness(okFetch);
 await settle();
 const gatewayHooks = armInterceptor(gatewayHarness);
 gatewayHooks.onError({ response: { status: 503 } });
 assert(gatewayHarness.note.hidden === false, 'Livewire 503: offline note appears');
-assert(gatewayHarness.panel.hidden === false, 'Livewire 503: draft panel appears');
+assert(gatewayHarness.panel.hidden === true, 'Livewire 503: empty draft panel stays hidden');
 
 const draftHarness = createHarness(async () => {
     throw new TypeError('Failed to fetch');
@@ -235,7 +231,7 @@ draftHarness.store.set('fm-expense-drafts:7', JSON.stringify([{
     account_name: 'Наличные',
     occurred_on: '18/10/2026',
 }]));
-draftHarness.clickSend();
+await draftHarness.send();
 await settle();
 assert(draftHarness.note.hidden === false, 'failed draft send: offline note appears');
 assert(draftHarness.panel.hidden === false, 'failed draft send: draft panel appears');
@@ -255,7 +251,7 @@ draftGateway.store.set('fm-expense-drafts:7', JSON.stringify([{
     account_name: 'Наличные',
     occurred_on: '18/10/2026',
 }]));
-draftGateway.clickSend();
+await draftGateway.send();
 await settle();
 assert(draftGateway.note.hidden === false, 'draft gateway 502: offline note appears');
 
@@ -274,7 +270,7 @@ draftError.store.set('fm-expense-drafts:7', JSON.stringify([{
     account_name: 'Наличные',
     occurred_on: '18/10/2026',
 }]));
-draftError.clickSend();
+await draftError.send();
 await settle();
 assert(draftError.note.hidden === true, 'draft application 500: offline note stays hidden');
 

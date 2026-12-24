@@ -43,8 +43,11 @@ class ExpenseDraftTest extends TestCase
 
         $page->assertOk()
             ->assertSee('Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.')
-            ->assertSee('данные на 18/10/2026, 12:00, без сети могут быть старше')
-            ->assertSee('Нужна связь')
+            ->assertDontSee('данные на 18/10/2026, 12:00, без сети могут быть старше')
+            ->assertSee('id="budget-income-draft-form"', false)
+            ->assertSee('id="budget-transfer-draft-form"', false)
+            ->assertDontSee('id="budget-draft-open"', false)
+            ->assertDontSee('id="budget-draft-send"', false)
             ->assertDontSee('при подключении интернета')
             ->assertDontSee('Offline')
             ->assertDontSee('Без сети можно смотреть снимок и записать черновик обычного расхода. Остальное ждёт связи.')
@@ -65,8 +68,13 @@ class ExpenseDraftTest extends TestCase
         $catalog = json_decode($match[1], true, 512, JSON_THROW_ON_ERROR);
 
         $this->assertSame('Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.', $catalog['labels']['offline']);
-        $this->assertSame('данные на 18/10/2026, 12:00, без сети могут быть старше', $catalog['labels']['snapshot']);
+        $this->assertArrayNotHasKey('snapshot', $catalog['labels']);
         $this->assertSame('Нужна связь', $catalog['labels']['need_connection']);
+        $this->assertSame(route('budget.income-drafts', absolute: false), parse_url($catalog['income_accept_url'], PHP_URL_PATH));
+        $this->assertSame(route('budget.transfer-drafts', absolute: false), parse_url($catalog['transfer_accept_url'], PHP_URL_PATH));
+        $this->assertTrue(collect($catalog['income_categories'])->contains(fn (array $category): bool => $category['name'] === 'Доход'));
+        $this->assertTrue(collect($catalog['income_accounts'])->contains(fn (array $account): bool => $account['name'] === 'Наличные'));
+        $this->assertTrue(collect($catalog['transfer_accounts'])->contains(fn (array $account): bool => $account['name'] === 'Luminor Debet'));
         $this->assertArrayNotHasKey('stale', $catalog['labels']);
         $this->assertArrayNotHasKey('waiting', $catalog['labels']);
         $this->assertArrayNotHasKey('read_only', $catalog['labels']);
@@ -94,8 +102,7 @@ class ExpenseDraftTest extends TestCase
             ->get('/budget')
             ->assertOk()
             ->assertSee('Offline. The balance will be recalculated when the server can be reached again.')
-            ->assertSee('data as of 18/10/2026, 12:00, without a network it may be older')
-            ->assertSee('Need a connection')
+            ->assertDontSee('data as of 18/10/2026, 12:00, without a network it may be older')
             ->assertSee('Choose file')
             ->assertSee('No file chosen')
             ->assertDontSee('when the internet is connected')
@@ -113,8 +120,7 @@ class ExpenseDraftTest extends TestCase
             ->get('/budget')
             ->assertOk()
             ->assertSee('Bezsaistē. Atlikums tiks pārrēķināts, kad atkal būs savienojums ar serveri.')
-            ->assertSee('dati uz 18/10/2026, 12:00, bez tīkla tie var būt vecāki')
-            ->assertSee('Nepieciešams savienojums')
+            ->assertDontSee('dati uz 18/10/2026, 12:00, bez tīkla tie var būt vecāki')
             ->assertSee('Izvēlēties failu')
             ->assertSee('Fails nav izvēlēts')
             ->assertDontSee('Offline')
@@ -160,6 +166,9 @@ class ExpenseDraftTest extends TestCase
         $this->assertStringContainsString("lang.startsWith('en')", $script);
         $this->assertStringContainsString('toggleSnapshotCategory', $drafts);
         $this->assertStringContainsString('data-offline-draft-line', $drafts);
+        $this->assertStringContainsString("openQuick('income')", $drafts);
+        $this->assertStringContainsString("click === 'openTransfer'", $drafts);
+        $this->assertStringContainsString('FamilyMoneyOfflineDrafts', $drafts);
         $this->assertStringContainsString('labels.need_connection', $drafts);
         $this->assertStringNotContainsString('labels.stale', $drafts);
         $this->assertStringContainsString('/site-reachable.js', $script);

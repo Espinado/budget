@@ -29,6 +29,8 @@ class HomeTest extends TestCase
             ->assertSee('id="start"', false)
             ->assertSee('id="offline"', false)
             ->assertSee('Офлайн начинается, когда нет интернета или сервер не отвечает.')
+            ->assertSee('«Добавить расход», «Добавить приход» и «Перевод» открывают черновик.')
+            ->assertSee('Сервер принимает обычный расход и приход текущего месяца, и перевод между своими счетами.')
             ->assertSee('id="phone"', false)
             ->assertSee('images/help/register.jpg', false)
             ->assertSee('id="home-locale"', false)
