@@ -22,7 +22,10 @@ class ExampleTest extends TestCase
             ->assertDontSee('Поставьте Family Money на компьютер')
             ->assertDontSee('downloads/FamilyMoney-Setup.exe', false)
             ->assertDontSee('>К бюджету<', false)
-            ->assertDontSee('id="install-banner"', false);
+            ->assertDontSee('id="install-banner"', false)
+            ->assertSee('Содержание')
+            ->assertSee('id="start"', false)
+            ->assertSee('id="offline"', false);
         $this->get('/budget')->assertRedirect('/login');
         $this->get('/login')->assertOk();
     }

@@ -77,7 +77,9 @@ class AuthTest extends TestCase
         $this->get('/budget')->assertRedirect(route('opening'));
         $this->get('/')
             ->assertOk()
-            ->assertSee('К бюджету')
+            ->assertDontSee('К бюджету')
+            ->assertSee('Содержание')
+            ->assertSee('id="start"', false)
             ->assertSee('display-mode: standalone', false)
             ->assertDontSee('aria-label="Хранение конфиденциальной информации"', false)
             ->assertDontSee('aria-label="Пароли"', false)
