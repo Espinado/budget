@@ -113,7 +113,7 @@ function familyMoneyInstalled() {
 let deferredInstall = null;
 
 function showInstallOffer() {
-    if (document.body?.dataset.page === 'home' || familyMoneyInstalled()) {
+    if (document.body?.dataset.page === 'home' || document.body?.dataset.page === 'contacts' || familyMoneyInstalled()) {
         return;
     }
 

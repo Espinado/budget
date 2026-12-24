@@ -76,7 +76,7 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
         @livewireStyles
     </head>
-    <body class="min-h-screen bg-paper text-ink antialiased{{ nav_tab_bar_enabled() ? ' has-tab-bar' : '' }}" @if (request()->routeIs('home')) data-page="home" @endif>
+    <body class="min-h-screen bg-paper text-ink antialiased{{ nav_tab_bar_enabled() ? ' has-tab-bar' : '' }}" @if (request()->routeIs('home')) data-page="home" @elseif (request()->routeIs('contacts')) data-page="contacts" @endif>
         <div id="update-banner" hidden class="border-b border-sky-200 bg-sky-800 text-white">
             <div class="mx-auto flex max-w-6xl flex-col gap-3 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
                 <p class="text-base font-medium">{{ __('Вышло обновление Family Money. Установите его, чтобы видеть последнюю версию.') }}</p>
@@ -122,7 +122,7 @@
                 window.setTimeout(reload, 200);
             }
         </script>
-        @unless (request()->routeIs('home'))
+        @unless (request()->routeIs('home') || request()->routeIs('contacts'))
         <div id="install-banner" hidden class="border-b border-sky-200 bg-sky-50">
             <div class="mx-auto flex max-w-6xl flex-col gap-3 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
                 <p id="install-text" class="text-base font-medium" data-ios-copy="{{ __('Установите Family Money на этот iPhone.') }}">{{ __('Установите Family Money на этот телефон или компьютер.') }}</p>
