@@ -804,6 +804,7 @@
         }
 
         form.reset();
+        showReceiptName();
         form.hidden = true;
         renderDrafts();
 
@@ -833,9 +834,29 @@
             }
         }
     });
+    function showReceiptName() {
+        const input = document.getElementById('budget-draft-receipt');
+        const name = document.getElementById('budget-draft-receipt-name');
+
+        if (!name) {
+            return;
+        }
+
+        const file = input && input.files && input.files[0] ? input.files[0].name : '';
+        name.textContent = file === '' ? (name.getAttribute('data-empty') || '') : file;
+    }
+
     document.addEventListener('change', (event) => {
-        if (event.target instanceof Element && event.target.id === 'budget-draft-category') {
+        if (!(event.target instanceof Element)) {
+            return;
+        }
+
+        if (event.target.id === 'budget-draft-category') {
             showLines();
+        }
+
+        if (event.target.id === 'budget-draft-receipt') {
+            showReceiptName();
         }
     });
 

@@ -54,7 +54,12 @@ class ExpenseDraftTest extends TestCase
             ->assertSee('id="budget-snapshot-note"', false)
             ->assertDontSee('Ещё не в книге. В остаток и в «останется» эти суммы не входят.')
             ->assertSee('Останется к')
-            ->assertSee('id="budget-offline-catalog"', false);
+            ->assertSee('id="budget-offline-catalog"', false)
+            ->assertSee('Выбрать файл')
+            ->assertSee('Файл не выбран')
+            ->assertSee('id="budget-draft-receipt"', false)
+            ->assertDontSee('Choose File')
+            ->assertDontSee('No file chosen');
 
         preg_match('/id="budget-offline-catalog">(.*?)<\/script>/s', $page->getContent(), $match);
         $catalog = json_decode($match[1], true, 512, JSON_THROW_ON_ERROR);
@@ -91,8 +96,12 @@ class ExpenseDraftTest extends TestCase
             ->assertSee('Offline. The balance will be recalculated when the server can be reached again.')
             ->assertSee('data as of 18/10/2026, 12:00, without a network it may be older')
             ->assertSee('Need a connection')
+            ->assertSee('Choose file')
+            ->assertSee('No file chosen')
             ->assertDontSee('when the internet is connected')
-            ->assertDontSee('Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.');
+            ->assertDontSee('Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.')
+            ->assertDontSee('Выбрать файл')
+            ->assertDontSee('Файл не выбран');
     }
 
     public function test_latvian_budget_page_uses_latvian_offline_labels(): void
@@ -106,7 +115,11 @@ class ExpenseDraftTest extends TestCase
             ->assertSee('Bezsaistē. Atlikums tiks pārrēķināts, kad atkal būs savienojums ar serveri.')
             ->assertSee('dati uz 18/10/2026, 12:00, bez tīkla tie var būt vecāki')
             ->assertSee('Nepieciešams savienojums')
+            ->assertSee('Izvēlēties failu')
+            ->assertSee('Fails nav izvēlēts')
             ->assertDontSee('Offline')
+            ->assertDontSee('Выбрать файл')
+            ->assertDontSee('Файл не выбран')
             ->assertDontSee('Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.')
             ->assertDontSee('interneta savienojums')
             ->assertDontSee('Bez tīkla var skatīt momentuzņēmumu un ierakstīt parasta izdevuma melnrakstu. Pārējais gaida savienojumu.')
