@@ -1524,5 +1524,11 @@
     "Оплатить «:title» полностью, :amount?": "Pay “:title” in full, :amount?",
     "семейный бюджет": "family budget",
     "Прогресс": "Progress",
-    "% дохода": "% of income"
+    "% дохода": "% of income",
+    "Офлайн начинается, когда нет интернета или сервер не отвечает. На плане появляется: «Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.»": "Offline starts when there is no internet, or the server does not answer. On the plan the banner says: “Offline. The balance will be recalculated when the server can be reached again.”",
+    "Если план уже открывали онлайн после входа, его можно смотреть и листать. Можно сменить тему и открыть меню. Можно записать черновик обычного расхода: сумма, категория, строка плана, расчётный счёт, дата, примечание и фото чека. Этот черновик можно удалить.": "If the plan was already opened online after sign-in, you can view it and scroll it. You can change the theme and open menus. You can record an ordinary expense draft: amount, category, plan line, current account, date, note and receipt photo. You can delete this draft.",
+    "Черновик остаётся на этом телефоне и не меняет показанный остаток, пока сервер его не примет. Когда связь вернётся, черновики отправляются сами. Сервер принимает только обычный расход текущего месяца с расчётного счёта.": "The draft stays on this phone and does not change the shown balance until the server accepts it. When the connection returns, drafts are sent automatically. The server accepts only an ordinary expense of the current month on a current account.",
+    "Без связи нельзя оплатить или записать строку плана, записать приход, сделать перевод, править план, править уже сохранённую операцию, работать с кредитами и долгами, сохранять настройки и другие данные, сменить язык и выйти. Эти действия блокируются и не ставятся в очередь. Черновик нельзя изменить: удалите его и запишите заново.": "Without a connection you cannot pay or record a plan line, record income, make a transfer, edit the plan, edit a saved operation, use credits and debts, save settings and other data, change the language, or sign out. Those actions are blocked and are not queued. A draft cannot be edited: delete it and write it again.",
+    "Если план ни разу не открывали онлайн, без связи видно только «Офлайн».": "If the plan was never opened online, offline shows only “Offline”.",
+    "«Хранение конфиденциальной информации» без связи недоступно.": "“Confidential storage” is not available offline."
 }

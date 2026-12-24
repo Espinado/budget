@@ -1524,5 +1524,11 @@
     "Оплатить «:title» полностью, :amount?": "Samaksāt «:title» pilnībā, :amount?",
     "семейный бюджет": "ģimenes budžets",
     "Прогресс": "Progress",
-    "% дохода": "% no ienākumiem"
+    "% дохода": "% no ienākumiem",
+    "Офлайн начинается, когда нет интернета или сервер не отвечает. На плане появляется: «Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.»": "Bezsaistes režīms sākas, kad nav interneta vai serveris neatbild. Plānā parādās: «Bezsaistē. Atlikums tiks pārrēķināts, kad atkal būs savienojums ar serveri.»",
+    "Если план уже открывали онлайн после входа, его можно смотреть и листать. Можно сменить тему и открыть меню. Можно записать черновик обычного расхода: сумма, категория, строка плана, расчётный счёт, дата, примечание и фото чека. Этот черновик можно удалить.": "Ja plāns jau tika atvērts tiešsaistē pēc ienākšanas, to var skatīt un ritināt. Var mainīt tēmu un atvērt izvēlnes. Var ierakstīt parasta izdevuma melnrakstu: summa, kategorija, plāna rinda, norēķinu konts, datums, piezīme un čeka foto. Šo melnrakstu var dzēst.",
+    "Черновик остаётся на этом телефоне и не меняет показанный остаток, пока сервер его не примет. Когда связь вернётся, черновики отправляются сами. Сервер принимает только обычный расход текущего месяца с расчётного счёта.": "Melnraksts paliek šajā tālrunī un nemaina rādīto atlikumu, līdz serveris to pieņem. Kad savienojums atgriežas, melnraksti tiek nosūtīti paši. Serveris pieņem tikai parastu kārtējā mēneša izdevumu no norēķinu konta.",
+    "Без связи нельзя оплатить или записать строку плана, записать приход, сделать перевод, править план, править уже сохранённую операцию, работать с кредитами и долгами, сохранять настройки и другие данные, сменить язык и выйти. Эти действия блокируются и не ставятся в очередь. Черновик нельзя изменить: удалите его и запишите заново.": "Bez savienojuma nevar samaksāt vai ierakstīt plāna rindu, ierakstīt ienākumu, veikt pārskaitījumu, labot plānu, labot jau saglabātu operāciju, strādāt ar kredītiem un parādiem, saglabāt iestatījumus un citus datus, mainīt valodu un iziet. Šīs darbības ir bloķētas un netiek liktas rindā. Melnrakstu nevar labot: izdzēsiet to un ierakstiet no jauna.",
+    "Если план ни разу не открывали онлайн, без связи видно только «Офлайн».": "Ja plāns nekad nav atvērts tiešsaistē, bezsaistē redzams tikai «Bezsaistē».",
+    "«Хранение конфиденциальной информации» без связи недоступно.": "«Konfidenciālas informācijas glabāšana» bezsaistē nav pieejama."
 }

@@ -233,4 +233,74 @@ class HelpTest extends TestCase
             ->assertDontSee('три кнопки', false)
             ->assertDontSee('база 360 дней', false);
     }
+
+    public function test_help_describes_offline_rules_in_russian_latvian_and_english(): void
+    {
+        $this->get('/help')
+            ->assertOk()
+            ->assertSee('href="#offline"', false)
+            ->assertSee('id="offline"', false)
+            ->assertSee('Офлайн начинается, когда нет интернета или сервер не отвечает.')
+            ->assertSee('Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.')
+            ->assertSee('Если план уже открывали онлайн после входа, его можно смотреть и листать.')
+            ->assertSee('Можно записать черновик обычного расхода: сумма, категория, строка плана, расчётный счёт, дата, примечание и фото чека.')
+            ->assertSee('Черновик остаётся на этом телефоне и не меняет показанный остаток, пока сервер его не примет.')
+            ->assertSee('Когда связь вернётся, черновики отправляются сами.')
+            ->assertSee('Сервер принимает только обычный расход текущего месяца с расчётного счёта.')
+            ->assertSee('Без связи нельзя оплатить или записать строку плана, записать приход, сделать перевод, править план, править уже сохранённую операцию, работать с кредитами и долгами, сохранять настройки и другие данные, сменить язык и выйти.')
+            ->assertSee('Эти действия блокируются и не ставятся в очередь.')
+            ->assertSee('Черновик нельзя изменить: удалите его и запишите заново.')
+            ->assertSee('Если план ни разу не открывали онлайн, без связи видно только «Офлайн».')
+            ->assertSee('«Хранение конфиденциальной информации» без связи недоступно.');
+
+        $this->withHeader('Accept-Language', 'lv')
+            ->get('/help')
+            ->assertOk()
+            ->assertSee('Bezsaistes režīms sākas, kad nav interneta vai serveris neatbild.', false)
+            ->assertSee('Bezsaistē. Atlikums tiks pārrēķināts, kad atkal būs savienojums ar serveri.', false)
+            ->assertSee('Ja plāns jau tika atvērts tiešsaistē pēc ienākšanas, to var skatīt un ritināt.', false)
+            ->assertSee('Var ierakstīt parasta izdevuma melnrakstu: summa, kategorija, plāna rinda, norēķinu konts, datums, piezīme un čeka foto.', false)
+            ->assertSee('Melnraksts paliek šajā tālrunī un nemaina rādīto atlikumu, līdz serveris to pieņem.', false)
+            ->assertSee('Serveris pieņem tikai parastu kārtējā mēneša izdevumu no norēķinu konta.', false)
+            ->assertSee('Bez savienojuma nevar samaksāt vai ierakstīt plāna rindu, ierakstīt ienākumu, veikt pārskaitījumu, labot plānu, labot jau saglabātu operāciju, strādāt ar kredītiem un parādiem, saglabāt iestatījumus un citus datus, mainīt valodu un iziet.', false)
+            ->assertSee('Melnrakstu nevar labot: izdzēsiet to un ierakstiet no jauna.', false)
+            ->assertSee('Ja plāns nekad nav atvērts tiešsaistē, bezsaistē redzams tikai «Bezsaistē».', false)
+            ->assertSee('«Konfidenciālas informācijas glabāšana» bezsaistē nav pieejama.', false)
+            ->assertDontSee('Офлайн начинается, когда нет интернета или сервер не отвечает.', false)
+            ->assertDontSee('Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.', false);
+
+        $this->withHeader('Accept-Language', 'en')
+            ->get('/help')
+            ->assertOk()
+            ->assertSee('Offline starts when there is no internet, or the server does not answer.', false)
+            ->assertSee('Offline. The balance will be recalculated when the server can be reached again.', false)
+            ->assertSee('If the plan was already opened online after sign-in, you can view it and scroll it.', false)
+            ->assertSee('You can record an ordinary expense draft: amount, category, plan line, current account, date, note and receipt photo.', false)
+            ->assertSee('The draft stays on this phone and does not change the shown balance until the server accepts it.', false)
+            ->assertSee('The server accepts only an ordinary expense of the current month on a current account.', false)
+            ->assertSee('Without a connection you cannot pay or record a plan line, record income, make a transfer, edit the plan, edit a saved operation, use credits and debts, save settings and other data, change the language, or sign out.', false)
+            ->assertSee('A draft cannot be edited: delete it and write it again.', false)
+            ->assertSee('If the plan was never opened online, offline shows only “Offline”.', false)
+            ->assertSee('“Confidential storage” is not available offline.', false)
+            ->assertDontSee('Офлайн начинается, когда нет интернета или сервер не отвечает.', false)
+            ->assertDontSee('Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.', false);
+    }
+
+    public function test_help_keeps_phone_body_left_aligned_and_clear_of_the_back_to_top_button(): void
+    {
+        $this->get('/help')
+            ->assertOk()
+            ->assertSee('class="help-page space-y-6"', false)
+            ->assertSee('fm-scroll-top', false)
+            ->assertSee('aria-label="Наверх"', false);
+
+        $css = file_get_contents(resource_path('css/app.css'));
+
+        $this->assertNotFalse($css);
+        $this->assertStringContainsString('@media (max-width: 767px)', $css);
+        $this->assertStringContainsString('.help-page {', $css);
+        $this->assertStringContainsString('padding-inline-end: 3.25rem;', $css);
+        $this->assertStringContainsString('padding-bottom: 4.5rem;', $css);
+        $this->assertMatchesRegularExpression('/@media \(max-width: 767px\) \{[\s\S]*?\.help-page p,[\s\S]*?text-align: left;/', $css);
+    }
 }
