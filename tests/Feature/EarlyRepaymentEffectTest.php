@@ -114,8 +114,13 @@ class EarlyRepaymentEffectTest extends TestCase
             ->set('operationAccountId', $account->id)
             ->call('addOperation')
             ->assertHasNoErrors()
+            ->assertDontSee('График пересчитан: сокращён срок')
+            ->assertDontSee('Пояснение: пересчёт после оплаты')
+            ->assertSee('10,00 €');
+
+        Livewire::actingAs($user)
+            ->test(DebtShow::class, ['debt' => $debt->fresh()])
             ->assertSee('График пересчитан: сокращён срок')
-            ->assertSee('10,00 €')
             ->tap(fn ($page) => $this->assertScheduleNoticeLivesInTooltip($page->html()));
 
         $open = $debt->fresh()->installments()->where('total_cents', '>', 0)->whereNull('paid_transaction_id')->get();
@@ -180,6 +185,11 @@ class EarlyRepaymentEffectTest extends TestCase
             ->set('operationAccountId', $account->id)
             ->call('addOperation')
             ->assertHasNoErrors()
+            ->assertDontSee('График пересчитан: сокращён срок')
+            ->assertDontSee('Пояснение: пересчёт после оплаты');
+
+        Livewire::actingAs($user)
+            ->test(DebtShow::class, ['debt' => $debt->fresh()])
             ->assertSee('График пересчитан: сокращён срок')
             ->tap(fn ($page) => $this->assertScheduleNoticeLivesInTooltip($page->html()));
 
@@ -393,7 +403,8 @@ class EarlyRepaymentEffectTest extends TestCase
             ->assertSee('Сократить срок')
             ->assertSee('По умолчанию сокращается срок, платёж остаётся.')
             ->assertSee('Выбор меняется на карточке долга в форме «Досрочно».')
-            ->assertSee('После такой оплаты на строке плана и на карточке кредита остаётся значок «i».')
+            ->assertSee('После такой оплаты на карточке кредита остаётся значок «i».')
+            ->assertDontSee('После такой оплаты на строке плана и на карточке кредита остаётся значок «i».')
             ->assertDontSee('После такой оплаты план и карточка показывают новый платёж и сколько платежей осталось.');
 
         $this->withHeader('Accept-Language', 'lv')
@@ -401,12 +412,14 @@ class EarlyRepaymentEffectTest extends TestCase
             ->assertSee('Saīsināt termiņu', false)
             ->assertSee('Pēc noklusējuma saīsinās termiņš, maksājums paliek.', false)
             ->assertSee('Pirms termiņa', false)
-            ->assertSee('Pēc šāda maksājuma plāna rindā un kredīta kartītē paliek ikona «i».', false)
+            ->assertSee('Pēc šāda maksājuma kredīta kartītē paliek ikona «i».', false)
+            ->assertDontSee('Pēc šāda maksājuma plāna rindā un kredīta kartītē paliek ikona «i».', false)
             ->assertDontSee('Pēc šāda maksājuma plāns un kartīte rāda jauno maksājumu un cik maksājumu palicis.', false);
 
         $this->withHeader('Accept-Language', 'en')
             ->get('/help')
-            ->assertSee('After such a payment the plan row and the credit card keep the “i” mark.', false)
+            ->assertSee('After such a payment the credit card keeps the “i” mark.', false)
+            ->assertDontSee('After such a payment the plan row and the credit card keep the “i” mark.', false)
             ->assertDontSee('After such a payment the plan and the card show the new payment and how many payments are left.', false);
 
         app()->setLocale('ru');
