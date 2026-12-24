@@ -285,4 +285,22 @@ class HelpTest extends TestCase
             ->assertDontSee('Офлайн начинается, когда нет интернета или сервер не отвечает.', false)
             ->assertDontSee('Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.', false);
     }
+
+    public function test_help_keeps_phone_body_left_aligned_and_clear_of_the_back_to_top_button(): void
+    {
+        $this->get('/help')
+            ->assertOk()
+            ->assertSee('class="help-page space-y-6"', false)
+            ->assertSee('fm-scroll-top', false)
+            ->assertSee('aria-label="Наверх"', false);
+
+        $css = file_get_contents(resource_path('css/app.css'));
+
+        $this->assertNotFalse($css);
+        $this->assertStringContainsString('@media (max-width: 767px)', $css);
+        $this->assertStringContainsString('text-align: left;', $css);
+        $this->assertStringContainsString('padding-inline-end: 3.25rem;', $css);
+        $this->assertStringContainsString('padding-bottom: 4.5rem;', $css);
+        $this->assertMatchesRegularExpression('/@media \(max-width: 767px\) \{[\s\S]*?\.help-page p,[\s\S]*?text-align: left;/', $css);
+    }
 }

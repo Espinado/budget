@@ -516,7 +516,7 @@
     <button
         type="button"
         onclick="window.scrollTo({ top: 0, behavior: 'smooth' })"
-        class="inline-grid place-items-center rounded-full bg-sky-800 text-white shadow-sm"
+        class="fm-scroll-top inline-grid place-items-center rounded-full bg-sky-800 text-white shadow-sm"
         style="position: fixed; right: 1rem; bottom: 1rem; z-index: 40; width: 3rem; height: 3rem; touch-action: manipulation"
         title="{{ __('Наверх') }}"
         aria-label="{{ __('Наверх') }}"

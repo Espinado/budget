@@ -90,6 +90,21 @@ html.dark {
     -webkit-hyphens: auto;
 }
 
+/* Phone Help: left-aligned lines, and room so the last line clears «Наверх». */
+@media (max-width: 767px) {
+    .help-page p,
+    .help-page figcaption {
+        text-align: left;
+        hyphens: manual;
+        -webkit-hyphens: manual;
+    }
+
+    .help-page {
+        padding-inline-end: 3.25rem;
+        padding-bottom: 4.5rem;
+    }
+}
+
 html {
     font-size: 18px;
 }
