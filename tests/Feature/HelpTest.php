@@ -298,7 +298,7 @@ class HelpTest extends TestCase
 
         $this->assertNotFalse($css);
         $this->assertStringContainsString('@media (max-width: 767px)', $css);
-        $this->assertStringContainsString('text-align: left;', $css);
+        $this->assertStringContainsString('.help-page {', $css);
         $this->assertStringContainsString('padding-inline-end: 3.25rem;', $css);
         $this->assertStringContainsString('padding-bottom: 4.5rem;', $css);
         $this->assertMatchesRegularExpression('/@media \(max-width: 767px\) \{[\s\S]*?\.help-page p,[\s\S]*?text-align: left;/', $css);
