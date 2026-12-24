@@ -90,6 +90,15 @@ html.dark {
     -webkit-hyphens: auto;
 }
 
+@media (max-width: 767px) {
+    .contacts-page .help-page p,
+    .contacts-page .help-page figcaption {
+        text-align: left;
+        hyphens: manual;
+        -webkit-hyphens: manual;
+    }
+}
+
 html {
     font-size: 18px;
 }

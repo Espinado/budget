@@ -89,10 +89,31 @@ class ContactsTest extends TestCase
             ->assertSee('Помощь и контакты')
             ->assertSee('Контакты')
             ->assertSee(route('privacy'), false)
+            ->assertSee('План, счета и долги семьи в одном приложении.')
             ->assertDontSee('Скачать')
+            ->assertDontSee('скачивают на компьютер')
+            ->assertDontSee('Поставьте Family Money на компьютер')
             ->assertDontSee('downloads/FamilyMoney-Setup.exe', false)
             ->assertDontSee('id="install-banner"', false)
             ->assertDontSee('Установочный файл для Windows.');
+
+        $this->withHeader('Accept-Language', 'lv')
+            ->get('/')
+            ->assertOk()
+            ->assertSee('Plāns, konti un ģimenes parādi ir vienā lietotnē.', false)
+            ->assertDontSee('lejupielādē', false)
+            ->assertDontSee('Uzstādiet Family Money datorā', false)
+            ->assertDontSee('downloads/FamilyMoney-Setup.exe', false)
+            ->assertDontSee('id="install-banner"', false);
+
+        $this->withHeader('Accept-Language', 'en')
+            ->get('/')
+            ->assertOk()
+            ->assertSee('The family plan, accounts and debts are in one app.', false)
+            ->assertDontSee('download it to a computer', false)
+            ->assertDontSee('Install Family Money on a computer', false)
+            ->assertDontSee('downloads/FamilyMoney-Setup.exe', false)
+            ->assertDontSee('id="install-banner"', false);
     }
 
     public function test_a_guest_can_switch_the_contacts_page_language(): void

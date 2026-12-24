@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
-    <div class="mx-auto max-w-3xl space-y-6 pt-4 sm:pt-8">
+    <div class="contacts-page mx-auto max-w-3xl space-y-6 pt-4 pb-24 sm:pt-8">
         <header>
             <x-back-link :href="route('home')">{{ __('← На главную') }}</x-back-link>
             <h1 class="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{{ __('Помощь и контакты') }}</h1>

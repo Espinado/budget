@@ -6,10 +6,9 @@
             <div class="min-w-0 flex-1" style="flex: 1 1 16rem">
                 <p class="text-base font-medium text-tide">{{ __('Семейный бюджет в евро') }}</p>
                 <h1 class="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{{ __('Видно, на что хватит денег до конца месяца.') }}</h1>
-                <p class="mt-4 text-lg text-stone-700">{{ __('Без таблиц и без спора «куда всё ушло». План, счета и долги семьи в одном приложении. Его скачивают на компьютер и открывают как обычную программу.') }}</p>
+                <p class="mt-4 text-lg text-stone-700">{{ __('Без таблиц и без спора «куда всё ушло». План, счета и долги семьи в одном приложении.') }}</p>
                 <div class="mt-6 flex flex-wrap items-center gap-3">
                     <a href="{{ route('contacts') }}" class="inline-flex rounded-2xl bg-tide px-4 py-3 font-medium text-white hover:bg-tide/90">{{ __('Помощь и контакты') }}</a>
-                    {{-- Для обычного браузера. Установленное приложение само открывает бюджет. Когда приложение будет в Google Play, эту кнопку можно убрать. --}}
                     @auth
                         <a href="{{ route('dashboard') }}" class="inline-flex rounded-2xl bg-white px-4 py-3 font-medium text-ink ring-1 ring-stone-900/10 hover:bg-stone-50">{{ __('К бюджету') }}</a>
                     @else
@@ -60,7 +59,7 @@
 
         <div class="mt-8 rounded-3xl bg-tide px-5 py-6 text-white">
             <h2 class="text-2xl font-semibold tracking-tight">{{ __('Один спокойный экран вместо нескольких таблиц.') }}</h2>
-            <p class="mt-2 text-lg">{{ __('Поставьте Family Money на компьютер. Внутри сразу есть «Зарплата», счета и категории, их потом можно поменять.') }}</p>
+            <p class="mt-2 text-lg">{{ __('Внутри сразу есть «Зарплата», счета и категории, их потом можно поменять.') }}</p>
             <a href="{{ route('contacts') }}" class="mt-5 inline-flex rounded-2xl bg-white px-4 py-3 font-medium text-tide hover:bg-tide-soft">{{ __('Помощь и контакты') }}</a>
         </div>
         <p class="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-base">

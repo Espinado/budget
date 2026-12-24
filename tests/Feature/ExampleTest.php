@@ -15,8 +15,11 @@ class ExampleTest extends TestCase
         $this->get('/')
             ->assertOk()
             ->assertSee('Помощь и контакты')
+            ->assertSee('План, счета и долги семьи в одном приложении.')
             ->assertSee('display-mode: standalone', false)
             ->assertDontSee('Скачать')
+            ->assertDontSee('скачивают на компьютер')
+            ->assertDontSee('Поставьте Family Money на компьютер')
             ->assertDontSee('downloads/FamilyMoney-Setup.exe', false)
             ->assertDontSee('>К бюджету<', false)
             ->assertDontSee('id="install-banner"', false);
