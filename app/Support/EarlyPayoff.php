@@ -247,6 +247,11 @@ final class EarlyPayoff
         return __('График пересчитан:').' '.$mode.'. '.__('Платёж').' '.money($payment).'. '.__('Осталось').' '.$months.' '.$this->paymentWord($months).$tail.'.';
     }
 
+    public function isScheduleNotice(?string $notice): bool
+    {
+        return is_string($notice) && str_starts_with($notice, __('График пересчитан:'));
+    }
+
     private function paymentWord(int $count): string
     {
         $mod10 = $count % 10;
