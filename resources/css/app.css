@@ -90,6 +90,22 @@ html.dark {
     -webkit-hyphens: auto;
 }
 
+/* Help keeps the last line clear of the fixed «Наверх» button. */
+.help-page {
+    padding-inline-end: 3.25rem;
+    padding-bottom: 4.5rem;
+}
+
+/* Phone Help: left-aligned lines, with normal word spacing. */
+@media (max-width: 767px) {
+    .help-page p,
+    .help-page figcaption {
+        text-align: left;
+        hyphens: manual;
+        -webkit-hyphens: manual;
+    }
+}
+
 html {
     font-size: 18px;
 }
