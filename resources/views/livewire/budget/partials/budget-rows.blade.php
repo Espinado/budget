@@ -128,7 +128,7 @@
             $matchedChild = $kids->first(fn ($kid) => mb_strtolower($kid->category->name) === mb_strtolower($line->title));
             $creditPlan = \App\Services\Budget\Solvency::tracksCreditPlan($group->category);
             $creditPay = $monthCurrent && $received === 0 && (int) $line->amount_cents > 0 && $creditPlan;
-            $draftRecord = $kind === 'expense' && ! $creditPlan;
+            $draftRecord = $monthCurrent && $kind === 'expense' && ! $creditPlan;
         @endphp
         <tr wire:key="line-{{ $line->id }}" class="{{ $single ? 'budget-parent' : 'budget-nested' }} {{ $single ? $rowTone($group->planned, $group->actual) : $rowTone($line->amount_cents, $received) }}" @if (! $single) data-offline-under="{{ $group->category->id }}" @if (! $open) hidden @endif @endif @if ($kind === 'expense' && $single) id="plan-expense-{{ $group->category->id }}" data-plan-expense="{{ $group->category->id }}" @endif>
             <td colspan="6" class="px-3 py-3 {{ $single ? '' : 'pl-12' }}">

@@ -1,5 +1,5 @@
-const VERSION = 'family-money-19';
-const CACHE = 'family-money-budget-19';
+const VERSION = 'family-money-20';
+const CACHE = 'family-money-budget-20';
 const SHELL = [
     '/offline-budget.js',
     '/site-reachable.js',

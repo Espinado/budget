@@ -6,15 +6,18 @@ use App\Enums\AccountRole;
 use App\Enums\CashflowType;
 use App\Enums\DebtDirection;
 use App\Enums\DebtKind;
+use App\Livewire\Budget\Dashboard;
 use App\Models\Account;
 use App\Models\Category;
 use App\Models\Debt;
 use App\Models\DebtInstallment;
 use App\Models\Household;
+use App\Models\Transaction;
 use App\Models\User;
 use App\Services\Budget\PeriodGenerator;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class OfflinePlanSnapshotTest extends TestCase
@@ -109,6 +112,50 @@ class OfflinePlanSnapshotTest extends TestCase
 
         $this->assertSame($before - 500, (int) $cash->fresh()->balance_cents);
         $this->assertSame(500, (int) $line->fresh()->recordedCents());
+    }
+
+    public function test_offline_draft_remainder_follows_recorded_expenses_on_the_line(): void
+    {
+        [$user, $household, $food, $cash] = $this->family();
+        $period = app(PeriodGenerator::class)->periodFor($household, CarbonImmutable::now($household->timezone));
+        $line = app(PeriodGenerator::class)->addPlanLine($period, $food, 'Рынок', 2_000);
+        Transaction::query()->create([
+            'household_id' => $household->id,
+            'period_id' => $period->id,
+            'category_id' => $food->id,
+            'plan_line_id' => $line->id,
+            'account_id' => $cash->id,
+            'type' => CashflowType::Expense,
+            'amount_cents' => 700,
+            'occurred_on' => '2026-10-18',
+            'created_by' => $user->id,
+        ]);
+
+        $html = $this->actingAs($user)->get('/budget')->assertOk()->getContent();
+        preg_match('/id="budget-offline-catalog">(.*?)<\/script>/s', $html, $match);
+        $catalog = json_decode($match[1], true, 512, JSON_THROW_ON_ERROR);
+        $draft = collect($catalog['lines'])->firstWhere('id', $line->id);
+
+        $this->assertNotNull($draft);
+        $this->assertSame('13,00', $draft['remaining']);
+        $this->assertSame(0, (int) $line->fresh()->fulfilled_cents);
+    }
+
+    public function test_a_future_ordinary_line_keeps_record_visible_without_an_offline_draft(): void
+    {
+        [$user, $household, $food] = $this->family();
+        $current = app(PeriodGenerator::class)->periodFor($household, CarbonImmutable::now($household->timezone));
+        $next = app(PeriodGenerator::class)->periodAfter($current);
+        $futureLine = app(PeriodGenerator::class)->addPlanLine($next, $food, 'Яблоки', 1_500);
+
+        $html = Livewire::actingAs($user)
+            ->test(Dashboard::class)
+            ->call('next')
+            ->html();
+
+        $this->assertStringContainsString('wire:click="toggleDetail('.$futureLine->id.')"', $html);
+        $this->assertStringContainsString('Записать', $html);
+        $this->assertDoesNotMatchRegularExpression('/data-offline-draft-line="'.$futureLine->id.'"/', $html);
     }
 
     /**

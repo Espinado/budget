@@ -52,7 +52,7 @@ class SiteReachableTest extends TestCase
         $this->assertStringContainsString("cache: 'no-store'", $reachable);
         $this->assertStringContainsString("url.pathname === '/app-version'", $worker);
         $this->assertStringContainsString("'/site-reachable.js'", $worker);
-        $this->assertStringContainsString('family-money-19', $worker);
+        $this->assertStringContainsString('family-money-20', $worker);
         $this->assertStringContainsString('gatewayUnavailable', $reachable);
         $this->assertStringContainsString('markServerUnreachable', $drafts);
         $this->assertStringContainsString('interceptRequest', $drafts);

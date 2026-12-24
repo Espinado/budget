@@ -105,7 +105,7 @@ class BudgetOfflineCatalog
                     'id' => (int) $line->id,
                     'category_id' => (int) $line->category_id,
                     'title' => (string) $line->title,
-                    'remaining' => Money::toInput($line->outstandingCents()),
+                    'remaining' => Money::toInput($line->unpaidCents()),
                 ])->values()->all(),
             'labels' => [
                 'offline' => __('Офлайн. Остаток будет пересчитан, когда снова будет связь с сервером.'),
