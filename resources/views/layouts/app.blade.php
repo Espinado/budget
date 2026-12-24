@@ -236,7 +236,7 @@
                 </div>
                 <div class="fm-header-tools">
                     <a
-                        href="{{ route('help') }}"
+                        href="{{ request()->routeIs('home') ? '#start' : route('help') }}"
                         id="fm-header-help"
                         title="{{ __('Помощь') }}"
                         aria-label="{{ __('Помощь') }}"
