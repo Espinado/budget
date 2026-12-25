@@ -22,12 +22,12 @@ class SiteReachableTest extends TestCase
         $page = $this->actingAs($user)->get('/budget');
 
         $page->assertOk()
-            ->assertSee('src="/site-reachable.js"', false)
-            ->assertSee('src="/offline-budget.js"', false);
+            ->assertSee('src="/site-reachable.js?v=family-money-23"', false)
+            ->assertSee('src="/offline-budget.js?v=family-money-23"', false);
 
         $html = $page->getContent();
-        $reachableAt = strpos($html, 'src="/site-reachable.js"');
-        $draftsAt = strpos($html, 'src="/offline-budget.js"');
+        $reachableAt = strpos($html, 'src="/site-reachable.js?v=family-money-23"');
+        $draftsAt = strpos($html, 'src="/offline-budget.js?v=family-money-23"');
 
         $this->assertNotFalse($reachableAt);
         $this->assertNotFalse($draftsAt);
@@ -41,20 +41,22 @@ class SiteReachableTest extends TestCase
         $worker = (string) file_get_contents(public_path('sw.js'));
 
         $this->assertStringContainsString('FamilyMoneySiteReachable', $drafts);
-        $this->assertStringContainsString('confirmProgramOnline()', $drafts);
+        $this->assertStringContainsString('confirmProgramOnline(', $drafts);
         $this->assertStringContainsString('let programOnline = false;', $drafts);
         $this->assertStringNotContainsString('let programOnline = navigator.onLine !== false;', $drafts);
         $this->assertStringContainsString("if (!reachabilityReady) {\n            return false;\n        }", $drafts);
-        $this->assertStringContainsString('return (browserOffline() && !wakeRetrying) || !reachabilityReady || !programOnline;', $drafts);
+        $this->assertStringContainsString('return !reachabilityReady || !programOnline;', $drafts);
         $this->assertStringContainsString('refreshReachability(true, true);', $drafts);
         $this->assertStringContainsString("window.addEventListener('pageshow'", $drafts);
         $this->assertStringContainsString('snapshotLocked()', $drafts);
         $this->assertStringNotContainsString("if (browserOffline()) {\n        programOnline = false;\n        reachabilityReady = true;\n        applyReachability();\n    }", $drafts);
         $this->assertStringContainsString("const PROBE_PATH = '/app-version';", $reachable);
         $this->assertStringContainsString("cache: 'no-store'", $reachable);
+        $this->assertStringNotContainsString("if (browserOffline(opts.navigator)) {\n            return false;\n        }", $reachable);
         $this->assertStringContainsString("url.pathname === '/app-version'", $worker);
         $this->assertStringContainsString("'/site-reachable.js'", $worker);
-        $this->assertStringContainsString('family-money-22', $worker);
+        $this->assertStringContainsString('family-money-23', $worker);
+        $this->assertStringContainsString("cache: 'no-store'", $worker);
         $this->assertStringContainsString('gatewayUnavailable', $reachable);
         $this->assertStringContainsString('markServerUnreachable', $drafts);
         $this->assertStringContainsString('interceptRequest', $drafts);

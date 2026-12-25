@@ -60,10 +60,7 @@
     async function programOnline(options) {
         const opts = options || {};
 
-        if (browserOffline(opts.navigator)) {
-            return false;
-        }
-
+        // navigator.onLine can stay false while the site still answers.
         return probe(opts.fetch, opts.timeoutMs);
     }
 

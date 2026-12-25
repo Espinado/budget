@@ -44,19 +44,7 @@
     let reachabilityReady = false;
     let wakeRetrying = false;
 
-    function browserOffline() {
-        if (reachability) {
-            return reachability.browserOffline();
-        }
-
-        return navigator.onLine === false;
-    }
-
     function offline() {
-        if (browserOffline() && !wakeRetrying) {
-            return true;
-        }
-
         if (!reachabilityReady) {
             return false;
         }
@@ -65,7 +53,7 @@
     }
 
     function mutationsBlocked() {
-        return (browserOffline() && !wakeRetrying) || !reachabilityReady || !programOnline;
+        return !reachabilityReady || !programOnline;
     }
 
     function gatewayUnavailable(status) {
@@ -124,26 +112,6 @@
 
         try {
             for (let attempt = 1; attempt <= attempts; attempt += 1) {
-                if (browserOffline()) {
-                    if (attempt < attempts) {
-                        await delay(WAKE_RETRY_MS);
-
-                        if (seq !== reachabilitySeq) {
-                            return programOnline;
-                        }
-
-                        continue;
-                    }
-
-                    if (seq !== reachabilitySeq) {
-                        return programOnline;
-                    }
-
-                    programOnline = false;
-
-                    return false;
-                }
-
                 if (!reachability) {
                     programOnline = navigator.onLine !== false;
 
@@ -186,7 +154,7 @@
     }
 
     function snapshotLocked() {
-        if (reachabilityReady && programOnline && !browserOffline()) {
+        if (reachabilityReady && programOnline) {
             return false;
         }
 
@@ -444,7 +412,7 @@
     async function refreshReachability(sendWaitingDrafts, retryWake) {
         const run = (async () => {
             const ready = reachabilityReady;
-            const wasOnline = ready && programOnline && !browserOffline();
+            const wasOnline = ready && programOnline;
             const online = await confirmProgramOnline(Boolean(retryWake));
 
             reachabilityReady = true;
@@ -475,7 +443,7 @@
             await refreshReachability(false);
         }
 
-        return programOnline && !browserOffline();
+        return programOnline;
     }
 
     function servedFromCache() {
@@ -1263,7 +1231,7 @@
 
         const pendingKind = draftKindFromAction(action);
 
-        if (wakeRetrying || (!reachabilityReady && !browserOffline())) {
+        if (wakeRetrying || !reachabilityReady) {
             waitForReachability().then((online) => {
                 if (online) {
                     replayMutationClick = true;
@@ -1293,10 +1261,7 @@
         refreshReachability(true, true);
     });
     window.addEventListener('offline', () => {
-        reachabilitySeq += 1;
-        wakeRetrying = false;
-        programOnline = false;
-        applyReachability();
+        refreshReachability(true, true);
     });
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState !== 'visible') {
