@@ -45,14 +45,16 @@ class SiteReachableTest extends TestCase
         $this->assertStringContainsString('let programOnline = false;', $drafts);
         $this->assertStringNotContainsString('let programOnline = navigator.onLine !== false;', $drafts);
         $this->assertStringContainsString("if (!reachabilityReady) {\n            return false;\n        }", $drafts);
-        $this->assertStringContainsString('return browserOffline() || !reachabilityReady || !programOnline;', $drafts);
-        $this->assertStringContainsString("if (browserOffline()) {\n        programOnline = false;\n        reachabilityReady = true;\n        applyReachability();\n    }", $drafts);
-        $this->assertStringNotContainsString("applyReachability();\n    refreshReachability(true);", $drafts);
+        $this->assertStringContainsString('return (browserOffline() && !wakeRetrying) || !reachabilityReady || !programOnline;', $drafts);
+        $this->assertStringContainsString('refreshReachability(true, true);', $drafts);
+        $this->assertStringContainsString("window.addEventListener('pageshow'", $drafts);
+        $this->assertStringContainsString('snapshotLocked()', $drafts);
+        $this->assertStringNotContainsString("if (browserOffline()) {\n        programOnline = false;\n        reachabilityReady = true;\n        applyReachability();\n    }", $drafts);
         $this->assertStringContainsString("const PROBE_PATH = '/app-version';", $reachable);
         $this->assertStringContainsString("cache: 'no-store'", $reachable);
         $this->assertStringContainsString("url.pathname === '/app-version'", $worker);
         $this->assertStringContainsString("'/site-reachable.js'", $worker);
-        $this->assertStringContainsString('family-money-21', $worker);
+        $this->assertStringContainsString('family-money-22', $worker);
         $this->assertStringContainsString('gatewayUnavailable', $reachable);
         $this->assertStringContainsString('markServerUnreachable', $drafts);
         $this->assertStringContainsString('interceptRequest', $drafts);
@@ -92,5 +94,14 @@ class SiteReachableTest extends TestCase
 
         $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput().$process->getOutput());
         $this->assertSame("offline-budget snapshot check passed\n", $process->getOutput());
+    }
+
+    public function test_a_wake_cache_restore_returns_online_after_the_site_answers(): void
+    {
+        $process = new Process(['node', base_path('tests/js/offline-budget-wake-check.mjs')], base_path());
+        $process->run();
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput().$process->getOutput());
+        $this->assertSame("offline-budget wake check passed\n", $process->getOutput());
     }
 }

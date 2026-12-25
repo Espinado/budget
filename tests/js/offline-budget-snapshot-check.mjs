@@ -396,6 +396,8 @@ function createHarness() {
 
 const harness = createHarness();
 
+await new Promise((resolve) => setTimeout(resolve, 1000));
+
 assert(harness.note.hidden === false, 'offline snapshot note is visible');
 assert(harness.note.textContent === 'offline-note', 'offline note keeps the original sentence');
 assert(!harness.note.textContent.includes('snapshot-time'), 'offline note does not add the snapshot time');
