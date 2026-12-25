@@ -37,9 +37,12 @@
     }
 
     const reachability = window.FamilyMoneySiteReachable;
+    const WAKE_ATTEMPTS = 3;
+    const WAKE_RETRY_MS = 400;
     let programOnline = false;
     let reachabilitySeq = 0;
     let reachabilityReady = false;
+    let wakeRetrying = false;
 
     function browserOffline() {
         if (reachability) {
@@ -50,7 +53,7 @@
     }
 
     function offline() {
-        if (browserOffline()) {
+        if (browserOffline() && !wakeRetrying) {
             return true;
         }
 
@@ -62,7 +65,7 @@
     }
 
     function mutationsBlocked() {
-        return browserOffline() || !reachabilityReady || !programOnline;
+        return (browserOffline() && !wakeRetrying) || !reachabilityReady || !programOnline;
     }
 
     function gatewayUnavailable(status) {
@@ -107,34 +110,91 @@
         });
     }
 
-    async function confirmProgramOnline() {
-        const seq = ++reachabilitySeq;
+    function delay(ms) {
+        return new Promise((resolve) => {
+            window.setTimeout(resolve, ms);
+        });
+    }
 
-        if (browserOffline()) {
+    async function confirmProgramOnline(retryWake) {
+        const seq = ++reachabilitySeq;
+        const attempts = retryWake ? WAKE_ATTEMPTS : 1;
+
+        wakeRetrying = Boolean(retryWake);
+
+        try {
+            for (let attempt = 1; attempt <= attempts; attempt += 1) {
+                if (browserOffline()) {
+                    if (attempt < attempts) {
+                        await delay(WAKE_RETRY_MS);
+
+                        if (seq !== reachabilitySeq) {
+                            return programOnline;
+                        }
+
+                        continue;
+                    }
+
+                    if (seq !== reachabilitySeq) {
+                        return programOnline;
+                    }
+
+                    programOnline = false;
+
+                    return false;
+                }
+
+                if (!reachability) {
+                    programOnline = navigator.onLine !== false;
+
+                    return programOnline;
+                }
+
+                const online = await reachability.programOnline();
+
+                if (seq !== reachabilitySeq) {
+                    return programOnline;
+                }
+
+                if (online) {
+                    programOnline = true;
+
+                    return true;
+                }
+
+                if (attempt < attempts) {
+                    await delay(WAKE_RETRY_MS);
+
+                    if (seq !== reachabilitySeq) {
+                        return programOnline;
+                    }
+                }
+            }
+
+            if (seq !== reachabilitySeq) {
+                return programOnline;
+            }
+
             programOnline = false;
 
             return false;
+        } finally {
+            if (seq === reachabilitySeq) {
+                wakeRetrying = false;
+            }
+        }
+    }
+
+    function snapshotLocked() {
+        if (reachabilityReady && programOnline && !browserOffline()) {
+            return false;
         }
 
-        if (!reachability) {
-            programOnline = navigator.onLine !== false;
-
-            return programOnline;
-        }
-
-        const online = await reachability.programOnline();
-
-        if (seq !== reachabilitySeq) {
-            return programOnline;
-        }
-
-        programOnline = online;
-
-        return programOnline;
+        return servedFromCache();
     }
 
     function viewingSnapshot() {
-        return offline() || servedFromCache();
+        return offline() || snapshotLocked();
     }
 
     function catalogLine(lineId) {
@@ -381,11 +441,11 @@
     let pendingReachability = null;
     let replayMutationClick = false;
 
-    async function refreshReachability(sendWaitingDrafts) {
+    async function refreshReachability(sendWaitingDrafts, retryWake) {
         const run = (async () => {
             const ready = reachabilityReady;
             const wasOnline = ready && programOnline && !browserOffline();
-            const online = await confirmProgramOnline();
+            const online = await confirmProgramOnline(Boolean(retryWake));
 
             reachabilityReady = true;
             applyReachability();
@@ -426,7 +486,7 @@
 
     function showNote() {
         const note = document.getElementById('budget-snapshot-note');
-        const offlineNow = offline() || servedFromCache();
+        const offlineNow = offline() || snapshotLocked();
 
         if (note) {
             note.hidden = !offlineNow;
@@ -1203,7 +1263,7 @@
 
         const pendingKind = draftKindFromAction(action);
 
-        if (!reachabilityReady && !browserOffline()) {
+        if (wakeRetrying || (!reachabilityReady && !browserOffline())) {
             waitForReachability().then((online) => {
                 if (online) {
                     replayMutationClick = true;
@@ -1230,10 +1290,11 @@
     watchLivewireRequests();
 
     window.addEventListener('online', () => {
-        refreshReachability(true);
+        refreshReachability(true, true);
     });
     window.addEventListener('offline', () => {
         reachabilitySeq += 1;
+        wakeRetrying = false;
         programOnline = false;
         applyReachability();
     });
@@ -1242,7 +1303,10 @@
             return;
         }
 
-        refreshReachability(true);
+        refreshReachability(true, true);
+    });
+    window.addEventListener('pageshow', () => {
+        refreshReachability(true, true);
     });
     window.setInterval(() => {
         if (document.hidden) {
@@ -1252,13 +1316,7 @@
         refreshReachability(true);
     }, 10000);
 
-    if (browserOffline()) {
-        programOnline = false;
-        reachabilityReady = true;
-        applyReachability();
-    }
-
-    refreshReachability(true);
+    refreshReachability(true, true);
 
     window.FamilyMoneyOfflineDrafts = {
         send: sendDrafts,

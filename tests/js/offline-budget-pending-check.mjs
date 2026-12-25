@@ -209,9 +209,18 @@ function createHarness(probe) {
 }
 
 let resolveProbe;
-const pendingProbe = () => new Promise((resolve) => {
-    resolveProbe = resolve;
-});
+let pendingCalls = 0;
+const pendingProbe = () => {
+    pendingCalls += 1;
+
+    if (pendingCalls === 1) {
+        return new Promise((resolve) => {
+            resolveProbe = resolve;
+        });
+    }
+
+    return Promise.resolve(false);
+};
 
 const pending = createHarness(pendingProbe);
 
@@ -227,7 +236,7 @@ assert(pending.note.hidden === true, 'pending probe: expense tap must not show t
 resolveProbe(false);
 await Promise.resolve();
 await Promise.resolve();
-await new Promise((resolve) => setTimeout(resolve, 0));
+await new Promise((resolve) => setTimeout(resolve, 1000));
 
 assert(pending.form.hidden === false, 'failed probe: expense tap must open the offline draft form');
 assert(pending.note.hidden === false, 'failed probe: offline note may appear after the site does not answer');
