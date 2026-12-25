@@ -213,10 +213,21 @@ const briefOffline = createHarness({
 });
 await wait(50);
 assert(briefOffline.note.hidden === true, 'brief navigator.onLine false: offline note stays hidden while wake retries');
+assert(briefOffline.pay.disabled === false, 'brief navigator.onLine false: successful probe keeps a server action available');
 briefOffline.navigator.onLine = true;
 await wait(500);
 assert(briefOffline.note.hidden === true, 'brief navigator.onLine false: later successful probe keeps the plan online');
 assert(briefOffline.pay.disabled === false, 'brief navigator.onLine false: server action stays available after the retry');
+
+const stuckFlag = createHarness({
+    transferSize: 1200,
+    onLine: false,
+    probe: async () => true,
+});
+await wait(50);
+assert(stuckFlag.note.hidden === true, 'stuck navigator.onLine false: successful probe hides the offline note');
+assert(stuckFlag.pay.disabled === false, 'stuck navigator.onLine false: successful probe unlocks a server action');
+assert(stuckFlag.probeCalls() >= 1, 'stuck navigator.onLine false: the site is probed even when the flag stays false');
 
 let failThenSucceed = 0;
 const retried = createHarness({

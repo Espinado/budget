@@ -1,5 +1,5 @@
-const VERSION = 'family-money-22';
-const CACHE = 'family-money-budget-22';
+const VERSION = 'family-money-23';
+const CACHE = 'family-money-budget-23';
 const SHELL = [
     '/offline-budget.js',
     '/site-reachable.js',
@@ -159,7 +159,7 @@ function offlinePage() {
 
 async function shellFile(request) {
     try {
-        const fresh = await fetch(request);
+        const fresh = await fetch(request, { cache: 'no-store' });
 
         if (fresh.ok) {
             const cache = await caches.open(CACHE);

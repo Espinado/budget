@@ -30,17 +30,28 @@ function assert(condition, message) {
     }
 }
 
-const offlineFetch = async () => {
-    throw new Error('fetch should not run when the browser is offline');
-};
-
+let offlineProbeCalls = 0;
 const browserOffline = loadChecker({
     navigator: { onLine: false },
-    fetch: offlineFetch,
+    fetch: async () => {
+        offlineProbeCalls += 1;
+
+        return { ok: true, status: 200 };
+    },
 });
 
 assert(browserOffline.browserOffline() === true, 'browser offline: navigator.onLine false must count as offline');
-assert(await browserOffline.programOnline() === false, 'browser offline: program online must be false without a request');
+assert(await browserOffline.programOnline() === true, 'browser offline: a successful site probe still means the program is online');
+assert(offlineProbeCalls === 1, 'browser offline: the site must still be probed');
+
+const browserOfflineFailed = loadChecker({
+    navigator: { onLine: false },
+    fetch: async () => {
+        throw new TypeError('Failed to fetch');
+    },
+});
+
+assert(await browserOfflineFailed.programOnline() === false, 'browser offline: a failed site probe means the program is offline');
 
 let failedCalls = 0;
 const requestFailed = loadChecker({

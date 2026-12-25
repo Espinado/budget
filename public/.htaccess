@@ -40,7 +40,7 @@
 </IfModule>
 
 <IfModule mod_headers.c>
-    <FilesMatch "^(sw\.js|pwa\.js|manifest\.webmanifest)$">
+    <FilesMatch "^(sw\.js|pwa\.js|manifest\.webmanifest|offline-budget\.js|site-reachable\.js)$">
         Header set Cache-Control "no-cache, no-store, must-revalidate"
     </FilesMatch>
 </IfModule>
