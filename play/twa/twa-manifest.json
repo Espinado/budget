@@ -14,7 +14,7 @@
   "enableNotifications": false,
   "startUrl": "/budget",
   "iconUrl": "https://budget.arguss.lv/icons/family-money-512.png",
-  "maskableIconUrl": "https://budget.arguss.lv/icons/family-money-512.png",
+  "maskableIconUrl": "/icons/family-money-maskable-512.png",
   "splashScreenFadeOutDuration": 300,
   "signingKey": {
     "path": "../keys/upload.keystore",
