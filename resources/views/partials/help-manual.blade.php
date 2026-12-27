@@ -70,7 +70,7 @@
             <h2 class="text-lg font-medium">{{ __('Навигация') }}</h2>
             <div class="help-wrap mt-3 md:flow-root">
                 <figure class="help-shot mb-3 w-full max-w-sm md:float-left md:mr-5 md:mb-4">
-                    <img src="{{ asset('images/help/header.jpg') }}?v=7" alt="{{ __('Шапка на телефоне в одну строку: логотип и полное название Family Money, справа знак вопроса, флаг с коротким кодом языка и значок темы.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img src="{{ asset('images/help/header.jpg') }}?v=8" alt="{{ __('Шапка на телефоне в одну строку: логотип и полное название Family Money, справа знак вопроса, флаг с коротким кодом языка и значок темы.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Знак вопроса в шапке открывает эту помощь.') }}</figcaption>
                 </figure>
                 <div class="space-y-3 text-lg text-stone-700">
@@ -86,7 +86,7 @@
             <h2 class="text-lg font-medium">{{ __('Вход') }}</h2>
             <div class="help-wrap mt-3 md:flow-root">
                 <figure class="help-shot mb-3 w-full max-w-sm md:float-left md:mr-5 md:mb-4">
-                    <img src="{{ asset('images/help/login.jpg') }}" alt="{{ __('Форма входа: почта, пароль, запомнить меня, забыли пароль, войти.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img src="{{ asset('images/help/login.jpg') }}?v=2" alt="{{ __('Форма входа: почта, пароль, запомнить меня, забыли пароль, войти.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Страница входа.') }}</figcaption>
                 </figure>
                 <div class="space-y-3 text-lg text-stone-700">
@@ -450,7 +450,7 @@
             <h2 class="text-lg font-medium">{{ __('Хранение конфиденциальной информации') }}</h2>
             <div class="help-wrap mt-3 md:flow-root">
                 <figure class="help-shot mb-3 w-full max-w-sm md:float-left md:mr-5 md:mb-4">
-                    <img src="{{ asset('images/help/vault-gate.jpg') }}" alt="{{ __('Вход в раздел хранения конфиденциальной информации: поле пароля аккаунта и кнопка Открыть.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img src="{{ asset('images/help/vault-gate.jpg') }}?v=2" alt="{{ __('Вход в раздел хранения конфиденциальной информации: поле пароля аккаунта и кнопка Открыть.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Пароль аккаунта. Запомнить нельзя.') }}</figcaption>
                 </figure>
                 <div class="space-y-3 text-lg text-stone-700">
@@ -461,15 +461,15 @@
             </div>
             <div class="help-shots mt-4 clear-both grid grid-cols-1 items-start gap-4 md:grid-cols-2">
                 <figure class="w-full max-w-sm">
-                    <img src="{{ asset('images/help/vault-groups.jpg') }}" alt="{{ __('Список разделов: Банковские коды и кнопка Новый раздел.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img src="{{ asset('images/help/vault-groups.jpg') }}?v=2" alt="{{ __('Список разделов: Банковские коды и кнопка Новый раздел.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Разделы. Можно создать новый или открыть существующий.') }}</figcaption>
                 </figure>
                 <figure class="w-full max-w-sm">
-                    <img src="{{ asset('images/help/vault-codes.jpg') }}" alt="{{ __('Коды в разделе Банковские коды: pin1 и интернет-банк закрыты точками, глаз, изменить и удалить.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img src="{{ asset('images/help/vault-codes.jpg') }}?v=2" alt="{{ __('Коды в разделе Банковские коды: pin1 и интернет-банк закрыты точками, глаз, изменить и удалить.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Код закрыт точками. Глаз показывает его.') }}</figcaption>
                 </figure>
                 <figure class="w-full max-w-sm">
-                    <img src="{{ asset('images/help/vault-delete.jpg') }}" alt="{{ __('Удаление кода: запрос пароля аккаунта, кнопки Удалить и Отмена.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img src="{{ asset('images/help/vault-delete.jpg') }}?v=2" alt="{{ __('Удаление кода: запрос пароля аккаунта, кнопки Удалить и Отмена.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Удаление снова спрашивает пароль.') }}</figcaption>
                 </figure>
             </div>

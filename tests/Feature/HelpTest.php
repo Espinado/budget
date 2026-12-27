@@ -156,7 +156,7 @@ class HelpTest extends TestCase
             ->assertSee('слева логотип и полное название Family Money')
             ->assertSee('на закрытой кнопке языка видны флаг и короткий код')
             ->assertSee('Когда список открыт, в нём полные названия')
-            ->assertSee('images/help/header.jpg?v=7', false)
+            ->assertSee('images/help/header.jpg?v=8', false)
             ->assertSee('В «Ещё» помощь тоже остаётся')
             ->assertSee('вкладка «Категории»')
             ->assertSee('вкладка «Счета»')
