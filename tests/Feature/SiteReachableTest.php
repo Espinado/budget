@@ -22,12 +22,12 @@ class SiteReachableTest extends TestCase
         $page = $this->actingAs($user)->get('/budget');
 
         $page->assertOk()
-            ->assertSee('src="/site-reachable.js?v=family-money-23"', false)
-            ->assertSee('src="/offline-budget.js?v=family-money-23"', false);
+            ->assertSee('src="/site-reachable.js?v=family-money-24"', false)
+            ->assertSee('src="/offline-budget.js?v=family-money-24"', false);
 
         $html = $page->getContent();
-        $reachableAt = strpos($html, 'src="/site-reachable.js?v=family-money-23"');
-        $draftsAt = strpos($html, 'src="/offline-budget.js?v=family-money-23"');
+        $reachableAt = strpos($html, 'src="/site-reachable.js?v=family-money-24"');
+        $draftsAt = strpos($html, 'src="/offline-budget.js?v=family-money-24"');
 
         $this->assertNotFalse($reachableAt);
         $this->assertNotFalse($draftsAt);
@@ -55,7 +55,7 @@ class SiteReachableTest extends TestCase
         $this->assertStringNotContainsString("if (browserOffline(opts.navigator)) {\n            return false;\n        }", $reachable);
         $this->assertStringContainsString("url.pathname === '/app-version'", $worker);
         $this->assertStringContainsString("'/site-reachable.js'", $worker);
-        $this->assertStringContainsString('family-money-23', $worker);
+        $this->assertStringContainsString('family-money-24', $worker);
         $this->assertStringContainsString("cache: 'no-store'", $worker);
         $this->assertStringContainsString('gatewayUnavailable', $reachable);
         $this->assertStringContainsString('markServerUnreachable', $drafts);
