@@ -155,9 +155,60 @@ class PlanCreditPaymentDisplayTest extends TestCase
         $this->assertSame($usual - 1_000, $line->fresh()->installment->outstandingCents());
     }
 
+    public function test_a_later_credit_payment_is_listed_under_the_credit_that_was_paid(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-31 12:00:00', 'Europe/Riga'));
+        [$user, $household, $category, $account] = $this->household();
+        $creditea = $this->credit($household, $category, 'Creditea', '2026-12-12', 5_312, '2027-01-12', 11_169);
+        $this->credit($household, $category, 'Inbank', '2026-12-15', 15_403, '2027-01-15', 15_403);
+        $sms = $this->credit($household, $category, 'SMScredit', '2026-12-27', 7_032, '2027-01-27', 7_032);
+        $decemberLine = $creditea->installments()->where('sequence', 1)->firstOrFail()->planLine;
+        $smsLine = $sms->installments()->where('sequence', 1)->firstOrFail()->planLine;
+        $januaryLine = $creditea->installments()->where('sequence', 2)->firstOrFail()->planLine;
+
+        Livewire::actingAs($user)
+            ->test(DebtShow::class, ['debt' => $creditea])
+            ->call('startPay')
+            ->set('payAccountId', $account->id)
+            ->call('payLine')
+            ->assertHasNoErrors();
+
+        $this->earlyPay($user, $creditea->fresh(), $account, '33,44');
+
+        $payment = Transaction::query()->where('plan_line_id', $januaryLine->id)->firstOrFail();
+        $december = app(PeriodGenerator::class)->periodFor($household, CarbonImmutable::parse('2026-12-31'));
+
+        $page = Livewire::actingAs($user)
+            ->withQueryParams(['period' => $december->id])
+            ->test(Dashboard::class)
+            ->call('toggleCategory', $category->id)
+            ->assertSee('Creditea')
+            ->assertSee('SMScredit')
+            ->assertSee('31/12/2026')
+            ->assertSee(Money::format(3_344));
+
+        $html = $page->html();
+        $crediteaAt = strpos($html, 'wire:key="line-'.$decemberLine->id.'"');
+        $paymentAt = strpos($html, 'wire:key="deal-'.$payment->id.'"');
+        $smsAt = strpos($html, 'wire:key="line-'.$smsLine->id.'"');
+
+        $this->assertNotFalse($crediteaAt);
+        $this->assertNotFalse($paymentAt);
+        $this->assertNotFalse($smsAt);
+        $this->assertTrue($crediteaAt < $paymentAt);
+        $this->assertTrue($paymentAt < $smsAt);
+        $this->assertStringContainsString(
+            $this->rowRatio(Money::format(5_312), Money::format(5_312)),
+            $html,
+        );
+        $this->assertSame(1, Transaction::query()->where('plan_line_id', $januaryLine->id)->count());
+        $this->assertSame((int) $creditea->id, (int) $januaryLine->fresh()->installment->debt_id);
+        $this->assertSame(0, Transaction::query()->where('plan_line_id', $smsLine->id)->where('amount_cents', 3_344)->count());
+    }
+
     public function test_help_says_a_credit_payment_is_named_on_the_month_it_was_recorded(): void
     {
-        $sentence = 'Платёж по кредиту из раздела долгов виден на плане того месяца, в котором его записали: название кредита, дата и сумма.';
+        $sentence = 'Платёж по кредиту из раздела долгов виден под этим кредитом на плане того месяца, в котором его записали: название кредита, дата и сумма.';
 
         $this->get('/help')
             ->assertOk()
@@ -171,12 +222,12 @@ class PlanCreditPaymentDisplayTest extends TestCase
         $this->withHeader('Accept-Language', 'lv')
             ->get('/help')
             ->assertOk()
-            ->assertSee('Kredīta maksājums no parādu sadaļas ir redzams tā mēneša plānā, kurā tas ierakstīts: kredīta nosaukums, datums un summa.', false);
+            ->assertSee('Kredīta maksājums no parādu sadaļas ir redzams zem šī kredīta tā mēneša plānā, kurā tas ierakstīts: kredīta nosaukums, datums un summa.', false);
 
         $this->withHeader('Accept-Language', 'en')
             ->get('/contacts')
             ->assertOk()
-            ->assertSee('A credit payment from the debts section is shown on the plan of the month where it was recorded: the credit name, the date and the amount.', false);
+            ->assertSee('A credit payment from the debts section is shown under that credit on the plan of the month where it was recorded: the credit name, the date and the amount.', false);
 
         app()->setLocale('ru');
     }
@@ -248,6 +299,31 @@ class PlanCreditPaymentDisplayTest extends TestCase
         );
 
         return [$user, $debt->fresh(), $account];
+    }
+
+    private function credit(
+        Household $household,
+        Category $category,
+        string $name,
+        string $decemberDue,
+        int $decemberCents,
+        string $januaryDue,
+        int $januaryCents,
+    ): Debt {
+        return app(DebtBook::class)->place(
+            $household,
+            $category,
+            $name,
+            null,
+            null,
+            0,
+            [
+                ['sequence' => 1, 'due_on' => $decemberDue, 'principal_before_cents' => $decemberCents + $januaryCents, 'principal_cents' => $decemberCents, 'interest_cents' => 0, 'other_cents' => 0, 'fee_cents' => 0, 'total_cents' => $decemberCents],
+                ['sequence' => 2, 'due_on' => $januaryDue, 'principal_before_cents' => $januaryCents, 'principal_cents' => $januaryCents, 'interest_cents' => 0, 'other_cents' => 0, 'fee_cents' => 0, 'total_cents' => $januaryCents],
+            ],
+            DebtDirection::Borrow,
+            kind: DebtKind::Bank,
+        )->fresh();
     }
 
     /**

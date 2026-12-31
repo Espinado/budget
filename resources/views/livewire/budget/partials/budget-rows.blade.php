@@ -228,9 +228,32 @@
                 'dealShift' => $single ? null : '1.35rem',
             ])
         @endif
+        @if ($open || $single)
+            @php
+                $creditDeals = \App\Services\Budget\PlanCreditDeals::forLine(
+                    $orphanDeals($group->transactions, $group->lines),
+                    $line,
+                );
+            @endphp
+            @if ($creditDeals->isNotEmpty())
+                @include('livewire.budget.partials.deals', [
+                    'lineId' => null,
+                    'transactions' => $creditDeals,
+                    'forceShow' => true,
+                    'nameLinkedLine' => true,
+                    'dealClass' => $single ? '' : 'budget-deals-nested',
+                    'dealShift' => $single ? null : '1.35rem',
+                ])
+            @endif
+        @endif
     @endforeach
         @if ($open || $single)
-            @php $unlinked = $orphanDeals($group->transactions, $group->lines); @endphp
+            @php
+                $unlinked = \App\Services\Budget\PlanCreditDeals::unmatched(
+                    $orphanDeals($group->transactions, $group->lines),
+                    $group->lines,
+                );
+            @endphp
             @if ($unlinked->isNotEmpty())
                 @include('livewire.budget.partials.deals', [
                     'lineId' => null,

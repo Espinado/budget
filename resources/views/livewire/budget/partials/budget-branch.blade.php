@@ -155,6 +155,32 @@
             'dealShift' => $nodeSingle ? '0.85rem' : '1.35rem',
         ])
     @endif
+    @if ($shown && ($nodeOpen || ($nodeSingle && ! $hasNested)))
+        @php
+            $branchOrphansForLine = $node->lines->isEmpty()
+                ? $node->transactions->values()
+                : $node->transactions->reject(function ($transaction) use ($node, $lineDeals) {
+                    foreach ($node->lines as $candidate) {
+                        if ($lineDeals($node->transactions, $node->lines, $candidate)->contains('id', $transaction->id)) {
+                            return true;
+                        }
+                    }
+
+                    return false;
+                })->values();
+            $creditDeals = \App\Services\Budget\PlanCreditDeals::forLine($branchOrphansForLine, $line);
+        @endphp
+        @if ($creditDeals->isNotEmpty())
+            @include('livewire.budget.partials.deals', [
+                'lineId' => null,
+                'transactions' => $creditDeals,
+                'forceShow' => true,
+                'nameLinkedLine' => true,
+                'dealPad' => $linePad.'rem',
+                'dealShift' => $nodeSingle ? '0.85rem' : '1.35rem',
+            ])
+        @endif
+    @endif
 @endforeach
 @if ($shown && ($nodeOpen || ($nodeSingle && ! $hasNested)))
     @php
@@ -169,6 +195,7 @@
 
                 return false;
             })->values();
+        $branchOrphans = \App\Services\Budget\PlanCreditDeals::unmatched($branchOrphans, $node->lines);
     @endphp
     @if ($branchOrphans->isNotEmpty())
         @include('livewire.budget.partials.deals', [
