@@ -192,7 +192,7 @@ final class PeriodSummary
      */
     private function planTransactions(BudgetPeriod $period, Collection $lines): Collection
     {
-        $transactions = $period->transactions()->with(['account', 'planLine'])->orderBy('occurred_on')->orderBy('id')->get();
+        $transactions = $period->transactions()->with(['account', 'planLine.installment'])->orderBy('occurred_on')->orderBy('id')->get();
         $lineIds = $lines->modelKeys();
 
         if ($lineIds === []) {
@@ -203,7 +203,7 @@ final class PeriodSummary
             ->where('household_id', $period->household_id)
             ->whereIn('plan_line_id', $lineIds)
             ->where('period_id', '!=', $period->id)
-            ->with(['account', 'planLine'])
+            ->with(['account', 'planLine.installment'])
             ->orderBy('occurred_on')
             ->orderBy('id')
             ->get();
