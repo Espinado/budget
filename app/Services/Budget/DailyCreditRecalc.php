@@ -166,7 +166,7 @@ class DailyCreditRecalc
         foreach ($forecast as $piece) {
             $row = $debt->installments->firstWhere('id', $piece['id']);
 
-            if (! $row instanceof DebtInstallment || $row->paidCents() > 0 || $row->isPaid()) {
+            if (! $row instanceof DebtInstallment || $row->hasRecordedPayment() || $row->isPaid()) {
                 continue;
             }
 
@@ -184,7 +184,7 @@ class DailyCreditRecalc
         }
 
         foreach ($debt->installments as $row) {
-            if (in_array((int) $row->id, $kept, true) || $row->paidCents() > 0 || $row->isPaid()) {
+            if (in_array((int) $row->id, $kept, true) || $row->hasRecordedPayment() || $row->isPaid()) {
                 continue;
             }
 
@@ -280,7 +280,7 @@ class DailyCreditRecalc
         $parts = [];
 
         foreach ($debt->installments as $row) {
-            if (! $row->isPaid() && $row->paidCents() === 0) {
+            if (! $row->isPaid() && ! $row->hasRecordedPayment()) {
                 continue;
             }
 

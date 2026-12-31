@@ -351,6 +351,8 @@ final class DebtBook
                 ? 0
                 : (int) $installment->planLine->transactions()
                     ->whereKeyNot($transaction->id)
+                    ->get()
+                    ->filter(fn (Transaction $row): bool => $installment->countsTowardInstallment($row))
                     ->sum('amount_cents');
 
             if ((int) $installment->fresh()->paid_transaction_id === (int) $transaction->id
@@ -528,7 +530,7 @@ final class DebtBook
             ->filter(fn (DebtInstallment $row): bool => ! $row->isPaid()
                 && (int) $row->total_cents > 0
                 && $row->due_on !== null
-                && $row->paidCents() === 0)
+                && ! $row->hasRecordedPayment())
             ->sortBy('sequence')
             ->values();
 
@@ -577,7 +579,7 @@ final class DebtBook
             $later = $debt->installments
                 ->filter(fn (DebtInstallment $row): bool => (int) $row->sequence >= (int) $first->sequence
                     && ! $row->isPaid()
-                    && $row->paidCents() === 0
+                    && ! $row->hasRecordedPayment()
                     && (int) $row->total_cents > 0)
                 ->sortBy('sequence')
                 ->values();
@@ -849,7 +851,7 @@ final class DebtBook
         foreach ($preview['rows'] as $piece) {
             $slot = $piece['id'] === null ? null : $debt->installments->firstWhere('id', $piece['id']);
 
-            if ($slot !== null && $slot->paidCents() > 0) {
+            if ($slot !== null && $slot->hasRecordedPayment()) {
                 return 'held';
             }
         }
@@ -883,8 +885,8 @@ final class DebtBook
         }
 
         $window = $this->termWindow($debt, $effectiveOn)->values();
-        $locked = $window->filter(fn (DebtInstallment $row): bool => $row->paidCents() > 0)->values();
-        $slots = $window->filter(fn (DebtInstallment $row): bool => $row->paidCents() === 0)->values();
+        $locked = $window->filter(fn (DebtInstallment $row): bool => $row->hasRecordedPayment())->values();
+        $slots = $window->filter(fn (DebtInstallment $row): bool => ! $row->hasRecordedPayment())->values();
         $active = $slots->filter(fn (DebtInstallment $row): bool => (int) $row->total_cents > 0)->values();
         $rebuildMonths = $remainingMonths - $locked->count();
 
@@ -1758,8 +1760,12 @@ final class DebtBook
         $paidOn = CarbonImmutable::parse($transaction->occurred_on)->startOfDay();
 
         return (int) $installment->planLine->transactions
-            ->filter(function (Transaction $row) use ($transaction, $paidOn, $ignoreTransactionId): bool {
+            ->filter(function (Transaction $row) use ($installment, $transaction, $paidOn, $ignoreTransactionId): bool {
                 if ($ignoreTransactionId !== null && (int) $row->id === $ignoreTransactionId) {
+                    return false;
+                }
+
+                if (! $installment->countsTowardInstallment($row)) {
                     return false;
                 }
 
@@ -3469,7 +3475,7 @@ final class DebtBook
             ->last();
 
         foreach ($debt->installments as $row) {
-            if ($row->isPaid() || $row->paidCents() > 0 || (int) $row->total_cents <= 0 || isset($keep[(int) $row->id])) {
+            if ($row->isPaid() || $row->hasRecordedPayment() || (int) $row->total_cents <= 0 || isset($keep[(int) $row->id])) {
                 continue;
             }
 
@@ -3545,7 +3551,7 @@ final class DebtBook
         foreach ($forecast as $piece) {
             $row = $debt->installments->firstWhere('id', $piece['id']);
 
-            if (! $row instanceof DebtInstallment || $row->paidCents() > 0 || $row->isPaid()) {
+            if (! $row instanceof DebtInstallment || $row->hasRecordedPayment() || $row->isPaid()) {
                 continue;
             }
 

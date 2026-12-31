@@ -1056,7 +1056,7 @@ class DebtShow extends Component
             fn (DebtInstallment $row): bool => ! $row->isPaid()
                 && (int) $row->total_cents > 0
                 && $row->due_on !== null
-                && $row->paidCents() === 0,
+                && ! $row->hasRecordedPayment(),
         );
     }
 

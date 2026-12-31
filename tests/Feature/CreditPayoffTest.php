@@ -636,7 +636,8 @@ class CreditPayoffTest extends TestCase
 
         $this->assertTrue($forecast[0]['closing']);
         $this->assertNull($debt->installments->first()?->paid_transaction_id);
-        $this->assertSame(200, $debt->installments->first()?->paidCents());
+        $this->assertSame(0, $debt->installments->first()?->paidCents());
+        $this->assertSame(831, (int) ($forecast[0]['total_cents'] ?? 0));
         $this->assertSame(831, $debt->remainingToPayCents());
         $this->assertSame(801, $debt->principalShownCents());
 
