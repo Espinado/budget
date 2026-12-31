@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\EarlyPayoff;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -42,7 +43,71 @@ class DebtInstallment extends Model
             ? $planLine->transactions
             : $planLine->transactions()->get();
 
-        return (int) $transactions->sum('amount_cents');
+        $this->loadMissing('debt');
+
+        return (int) $transactions
+            ->filter(fn (Transaction $transaction): bool => $this->countsTowardInstallment($transaction))
+            ->sum('amount_cents');
+    }
+
+    /**
+     * A recorded early payment stays on the loan. It covers this installment only when it closed the row.
+     */
+    public function countsTowardInstallment(Transaction $transaction): bool
+    {
+        if ((int) $this->paid_transaction_id === (int) $transaction->id) {
+            return true;
+        }
+
+        $debt = $this->relationLoaded('debt')
+            ? $this->debt
+            : $this->debt()->first();
+
+        if ($debt === null) {
+            return true;
+        }
+
+        foreach ($debt->prepay_log ?? [] as $item) {
+            if ((int) ($item['transaction_id'] ?? 0) !== (int) $transaction->id) {
+                continue;
+            }
+
+            $effect = $item['effect'] ?? null;
+
+            if (($item['rows'] ?? []) !== [] && ($effect === EarlyPayoff::EFFECT_TERM || $effect === EarlyPayoff::EFFECT_PAYMENT)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * The row already has a payment, including an early payment that does not reduce this installment.
+     */
+    public function hasRecordedPayment(): bool
+    {
+        if ($this->paid_transaction_id !== null || $this->paidCents() > 0) {
+            return true;
+        }
+
+        if ($this->plan_line_id === null) {
+            return false;
+        }
+
+        $planLine = $this->relationLoaded('planLine')
+            ? $this->planLine
+            : $this->planLine()->with('transactions')->first();
+
+        if ($planLine === null) {
+            return false;
+        }
+
+        $transactions = $planLine->relationLoaded('transactions')
+            ? $planLine->transactions
+            : $planLine->transactions()->get();
+
+        return $transactions->isNotEmpty();
     }
 
     public function isPaid(): bool
