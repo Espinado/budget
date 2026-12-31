@@ -34,6 +34,7 @@ class EarlyForecastPreviewTest extends TestCase
             2_000,
             CarbonImmutable::parse('2026-11-20'),
             EarlyPayoff::EFFECT_TERM,
+            false,
         );
 
         $this->assertFalse($preview['closes']);
@@ -54,6 +55,7 @@ class EarlyForecastPreviewTest extends TestCase
                 2_000,
                 CarbonImmutable::parse('2026-11-20'),
                 EarlyPayoff::EFFECT_PAYMENT,
+                false,
             )))
             ->set('earlyEffect', 'term')
             ->set('operationAmount', '')
@@ -77,8 +79,8 @@ class EarlyForecastPreviewTest extends TestCase
         foreach ($shapes as [$name, $schedule, $rate, $residual, $euribor]) {
             [$user, $debt, $account] = $this->dailyCredit($name, $schedule, $rate, $residual, $euribor);
             $loaded = $debt->fresh()->load(['installments.planLine.transactions', 'household']);
-            $term = app(DebtBook::class)->previewEarlyForecast($loaded, 2_000, CarbonImmutable::parse('2026-11-20'), EarlyPayoff::EFFECT_TERM);
-            $payment = app(DebtBook::class)->previewEarlyForecast($loaded, 2_000, CarbonImmutable::parse('2026-11-20'), EarlyPayoff::EFFECT_PAYMENT);
+            $term = app(DebtBook::class)->previewEarlyForecast($loaded, 2_000, CarbonImmutable::parse('2026-11-20'), EarlyPayoff::EFFECT_TERM, false);
+            $payment = app(DebtBook::class)->previewEarlyForecast($loaded, 2_000, CarbonImmutable::parse('2026-11-20'), EarlyPayoff::EFFECT_PAYMENT, false);
 
             $this->assertNotSame([], $term, $name);
             $this->assertNotSame([], $payment, $name);
@@ -104,10 +106,10 @@ class EarlyForecastPreviewTest extends TestCase
 
             [$user, $termDebt, $termAccount] = $this->dailyCredit($name.' срок', $schedule, $rate, $residual, $euribor);
             $termLoaded = $termDebt->fresh()->load(['installments.planLine.transactions', 'household']);
-            $termPreview = app(DebtBook::class)->previewEarlyForecast($termLoaded, 2_000, CarbonImmutable::parse('2026-11-20'), EarlyPayoff::EFFECT_TERM);
+            $termPreview = app(DebtBook::class)->previewEarlyForecast($termLoaded, 2_000, CarbonImmutable::parse('2026-11-20'), EarlyPayoff::EFFECT_TERM, false);
             $covered = (int) $termLoaded->installments->firstWhere('sequence', 1)->total_cents + 2_000;
-            $coveredTerm = app(DebtBook::class)->previewEarlyForecast($termLoaded, $covered, CarbonImmutable::parse('2026-11-20'), EarlyPayoff::EFFECT_TERM);
-            $coveredPayment = app(DebtBook::class)->previewEarlyForecast($termLoaded, $covered, CarbonImmutable::parse('2026-11-20'), EarlyPayoff::EFFECT_PAYMENT);
+            $coveredTerm = app(DebtBook::class)->previewEarlyForecast($termLoaded, $covered, CarbonImmutable::parse('2026-11-20'), EarlyPayoff::EFFECT_TERM, false);
+            $coveredPayment = app(DebtBook::class)->previewEarlyForecast($termLoaded, $covered, CarbonImmutable::parse('2026-11-20'), EarlyPayoff::EFFECT_PAYMENT, false);
 
             Livewire::actingAs($user)
                 ->test(DebtShow::class, ['debt' => $termDebt])
@@ -161,7 +163,7 @@ class EarlyForecastPreviewTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
-            ->call('startPay')
+            ->call('chooseInstallment')
             ->set('payAccountId', $account->id)
             ->set('operationAmount', '10,00')
             ->call('confirmPay')
@@ -185,8 +187,8 @@ class EarlyForecastPreviewTest extends TestCase
         $debt = $debt->fresh()->load(['installments.planLine.transactions', 'household']);
         $line = $debt->installments->firstWhere('sequence', 1)->planLine;
         $amount = (int) $line->amount_cents + 2_000;
-        $term = app(DebtBook::class)->previewEarlyForecast($debt, $amount, CarbonImmutable::parse('2026-11-20'), EarlyPayoff::EFFECT_TERM);
-        $payment = app(DebtBook::class)->previewEarlyForecast($debt, $amount, CarbonImmutable::parse('2026-11-20'), EarlyPayoff::EFFECT_PAYMENT);
+        $term = app(DebtBook::class)->previewEarlyForecast($debt, $amount, CarbonImmutable::parse('2026-11-20'), EarlyPayoff::EFFECT_TERM, false);
+        $payment = app(DebtBook::class)->previewEarlyForecast($debt, $amount, CarbonImmutable::parse('2026-11-20'), EarlyPayoff::EFFECT_PAYMENT, false);
 
         $this->assertNotSame([], $term);
         $this->assertNotSame([], $payment);
@@ -226,7 +228,7 @@ class EarlyForecastPreviewTest extends TestCase
             ->call('addOperation')
             ->assertHasNoErrors();
 
-        $payment = Transaction::query()->where('plan_line_id', $line->id)->firstOrFail();
+        $payment = Transaction::query()->where('amount_cents', 20_000)->whereNull('plan_line_id')->firstOrFail();
 
         Livewire::actingAs($user)
             ->withQueryParams(['period' => $line->period_id])

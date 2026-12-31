@@ -33,7 +33,7 @@ class CreditPlanPaymentTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
-            ->call('startPay')
+            ->call('chooseInstallment')
             ->set('payAccountId', $account->id)
             ->call('payLine')
             ->assertHasNoErrors()
@@ -84,8 +84,8 @@ class CreditPlanPaymentTest extends TestCase
             ->call('addOperation')
             ->assertHasNoErrors();
 
-        $this->assertSame(1, Transaction::query()->where('plan_line_id', $line->id)->count());
-        $this->assertSame(8_000, (int) Transaction::query()->where('plan_line_id', $line->id)->value('amount_cents'));
+        $this->assertSame(0, Transaction::query()->where('plan_line_id', $line->id)->count());
+        $this->assertSame(8_000, (int) Transaction::query()->whereNull('plan_line_id')->value('amount_cents'));
         $this->assertSame(1, PlanLine::query()->where('period_id', $period->id)->where('title', $debt->counterparty)->count());
         $this->assertLessThan($positiveBefore, $debt->installments()->where('total_cents', '>', 0)->count());
     }
@@ -127,7 +127,7 @@ class CreditPlanPaymentTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $fromCredit])
-            ->call('startPay')
+            ->call('chooseInstallment')
             ->set('payAccountId', $otherAccount->id)
             ->call('payLine')
             ->assertHasNoErrors();
@@ -283,7 +283,8 @@ class CreditPlanPaymentTest extends TestCase
             ->call('addOperation')
             ->assertHasNoErrors();
 
-        $payment = Transaction::query()->where('plan_line_id', $line->id)->firstOrFail();
+        $payment = Transaction::query()->where('amount_cents', 8_000)->firstOrFail();
+        $this->assertNull($payment->plan_line_id);
         $this->assertLessThan($positiveBefore, $debt->installments()->where('total_cents', '>', 0)->count());
 
         Livewire::actingAs($user)
@@ -322,7 +323,7 @@ class CreditPlanPaymentTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt->fresh()])
-            ->call('startPay')
+            ->call('chooseInstallment')
             ->set('payAccountId', $account->id)
             ->call('payLine')
             ->assertHasNoErrors()
@@ -528,7 +529,7 @@ class CreditPlanPaymentTest extends TestCase
     {
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
-            ->call('startPay')
+            ->call('chooseInstallment')
             ->set('payAccountId', $account->id)
             ->call('payLine')
             ->assertHasNoErrors();

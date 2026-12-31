@@ -14,7 +14,7 @@
                         <details class="forecast-tip">
                             <summary aria-label="{{ __('Пояснение: пересчёт после оплаты') }}">i</summary>
                             <div class="forecast-bubble" role="tooltip">
-                                <dl>{{ __('Режим меняется в форме «Досрочно». Пока другой не выбран, действует «Сократить срок».') }}</dl>
+                                <dl>{{ __('Режим меняется в форме оплаты. Пока другой не выбран, действует «Сократить срок».') }}</dl>
                             </div>
                         </details>
                     </span>
@@ -24,7 +24,7 @@
                     <details class="forecast-tip">
                         <summary aria-label="{{ __('Пояснение: пересчёт после оплаты') }}">i</summary>
                         <div class="forecast-bubble" role="tooltip">
-                            <dl>{{ $earlyNotice }} {{ __('Режим меняется в форме «Досрочно». Пока другой не выбран, действует «Сократить срок».') }}</dl>
+                            <dl>{{ $earlyNotice }} {{ __('Режим меняется в форме оплаты. Пока другой не выбран, действует «Сократить срок».') }}</dl>
                         </div>
                     </details>
                 </p>
@@ -154,11 +154,17 @@
         @endif
         @if ($next)
             <div class="mt-4 space-y-2">
-                <div class="grid grid-cols-2 gap-2">
-                    <button type="button" wire:click="startPay" data-focus-open @disabled(! $payReady) class="rounded-2xl bg-emerald-600 px-4 py-3 text-base font-medium text-white disabled:bg-stone-300">{{ __('Оплатить') }}</button>
-                    <button type="button" wire:click="openEarly" data-focus-open class="rounded-2xl bg-sky-800 px-4 py-3 text-base font-medium text-white">{{ __('Досрочно') }}</button>
-                </div>
+                <button type="button" wire:click="startPay" data-focus-open @disabled(! $payReady) class="w-full rounded-2xl bg-emerald-600 px-4 py-3 text-base font-medium text-white disabled:bg-stone-300">{{ __('Оплатить') }}</button>
                 @error('pay') <p class="text-base text-rose-700">{{ $message }}</p> @enderror
+                @if ($payMode === 'choose')
+                    <div class="flex flex-col gap-2" data-focus-fields>
+                        <button type="button" wire:click="chooseVoluntary" class="rounded-2xl bg-sky-800 px-4 py-3 text-left text-base font-medium text-white">{{ __('Добровольный платёж') }}</button>
+                        <p class="text-base text-stone-600">{{ __('Платёж вне графика на текущую дату. Он уменьшает долг и не оплачивает плановую строку.') }}</p>
+                        <button type="button" wire:click="choosePayoff" class="rounded-2xl bg-sky-800 px-4 py-3 text-left text-base font-medium text-white">{{ __('Закрыть кредит полностью') }}</button>
+                        <button type="button" wire:click="chooseInstallment" class="rounded-2xl bg-sky-800 px-4 py-3 text-left text-base font-medium text-white">{{ __('Оплатить ежемесячный платёж') }}</button>
+                        <button type="button" wire:click="cancelPay" class="rounded-2xl bg-rose-600 px-4 py-3 text-base font-medium text-white">{{ __('Отмена') }}</button>
+                    </div>
+                @endif
                 @if ($paying && $payLine)
                     @php
                         $checkingAccounts = $accounts->filter(fn ($account) => $account->role === \App\Enums\AccountRole::Operating)->values();
@@ -204,17 +210,22 @@
                         @error('operationAmount') <p class="text-base text-rose-700">{{ $message }}</p> @enderror
                         @error('operationDate') <p class="text-base text-rose-700">{{ $message }}</p> @enderror
                         @error('operationAccountId') <p class="text-base text-rose-700">{{ $message }}</p> @enderror
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" wire:click="$set('earlyEffect', 'term')" class="rounded-2xl px-3 py-3 text-base font-medium {{ $earlyEffect === 'term' ? 'bg-sky-800 text-white' : 'bg-white text-stone-700 ring-1 ring-stone-200' }}">{{ __('Сократить срок') }}</button>
+                            <button type="button" wire:click="$set('earlyEffect', 'payment')" class="rounded-2xl px-3 py-3 text-base font-medium {{ $earlyEffect === 'payment' ? 'bg-sky-800 text-white' : 'bg-white text-stone-700 ring-1 ring-stone-200' }}">{{ __('Уменьшить платёж') }}</button>
+                        </div>
                         <div class="flex flex-col gap-2 sm:flex-row">
                             <button type="submit" @if ($fullPay && $chosenAccount) wire:confirm="{{ $payAsk }}" @endif class="rounded-2xl bg-emerald-600 px-4 py-3 text-base font-medium text-white">{{ __('Оплатить') }}</button>
                             <button type="button" wire:click="cancelPay" class="rounded-2xl bg-rose-600 px-4 py-3 text-base font-medium text-white">{{ __('Отмена') }}</button>
                         </div>
                     </form>
                 @endif
-                @if ($payMode === 'early' && $early)
+                @if (in_array($payMode, ['early', 'voluntary'], true) && $early)
                     <div class="rounded-2xl bg-stone-50 p-3" data-focus-fields>
-                        <p class="text-base font-medium">{{ __('Чтобы закрыть кредит сегодня') }}</p>
+                        <p class="text-base font-medium">{{ __('Добровольный платёж') }}</p>
+                        <p class="mt-2 text-base text-stone-600">{{ __('Платёж вне графика на текущую дату. Он уменьшает долг и не оплачивает плановую строку.') }}</p>
                         <label class="mt-3 block">
-                            <span class="text-base text-stone-600">{{ __('Сумма досрочной оплаты, €') }}</span>
+                            <span class="text-base text-stone-600">{{ __('Сумма добровольного платежа, €') }}</span>
                             <input wire:model.live="operationAmount" data-money inputmode="decimal" autocomplete="off" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 outline-none focus:border-tide">
                         </label>
                         <p class="mt-2 text-base text-stone-600">{{ money($early['principal_cents']) }} + {{ money($early['interest_cents']) }}@if ($early['fee_cents'] > 0) + {{ money($early['fee_cents']) }}@endif = {{ money($early['total_cents']) }}</p>
@@ -280,6 +291,33 @@
                             <p class="mt-2 text-base text-stone-600">{{ __('Нет неоплаченного платежа.') }}</p>
                             <button type="button" wire:click="cancelOperation" class="mt-2 rounded-2xl bg-rose-600 px-4 py-3 text-base font-medium text-white">{{ __('Отмена') }}</button>
                         @endif
+                    </div>
+                @endif
+                @if ($payMode === 'payoff' && $early)
+                    <div class="rounded-2xl bg-stone-50 p-3" data-focus-fields>
+                        <p class="text-base font-medium">{{ __('Закрыть кредит полностью') }}</p>
+                        <p class="mt-2 text-base text-stone-600">{{ money($early['principal_cents']) }} + {{ money($early['interest_cents']) }}@if ($early['fee_cents'] > 0) + {{ money($early['fee_cents']) }}@endif = {{ money($early['total_cents']) }}</p>
+                        <p class="mt-2 text-base text-stone-600">{{ __('Итоговую сумму подтверждает счёт банка.') }}</p>
+                        <form wire:submit="confirmPayoff" class="mt-3 space-y-2">
+                            <label class="block">
+                                <span class="text-base text-stone-600">{{ __('Дата') }}</span>
+                                <x-date-input wire:model.live="operationDate" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 text-base outline-none focus:border-tide" />
+                            </label>
+                            <label class="block">
+                                <span class="text-base text-stone-600">{{ __('Счёт') }}</span>
+                                <select wire:model="operationAccountId" class="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-3 py-3 text-base outline-none focus:border-tide">
+                                    <option value="">{{ __('Выберите счёт') }}</option>
+                                    @foreach ($accounts as $account)
+                                        <option value="{{ $account->id }}">{{ $account->name }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                            @error('operationAmount') <p class="text-base text-rose-700">{{ $message }}</p> @enderror
+                            @error('operationDate') <p class="text-base text-rose-700">{{ $message }}</p> @enderror
+                            @error('operationAccountId') <p class="text-base text-rose-700">{{ $message }}</p> @enderror
+                            <button type="submit" class="w-full rounded-2xl bg-emerald-600 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Закрыть кредит полностью') }}</button>
+                            <button type="button" wire:click="cancelOperation" class="w-full rounded-2xl bg-rose-600 px-4 py-3 text-base font-medium text-white sm:w-auto">{{ __('Отмена') }}</button>
+                        </form>
                     </div>
                 @endif
             </div>

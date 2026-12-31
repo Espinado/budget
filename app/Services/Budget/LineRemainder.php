@@ -3,6 +3,7 @@
 namespace App\Services\Budget;
 
 use App\Models\PlanLine;
+use App\Models\Transaction;
 use Illuminate\Support\Collection;
 
 /**
@@ -28,10 +29,18 @@ final class LineRemainder
             $received = 0;
 
             foreach ($transactions as $transaction) {
+                $voluntary = $transaction instanceof Transaction
+                    && $line instanceof PlanLine
+                    && PlanCreditDeals::belongsToLine($transaction, $line);
+
+                if ($transaction instanceof Transaction && PlanCreditDeals::isVoluntaryEarly($transaction) && ! $voluntary) {
+                    continue;
+                }
+
                 $linked = (int) ($transaction->plan_line_id ?? 0) === (int) $line->id;
                 $sole = $transaction->plan_line_id === null && $lineCount === 1;
 
-                if (! $linked && ! $sole) {
+                if (! $linked && ! $sole && ! $voluntary) {
                     continue;
                 }
 
@@ -40,7 +49,7 @@ final class LineRemainder
             }
 
             if ($line instanceof PlanLine && $line->installment !== null) {
-                $received = $line->recordedCents();
+                $received = PlanCreditDeals::rowFactCents($line, $transactions);
             }
 
             $planned = (int) $line->amount_cents;

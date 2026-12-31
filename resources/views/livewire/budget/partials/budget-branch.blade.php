@@ -62,10 +62,12 @@
     @php
         $deals = $lineDeals($node->transactions, $node->lines, $line);
         $dealsOpen = $dealsLineId === $line->id && $deals->isNotEmpty();
-        $received = $line->installment !== null ? $line->recordedCents() : (int) $deals->sum('amount_cents');
+        $received = $line->installment !== null
+            ? \App\Services\Budget\PlanCreditDeals::rowFactCents($line, $node->transactions)
+            : (int) $deals->sum('amount_cents');
         [$lineMeter, $lineDone, $linePercent] = $face($line->amount_cents, $received);
         $linePad = $nodeSingle ? $pad : $pad + 2;
-        $creditPay = $monthCurrent && $received === 0 && (int) $line->amount_cents > 0 && $creditPlan;
+        $creditPay = $monthCurrent && ($line->installment?->paidCents() ?? $received) === 0 && (int) $line->amount_cents > 0 && $creditPlan;
         $lineUnder = $nodeSingle ? $under : $node->category->id;
         $draftRecord = $monthCurrent && (($kind === 'expense' && ! $creditPlan) || $kind === 'income');
     @endphp

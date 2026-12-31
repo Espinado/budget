@@ -45,9 +45,21 @@ class DebtInstallment extends Model
 
         $this->loadMissing('debt');
 
-        return (int) $transactions
+        $paid = (int) $transactions
             ->filter(fn (Transaction $transaction): bool => $this->countsTowardInstallment($transaction))
             ->sum('amount_cents');
+
+        if ($this->paid_transaction_id !== null && ! $transactions->contains('id', $this->paid_transaction_id)) {
+            $marker = $this->relationLoaded('paidTransaction')
+                ? $this->paidTransaction
+                : $this->paidTransaction()->first();
+
+            if ($marker !== null && $this->countsTowardInstallment($marker)) {
+                $paid += (int) $marker->amount_cents;
+            }
+        }
+
+        return $paid;
     }
 
     /**

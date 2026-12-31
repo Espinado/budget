@@ -58,7 +58,8 @@ class CreditPayoffTest extends TestCase
         $this->assertSame(0, $debt->installments()->where('total_cents', '>', 0)->whereNull('paid_transaction_id')->count());
         $this->assertSame(1, Transaction::query()->where('amount_cents', $quote['total_cents'])->count());
         $this->assertSame(2, PlanLine::query()->where('title', 'Inbank')->count());
-        $this->assertSame(1, PlanLine::query()->where('title', 'Inbank')->whereHas('transactions', fn ($query) => $query->where('amount_cents', $quote['total_cents']))->count());
+        $this->assertNull(Transaction::query()->where('amount_cents', $quote['total_cents'])->value('plan_line_id'));
+        $this->assertNotNull($debt->installments()->where('paid_transaction_id', Transaction::query()->where('amount_cents', $quote['total_cents'])->value('id'))->value('id'));
     }
 
     public function test_inbank_close_amount_includes_the_january_fee_on_that_payment_date(): void
@@ -210,7 +211,7 @@ class CreditPayoffTest extends TestCase
         $this->assertSame(0, (int) $debt->accrued_cents);
         $this->assertSame(0, $debt->remainingCents());
         $this->assertSame(0, $debt->installments()->where('sequence', '>', 1)->where('total_cents', '>', 0)->count());
-        $this->assertSame(0, PlanLine::query()->where('title', 'Creditea')->whereDoesntHave('transactions')->count());
+        $this->assertNull(Transaction::query()->where('amount_cents', 69_133)->value('plan_line_id'));
         $this->assertSame(1, Transaction::query()->where('amount_cents', 69_133)->count());
     }
 
@@ -246,7 +247,7 @@ class CreditPayoffTest extends TestCase
     public function test_luminor_thousand_euro_preview_matches_the_two_removed_months(): void
     {
         [$user, $debt, $account] = $this->luminor();
-        $preview = app(EarlyPayoff::class)->preview($debt->fresh()->load('installments.planLine.transactions'), 100_000, null, EarlyPayoff::EFFECT_TERM);
+        $preview = app(EarlyPayoff::class)->preview($debt->fresh()->load('installments.planLine.transactions'), 100_000, null, EarlyPayoff::EFFECT_TERM, false);
 
         $this->assertGreaterThan(0, $preview['principal_cents']);
         $this->assertGreaterThanOrEqual(0, $preview['months_shorter']);
@@ -300,7 +301,7 @@ class CreditPayoffTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt->fresh()])
-            ->call('startPay')
+            ->call('chooseInstallment')
             ->set('payAccountId', $account->id)
             ->call('payLine')
             ->assertHasNoErrors();
