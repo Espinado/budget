@@ -94,7 +94,7 @@
                 <td colspan="6" class="px-4 py-2" @if ($dealPad) style="padding-left: {{ $dealPad }}" @endif>
                     <div class="deal-line">
                         <span class="deal-date text-lg text-stone-700">{{ ru_date($transaction->occurred_on) }}</span>
-                        <span class="deal-note text-lg text-stone-600">{{ $transaction->note ?: '—' }}</span>
+                        <span class="deal-note text-lg text-stone-600">{{ $transaction->note ?: ((($nameLinkedLine ?? false) && $transaction->planLine?->title) ? $transaction->planLine->title : '—') }}</span>
                         <span class="deal-amount text-lg font-medium tabular-nums">{{ money($transaction->amount_cents) }}</span>
                         <span class="deal-tools">
                             @if ($transaction->receipt_path)

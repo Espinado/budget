@@ -123,7 +123,7 @@
         @php
             $deals = $lineDeals($group->transactions, $group->lines, $line);
             $dealsOpen = $dealsLineId === $line->id && $deals->isNotEmpty();
-            $received = (int) $deals->sum('amount_cents');
+            $received = $line->installment !== null ? $line->recordedCents() : (int) $deals->sum('amount_cents');
             [$lineMeter, $lineDone, $linePercent] = $face($line->amount_cents, $received);
             $matchedChild = $kids->first(fn ($kid) => mb_strtolower($kid->category->name) === mb_strtolower($line->title));
             $creditPlan = \App\Services\Budget\Solvency::tracksCreditPlan($group->category);
@@ -236,6 +236,7 @@
                     'lineId' => null,
                     'transactions' => $unlinked,
                     'forceShow' => true,
+                    'nameLinkedLine' => true,
                 ])
             @endif
         @endif

@@ -2,6 +2,7 @@
 
 namespace App\Services\Budget;
 
+use App\Models\PlanLine;
 use Illuminate\Support\Collection;
 
 /**
@@ -36,6 +37,10 @@ final class LineRemainder
 
                 $claimed[(int) $transaction->id] = true;
                 $received += (int) $transaction->amount_cents;
+            }
+
+            if ($line instanceof PlanLine && $line->installment !== null) {
+                $received = $line->recordedCents();
             }
 
             $planned = (int) $line->amount_cents;
