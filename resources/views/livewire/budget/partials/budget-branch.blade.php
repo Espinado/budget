@@ -62,7 +62,7 @@
     @php
         $deals = $lineDeals($node->transactions, $node->lines, $line);
         $dealsOpen = $dealsLineId === $line->id && $deals->isNotEmpty();
-        $received = (int) $deals->sum('amount_cents');
+        $received = $line->installment !== null ? $line->recordedCents() : (int) $deals->sum('amount_cents');
         [$lineMeter, $lineDone, $linePercent] = $face($line->amount_cents, $received);
         $linePad = $nodeSingle ? $pad : $pad + 2;
         $creditPay = $monthCurrent && $received === 0 && (int) $line->amount_cents > 0 && $creditPlan;
@@ -175,6 +175,7 @@
             'lineId' => null,
             'transactions' => $branchOrphans,
             'forceShow' => true,
+            'nameLinkedLine' => true,
             'dealPad' => $pad.'rem',
             'dealShift' => '0.85rem',
         ])

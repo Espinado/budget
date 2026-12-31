@@ -160,9 +160,10 @@ final class PeriodSummary
     private function unbooked(BudgetPeriod $period, CashflowType $type): int
     {
         $lines = $period->planLines()
+            ->with(['installment.debt', 'installment.planLine.transactions'])
             ->where('fulfillment', '!=', PlanFulfillment::SavingsTransfer->value)
             ->whereHas('category', fn ($query) => $query->where('type', $type))
-            ->get(['id', 'category_id', 'amount_cents']);
+            ->get();
 
         $transactions = $this->planTransactions($period, $lines)
             ->where('type', $type)
@@ -191,7 +192,7 @@ final class PeriodSummary
      */
     private function planTransactions(BudgetPeriod $period, Collection $lines): Collection
     {
-        $transactions = $period->transactions()->with('account')->orderBy('occurred_on')->orderBy('id')->get();
+        $transactions = $period->transactions()->with(['account', 'planLine'])->orderBy('occurred_on')->orderBy('id')->get();
         $lineIds = $lines->modelKeys();
 
         if ($lineIds === []) {
@@ -202,7 +203,7 @@ final class PeriodSummary
             ->where('household_id', $period->household_id)
             ->whereIn('plan_line_id', $lineIds)
             ->where('period_id', '!=', $period->id)
-            ->with('account')
+            ->with(['account', 'planLine'])
             ->orderBy('occurred_on')
             ->orderBy('id')
             ->get();
