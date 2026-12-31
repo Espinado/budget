@@ -34,6 +34,8 @@ class EarlyRepaymentEffectTest extends TestCase
             $debt->fresh()->load('installments.planLine.transactions'),
             8_000,
             CarbonImmutable::parse('2026-11-15'),
+            null,
+            false,
         );
 
         $this->assertTrue($preview['applies']);
@@ -64,7 +66,8 @@ class EarlyRepaymentEffectTest extends TestCase
 
         $this->assertCount(1, $open);
         $this->assertSame($preview['payment_cents'], (int) $open[0]->total_cents);
-        $this->assertSame(1, Transaction::query()->where('plan_line_id', $line->id)->count());
+        $this->assertSame(0, Transaction::query()->where('plan_line_id', $line->id)->count());
+        $this->assertNull(Transaction::query()->where('amount_cents', 8_000)->value('plan_line_id'));
     }
 
     public function test_shortening_the_term_keeps_the_next_payment_and_undo_restores_the_schedule(): void
@@ -86,7 +89,8 @@ class EarlyRepaymentEffectTest extends TestCase
         $this->assertCount(1, $open);
         $this->assertSame(1_000, (int) $open[0]->total_cents);
 
-        $payment = Transaction::query()->where('plan_line_id', $line->id)->firstOrFail();
+        $payment = Transaction::query()->where('amount_cents', 8_000)->firstOrFail();
+        $this->assertNull($payment->plan_line_id);
 
         Livewire::actingAs($user)
             ->test(Dashboard::class)
@@ -312,6 +316,7 @@ class EarlyRepaymentEffectTest extends TestCase
             (int) $line->amount_cents + $extra,
             CarbonImmutable::parse('2026-11-10'),
             EarlyPayoff::EFFECT_PAYMENT,
+            false,
         );
 
         Livewire::actingAs($user)
@@ -326,7 +331,7 @@ class EarlyRepaymentEffectTest extends TestCase
 
         $open = $debt->fresh()->installments()->where('total_cents', '>', 0)->whereNull('paid_transaction_id')->orderBy('sequence')->get();
 
-        $this->assertCount(4, $open);
+        $this->assertCount(5, $open);
         $this->assertSame($preview['payment_cents'], (int) $open[0]->total_cents);
         $this->assertNotSame($payment, (int) $open[0]->total_cents);
         $this->assertSame(20_000, (int) $debt->fresh()->residual_cents);
@@ -357,6 +362,7 @@ class EarlyRepaymentEffectTest extends TestCase
             (int) $line->fresh()->amount_cents + $extra,
             CarbonImmutable::parse('2026-11-10'),
             EarlyPayoff::EFFECT_PAYMENT,
+            false,
         );
 
         Livewire::actingAs($user)
@@ -369,11 +375,14 @@ class EarlyRepaymentEffectTest extends TestCase
             ->call('addOperation')
             ->assertHasNoErrors();
 
+        $current = $debt->fresh()->installments()->where('sequence', 1)->firstOrFail();
         $next = $debt->fresh()->installments()->where('sequence', 2)->firstOrFail();
         $this->assertSame(5_000, $debt->fresh()->annualRateOn(CarbonImmutable::parse('2026-12-10')));
-        $this->assertSame($preview['payment_cents'], (int) $next->total_cents);
+        $this->assertSame((int) $line->fresh()->amount_cents, (int) $current->total_cents);
+        $this->assertLessThan((int) $line->fresh()->amount_cents, (int) $next->total_cents);
         $this->assertNotSame($payment, (int) $next->total_cents);
-        $this->assertSame(3, $debt->installments()->where('total_cents', '>', 0)->whereNull('paid_transaction_id')->count());
+        $this->assertSame(4, $debt->installments()->where('total_cents', '>', 0)->whereNull('paid_transaction_id')->count());
+        $this->assertNull($current->paid_transaction_id);
     }
 
     public function test_a_daily_credit_keeps_the_planned_payment_count_when_the_payment_is_reduced(): void
@@ -393,8 +402,10 @@ class EarlyRepaymentEffectTest extends TestCase
             ->assertHasNoErrors();
 
         $open = $debt->fresh()->installments()->where('total_cents', '>', 0)->whereNull('paid_transaction_id')->count();
-        $this->assertSame($before - 1, $open);
+        $this->assertSame($before, $open);
+        $this->assertSame((int) $line->amount_cents, (int) $debt->installments()->where('sequence', 1)->value('total_cents'));
         $this->assertLessThan((int) $line->amount_cents, (int) $debt->installments()->where('sequence', 2)->value('total_cents'));
+        $this->assertNull($debt->installments()->where('sequence', 1)->value('paid_transaction_id'));
     }
 
     public function test_help_names_the_default_choice_in_russian_and_latvian(): void
@@ -402,8 +413,8 @@ class EarlyRepaymentEffectTest extends TestCase
         $this->get('/help')
             ->assertSee('Сократить срок')
             ->assertSee('По умолчанию сокращается срок, платёж остаётся.')
-            ->assertSee('Досрочная оплата, даже меньше ближайшего платежа, уменьшает долг и не уменьшает сумму ближайшего платежа.')
-            ->assertSee('Выбор меняется на карточке долга в форме «Досрочно».')
+            ->assertSee('Добровольный платёж идёт вне графика на текущую дату, уменьшает долг и не оплачивает плановую строку.')
+            ->assertSee('Выбор меняется в форме оплаты.')
             ->assertSee('После такой оплаты на карточке кредита остаётся значок «i».')
             ->assertDontSee('После такой оплаты на строке плана и на карточке кредита остаётся значок «i».')
             ->assertDontSee('После такой оплаты план и карточка показывают новый платёж и сколько платежей осталось.');
@@ -412,7 +423,7 @@ class EarlyRepaymentEffectTest extends TestCase
             ->get('/help')
             ->assertSee('Saīsināt termiņu', false)
             ->assertSee('Pēc noklusējuma saīsinās termiņš, maksājums paliek.', false)
-            ->assertSee('Pirms termiņa', false)
+            ->assertSee('Brīvprātīgs maksājums ir ārpus grafika pašreizējā datumā, samazina parādu un neapmaksā plānoto rindu.', false)
             ->assertSee('Pēc šāda maksājuma kredīta kartītē paliek ikona «i».', false)
             ->assertDontSee('Pēc šāda maksājuma plāna rindā un kredīta kartītē paliek ikona «i».', false)
             ->assertDontSee('Pēc šāda maksājuma plāns un kartīte rāda jauno maksājumu un cik maksājumu palicis.', false);

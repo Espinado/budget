@@ -754,9 +754,8 @@ final class PeriodGenerator
     ): Transaction {
         $debts = app(DebtBook::class);
         $earlyEffect = null;
-        $credit = $transaction->plan_line_id === null
-            ? null
-            : DebtInstallment::query()->where('plan_line_id', $transaction->plan_line_id)->first()?->debt;
+        $credit = $debts->debtForPayment($transaction);
+        $voluntaryEarly = $credit instanceof Debt && $debts->isVoluntaryEarlyPayment($transaction);
 
         if ($credit instanceof Debt) {
             $earlyEffect = $debts->storedEarlyEffect($credit, $transaction);
@@ -791,21 +790,26 @@ final class PeriodGenerator
 
         if ($planLineId !== null) {
             $credit = DebtInstallment::query()->where('plan_line_id', $planLineId)->first()?->debt;
+        }
 
-            if ($credit !== null) {
-                $quote = app(EarlyPayoff::class)->quote(
-                    $credit->fresh()->load(['installments.planLine.transactions', 'household']),
-                    CarbonImmutable::parse($date)->startOfDay(),
-                    $transaction,
-                );
+        $staysOnCredit = $credit instanceof Debt && (
+            $planLineId !== null
+            || ($voluntaryEarly && (int) $category->id === (int) $credit->category_id)
+        );
 
-                if ($quote['total_cents'] <= 0) {
-                    throw new InvalidArgumentException(__('Кредит уже закрыт.'));
-                }
+        if ($staysOnCredit) {
+            $quote = app(EarlyPayoff::class)->quote(
+                $credit->fresh()->load(['installments.planLine.transactions', 'household']),
+                CarbonImmutable::parse($date)->startOfDay(),
+                $transaction,
+            );
 
-                if ($cents > $quote['total_cents']) {
-                    throw new InvalidArgumentException(__('Сумма больше, чем нужно, чтобы закрыть кредит. Закрытие стоит ').money($quote['total_cents']).'.');
-                }
+            if ($quote['total_cents'] <= 0) {
+                throw new InvalidArgumentException(__('Кредит уже закрыт.'));
+            }
+
+            if ($cents > $quote['total_cents']) {
+                throw new InvalidArgumentException(__('Сумма больше, чем нужно, чтобы закрыть кредит. Закрытие стоит ').money($quote['total_cents']).'.');
             }
         }
 
@@ -843,6 +847,20 @@ final class PeriodGenerator
                         );
                     }
                 }
+            }
+        } elseif ($voluntaryEarly && $credit instanceof Debt) {
+            $debts->settleEarlyPayment(
+                $credit->fresh(['installments.planLine.transactions', 'household']),
+                $transaction,
+            );
+
+            if ($earlyEffect !== null) {
+                app(EarlyPayoff::class)->rememberEffect($credit, $earlyEffect);
+                $debts->applyEarlyRemainder(
+                    $credit->fresh(['installments.planLine.transactions', 'household']),
+                    $transaction,
+                    $earlyEffect,
+                );
             }
         }
 

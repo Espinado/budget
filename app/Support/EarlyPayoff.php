@@ -300,7 +300,7 @@ final class EarlyPayoff
      *     interest_saved_cents: int
      * }|null
      */
-    public function preview(Debt $debt, int $paymentCents, ?CarbonImmutable $asOf = null, ?string $effect = null): ?array
+    public function preview(Debt $debt, int $paymentCents, ?CarbonImmutable $asOf = null, ?string $effect = null, bool $coversInstallment = true): ?array
     {
         if ($paymentCents <= 0) {
             return null;
@@ -319,8 +319,8 @@ final class EarlyPayoff
 
         $settled = $this->settledPrincipal($debt, $quote, $paymentCents, $next);
         $book = app(DebtBook::class);
-        $shortRows = $book->previewEarlyForecast($debt, $paymentCents, $asOf, self::EFFECT_TERM);
-        $reducedRows = $book->previewEarlyForecast($debt, $paymentCents, $asOf, self::EFFECT_PAYMENT);
+        $shortRows = $book->previewEarlyForecast($debt, $paymentCents, $asOf, self::EFFECT_TERM, $coversInstallment);
+        $reducedRows = $book->previewEarlyForecast($debt, $paymentCents, $asOf, self::EFFECT_PAYMENT, $coversInstallment);
         $chosenRows = $effect === self::EFFECT_TERM ? $shortRows : $reducedRows;
         $otherRows = $effect === self::EFFECT_TERM ? $reducedRows : $shortRows;
         $chosen = $this->forecastSummary($chosenRows);

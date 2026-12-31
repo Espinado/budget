@@ -17,6 +17,14 @@
     };
     $lineDeals = function ($transactions, $lines, $line) {
         return $transactions->filter(function ($transaction) use ($lines, $line) {
+            if (\App\Services\Budget\PlanCreditDeals::belongsToLine($transaction, $line)) {
+                return true;
+            }
+
+            if (\App\Services\Budget\PlanCreditDeals::isVoluntaryEarly($transaction)) {
+                return false;
+            }
+
             if ((int) $transaction->plan_line_id === (int) $line->id) {
                 return true;
             }
@@ -123,11 +131,13 @@
         @php
             $deals = $lineDeals($group->transactions, $group->lines, $line);
             $dealsOpen = $dealsLineId === $line->id && $deals->isNotEmpty();
-            $received = $line->installment !== null ? $line->recordedCents() : (int) $deals->sum('amount_cents');
+            $received = $line->installment !== null
+                ? \App\Services\Budget\PlanCreditDeals::rowFactCents($line, $group->transactions)
+                : (int) $deals->sum('amount_cents');
             [$lineMeter, $lineDone, $linePercent] = $face($line->amount_cents, $received);
             $matchedChild = $kids->first(fn ($kid) => mb_strtolower($kid->category->name) === mb_strtolower($line->title));
             $creditPlan = \App\Services\Budget\Solvency::tracksCreditPlan($group->category);
-            $creditPay = $monthCurrent && $received === 0 && (int) $line->amount_cents > 0 && $creditPlan;
+            $creditPay = $monthCurrent && ($line->installment?->paidCents() ?? $received) === 0 && (int) $line->amount_cents > 0 && $creditPlan;
             $draftRecord = $monthCurrent && (($kind === 'expense' && ! $creditPlan) || $kind === 'income');
         @endphp
         <tr wire:key="line-{{ $line->id }}" class="{{ $single ? 'budget-parent' : 'budget-nested' }} {{ $single ? $rowTone($group->planned, $group->actual) : $rowTone($line->amount_cents, $received) }}" @if (! $single) data-offline-under="{{ $group->category->id }}" @if (! $open) hidden @endif @endif @if ($kind === 'expense' && $single) id="plan-expense-{{ $group->category->id }}" data-plan-expense="{{ $group->category->id }}" @endif>

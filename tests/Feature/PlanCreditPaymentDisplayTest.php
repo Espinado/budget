@@ -37,7 +37,8 @@ class PlanCreditPaymentDisplayTest extends TestCase
 
         $this->earlyPay($user, $debt, $account, '33,44');
 
-        $payment = Transaction::query()->where('plan_line_id', $line->id)->firstOrFail();
+        $payment = Transaction::query()->where('household_id', $debt->household_id)->where('amount_cents', 3_344)->firstOrFail();
+        $this->assertNull($payment->plan_line_id);
         $december = app(PeriodGenerator::class)->periodFor($debt->household, CarbonImmutable::parse('2026-12-31'));
         $january = app(PeriodGenerator::class)->periodFor($debt->household, CarbonImmutable::parse('2027-01-15'));
 
@@ -67,8 +68,8 @@ class PlanCreditPaymentDisplayTest extends TestCase
             ->call('toggleCategory', $debt->category_id)
             ->assertSee('Январский')
             ->call('toggleDeals', $line->id)
-            ->assertSee('31/12/2026')
-            ->assertSee(Money::format(3_344));
+            ->assertDontSee('31/12/2026')
+            ->assertDontSee(Money::format(3_344));
 
         $this->assertStringContainsString(
             $this->rowRatio(Money::format(0), Money::format($usual)),
@@ -93,7 +94,7 @@ class PlanCreditPaymentDisplayTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
-            ->call('startPay')
+            ->call('chooseInstallment')
             ->set('payAccountId', $account->id)
             ->call('payLine')
             ->assertHasNoErrors();
@@ -168,20 +169,22 @@ class PlanCreditPaymentDisplayTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $creditea])
-            ->call('startPay')
+            ->call('chooseInstallment')
             ->set('payAccountId', $account->id)
             ->call('payLine')
             ->assertHasNoErrors();
 
         $this->earlyPay($user, $creditea->fresh(), $account, '33,44');
 
-        $payment = Transaction::query()->where('plan_line_id', $januaryLine->id)->firstOrFail();
+        $payment = Transaction::query()->where('household_id', $household->id)->where('amount_cents', 3_344)->firstOrFail();
+        $this->assertNull($payment->plan_line_id);
         $december = app(PeriodGenerator::class)->periodFor($household, CarbonImmutable::parse('2026-12-31'));
 
         $page = Livewire::actingAs($user)
             ->withQueryParams(['period' => $december->id])
             ->test(Dashboard::class)
             ->call('toggleCategory', $category->id)
+            ->call('toggleDeals', $decemberLine->id)
             ->assertSee('Creditea')
             ->assertSee('SMScredit')
             ->assertSee('31/12/2026')
@@ -198,10 +201,13 @@ class PlanCreditPaymentDisplayTest extends TestCase
         $this->assertTrue($crediteaAt < $paymentAt);
         $this->assertTrue($paymentAt < $smsAt);
         $this->assertStringContainsString(
-            $this->rowRatio(Money::format(5_312), Money::format(5_312)),
+            $this->rowRatio(Money::format(8_656), Money::format(5_312)),
             $html,
         );
-        $this->assertSame(1, Transaction::query()->where('plan_line_id', $januaryLine->id)->count());
+        $this->assertStringContainsString('wire:key="line-'.$decemberLine->id.'" class="budget-nested budget-over-plan"', $html);
+        $this->assertStringContainsString($this->rowRatio(Money::format(8_656), Money::format(27_747)), $html);
+        $this->assertSame(11_169, $januaryLine->fresh()->installment->outstandingCents());
+        $this->assertSame(0, Transaction::query()->where('plan_line_id', $januaryLine->id)->count());
         $this->assertSame((int) $creditea->id, (int) $januaryLine->fresh()->installment->debt_id);
         $this->assertSame(0, Transaction::query()->where('plan_line_id', $smsLine->id)->where('amount_cents', 3_344)->count());
     }
@@ -342,7 +348,8 @@ class PlanCreditPaymentDisplayTest extends TestCase
         $this->get('/help')
             ->assertOk()
             ->assertSee($sentence)
-            ->assertSee('Досрочная оплата на плане не считается оплатой этой строки: строка по-прежнему показывает полную сумму платежа.');
+            ->assertSee('Добровольный платёж на плане стоит у строки этого кредита на дату оплаты и входит в факт этой строки.')
+            ->assertSee('Если факт больше плана строки, строка показывает перерасход.');
 
         $this->get('/contacts')
             ->assertOk()
@@ -447,8 +454,9 @@ class PlanCreditPaymentDisplayTest extends TestCase
             null,
             0,
             [
-                ['sequence' => 1, 'due_on' => $decemberDue, 'principal_before_cents' => $decemberCents + $januaryCents, 'principal_cents' => $decemberCents, 'interest_cents' => 0, 'other_cents' => 0, 'fee_cents' => 0, 'total_cents' => $decemberCents],
-                ['sequence' => 2, 'due_on' => $januaryDue, 'principal_before_cents' => $januaryCents, 'principal_cents' => $januaryCents, 'interest_cents' => 0, 'other_cents' => 0, 'fee_cents' => 0, 'total_cents' => $januaryCents],
+                ['sequence' => 1, 'due_on' => $decemberDue, 'principal_before_cents' => $decemberCents + ($januaryCents * 2), 'principal_cents' => $decemberCents, 'interest_cents' => 0, 'other_cents' => 0, 'fee_cents' => 0, 'total_cents' => $decemberCents],
+                ['sequence' => 2, 'due_on' => $januaryDue, 'principal_before_cents' => $januaryCents * 2, 'principal_cents' => $januaryCents, 'interest_cents' => 0, 'other_cents' => 0, 'fee_cents' => 0, 'total_cents' => $januaryCents],
+                ['sequence' => 3, 'due_on' => '2027-02-12', 'principal_before_cents' => $januaryCents, 'principal_cents' => $januaryCents, 'interest_cents' => 0, 'other_cents' => 0, 'fee_cents' => 0, 'total_cents' => $januaryCents],
             ],
             DebtDirection::Borrow,
             kind: DebtKind::Bank,

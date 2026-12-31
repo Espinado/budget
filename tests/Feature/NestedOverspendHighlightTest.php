@@ -173,7 +173,7 @@ class NestedOverspendHighlightTest extends TestCase
         );
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $inbank])
-            ->call('startPay')
+            ->call('chooseInstallment')
             ->set('payAccountId', $account->id)
             ->call('payLine')
             ->assertHasNoErrors();

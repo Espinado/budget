@@ -23,19 +23,23 @@ class DebtPayButtonsTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_the_debt_card_shows_pay_and_early_without_the_parts_button(): void
+    public function test_the_debt_card_shows_one_pay_button_and_three_actions(): void
     {
         [$user, $debt] = $this->schedule();
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
             ->assertSee('Оплатить')
-            ->assertSee('Досрочно')
+            ->assertDontSee('Досрочно')
             ->assertDontSee('Частями')
             ->assertSee('wire:click="startPay"', false)
-            ->assertSee('wire:click="openEarly"', false)
+            ->assertDontSee('wire:click="openEarly"', false)
             ->assertDontSee('wire:click="openParts"', false)
             ->assertSee('data-focus-open', false)
+            ->call('startPay')
+            ->assertSee('Добровольный платёж')
+            ->assertSee('Закрыть кредит полностью')
+            ->assertSee('Оплатить ежемесячный платёж')
             ->assertDontSee('Частями записывает меньшую сумму')
             ->assertDontSee('Ближайший платёж стоит в следующем месяце');
     }
@@ -47,7 +51,7 @@ class DebtPayButtonsTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
-            ->call('startPay')
+            ->call('chooseInstallment')
             ->assertSet('paying', true)
             ->assertSet('operationAmount', '30,00')
             ->assertSee('data-focus-fields', false)
@@ -74,7 +78,7 @@ class DebtPayButtonsTest extends TestCase
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt->fresh()])
             ->assertDontSee('wire:click="startPay" disabled', false)
-            ->call('startPay')
+            ->call('chooseInstallment')
             ->assertSet('operationAmount', '20,00')
             ->set('operationAmount', '20,00')
             ->set('operationDate', '15.11.2026')
@@ -92,7 +96,7 @@ class DebtPayButtonsTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
-            ->call('startPay')
+            ->call('chooseInstallment')
             ->set('payAccountId', $account->id)
             ->call('confirmPay')
             ->assertHasNoErrors();
@@ -102,20 +106,24 @@ class DebtPayButtonsTest extends TestCase
         $this->assertNotNull($debt->installments()->where('sequence', 1)->value('paid_transaction_id'));
     }
 
-    public function test_an_amount_above_the_nearest_payment_asks_for_early_pay(): void
+    public function test_an_installment_amount_above_the_nearest_payment_covers_the_row_and_reduces_the_loan(): void
     {
         [$user, $debt, $line, $account] = $this->schedule();
+        $principalBefore = (int) $debt->fresh()->principal_cents;
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
-            ->call('startPay')
+            ->call('chooseInstallment')
+            ->set('earlyEffect', 'term')
             ->set('operationAmount', '40,00')
             ->set('payAccountId', $account->id)
             ->call('confirmPay')
-            ->assertHasErrors(['operationAmount'])
-            ->assertSee('Сумма больше ближайшего платежа. Для большей суммы откройте «Досрочно».');
+            ->assertHasNoErrors();
 
-        $this->assertSame(0, Transaction::query()->where('plan_line_id', $line->id)->count());
+        $this->assertSame(1, Transaction::query()->where('plan_line_id', $line->id)->count());
+        $this->assertSame(4_000, (int) Transaction::query()->where('plan_line_id', $line->id)->value('amount_cents'));
+        $this->assertNotNull($debt->installments()->where('sequence', 1)->value('paid_transaction_id'));
+        $this->assertLessThan($principalBefore, (int) $debt->fresh()->principal_cents);
     }
 
     public function test_the_old_parts_action_still_records_a_partial_payment(): void
@@ -150,7 +158,7 @@ class DebtPayButtonsTest extends TestCase
             ->assertSee('Сократить срок');
     }
 
-    public function test_the_latvian_card_uses_the_two_payment_buttons(): void
+    public function test_the_latvian_card_uses_one_payment_button(): void
     {
         [$user, $debt] = $this->schedule();
         app()->setLocale('lv');
@@ -158,8 +166,12 @@ class DebtPayButtonsTest extends TestCase
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
             ->assertSee('Samaksāt')
-            ->assertSee('Pirms termiņa')
+            ->assertDontSee('Pirms termiņa')
             ->assertDontSee('Pa daļām')
+            ->call('startPay')
+            ->assertSee('Brīvprātīgs maksājums')
+            ->assertSee('Slēgt kredītu pilnībā')
+            ->assertSee('Samaksāt mēneša maksājumu')
             ->assertSee('Samaksāts 0 no')
             ->assertDontSee('Оплачено');
     }

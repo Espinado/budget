@@ -53,7 +53,7 @@ class EarlyPrepayKeepsInstallmentTest extends TestCase
         $this->assertSame(0, $current->paidCents());
         $this->assertNull($current->paid_transaction_id);
         $this->assertSame(2_000, (int) $payment->amount_cents);
-        $this->assertSame((int) $current->plan_line_id, (int) $payment->plan_line_id);
+        $this->assertNull($payment->plan_line_id);
         $this->assertLessThan($principalBefore, (int) $debt->principal_cents);
         $this->assertLessThanOrEqual($openBefore, $openAfter);
         $this->assertSame($laterBefore, (int) $debt->installments->firstWhere('sequence', 2)->total_cents);
@@ -79,7 +79,7 @@ class EarlyPrepayKeepsInstallmentTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt->fresh()])
-            ->call('startPay')
+            ->call('chooseInstallment')
             ->set('payAccountId', $account->id)
             ->set('operationAmount', Money::toInput($usual))
             ->call('confirmPay')
@@ -90,7 +90,8 @@ class EarlyPrepayKeepsInstallmentTest extends TestCase
 
         $this->assertNotNull($current->paid_transaction_id);
         $this->assertSame($usual, $current->paidCents());
-        $this->assertSame(2, Transaction::query()->where('plan_line_id', $current->plan_line_id)->count());
+        $this->assertSame(1, Transaction::query()->where('plan_line_id', $current->plan_line_id)->count());
+        $this->assertNull(Transaction::query()->where('amount_cents', 2_000)->value('plan_line_id'));
         $this->assertSame((int) $following->total_cents, $following->outstandingCents());
     }
 
@@ -126,7 +127,7 @@ class EarlyPrepayKeepsInstallmentTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
-            ->call('startPay')
+            ->call('chooseInstallment')
             ->set('payAccountId', $account->id)
             ->set('operationAmount', '20,00')
             ->call('confirmPay')
@@ -143,22 +144,22 @@ class EarlyPrepayKeepsInstallmentTest extends TestCase
     {
         $this->get('/help')
             ->assertOk()
-            ->assertSee('Досрочная оплата, даже меньше ближайшего платежа, уменьшает долг и не уменьшает сумму ближайшего платежа.')
-            ->assertSee('Даже если она меньше ближайшего платежа, сумма ближайшего платежа не уменьшается.');
+            ->assertSee('Добровольный платёж идёт вне графика на текущую дату, уменьшает долг и не оплачивает плановую строку.')
+            ->assertSee('Даже если он меньше ближайшего платежа, сумма ближайшего платежа не уменьшается.');
 
         $this->get('/contacts')
             ->assertOk()
-            ->assertSee('Досрочная оплата, даже меньше ближайшего платежа, уменьшает долг и не уменьшает сумму ближайшего платежа.');
+            ->assertSee('Добровольный платёж идёт вне графика на текущую дату, уменьшает долг и не оплачивает плановую строку.');
 
         $this->withHeader('Accept-Language', 'lv')
             ->get('/help')
             ->assertOk()
-            ->assertSee('Pirmstermiņa maksājums, pat mazāks par tuvāko maksājumu, samazina parādu un nesamazina tuvākā maksājuma summu.', false);
+            ->assertSee('Brīvprātīgs maksājums ir ārpus grafika pašreizējā datumā, samazina parādu un neapmaksā plānoto rindu.', false);
 
         $this->withHeader('Accept-Language', 'en')
             ->get('/contacts')
             ->assertOk()
-            ->assertSee('An early payment, even one smaller than the nearest payment, reduces the loan and does not reduce the nearest payment amount.', false);
+            ->assertSee('A voluntary payment is outside the schedule on the current date, reduces the loan and does not pay the planned row.', false);
 
         app()->setLocale('ru');
     }

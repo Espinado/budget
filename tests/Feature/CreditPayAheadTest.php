@@ -44,7 +44,7 @@ class CreditPayAheadTest extends TestCase
 
         Livewire::actingAs($creditUser)
             ->test(DebtShow::class, ['debt' => $fromCredit])
-            ->call('startPay')
+            ->call('chooseInstallment')
             ->set('payAccountId', $otherAccount->id)
             ->call('payLine')
             ->assertHasNoErrors();
@@ -81,7 +81,7 @@ class CreditPayAheadTest extends TestCase
 
         Livewire::actingAs($creditUser)
             ->test(DebtShow::class, ['debt' => $fromCredit])
-            ->call('startPay')
+            ->call('chooseInstallment')
             ->set('payAccountId', $otherAccount->id)
             ->call('payLine')
             ->assertHasNoErrors();
@@ -135,7 +135,7 @@ class CreditPayAheadTest extends TestCase
             ->assertDontSee('wire:click="openParts"', false)
             ->assertDontSee('Ближайший платёж стоит в следующем месяце.')
             ->assertDontSee('Этот платёж ещё не в текущем месяце.')
-            ->call('startPay')
+            ->call('chooseInstallment')
             ->set('payAccountId', $account->id)
             ->call('payLine')
             ->assertHasNoErrors();
@@ -183,7 +183,7 @@ class CreditPayAheadTest extends TestCase
             ->test(DebtShow::class, ['debt' => $debt])
             ->assertDontSee('wire:click="startPay" disabled', false)
             ->assertDontSee('Ближайший платёж стоит в следующем месяце.')
-            ->call('startPay')
+            ->call('chooseInstallment')
             ->set('payAccountId', $account->id)
             ->call('payLine')
             ->assertHasNoErrors();
@@ -211,12 +211,13 @@ class CreditPayAheadTest extends TestCase
             ->call('addOperation')
             ->assertHasNoErrors();
 
-        $payment = Transaction::query()->where('plan_line_id', $line->id)->firstOrFail();
+        $payment = Transaction::query()->where('amount_cents', 10_000)->firstOrFail();
         $december = app(PeriodGenerator::class)->periodFor($debt->household, CarbonImmutable::parse('2026-12-13'));
 
+        $this->assertNull($payment->plan_line_id);
         $this->assertSame('2026-12-13', $payment->occurred_on->toDateString());
         $this->assertSame((int) $december->id, (int) $payment->period_id);
-        $this->assertSame(1, Transaction::query()->where('plan_line_id', $line->id)->count());
+        $this->assertSame(0, Transaction::query()->where('plan_line_id', $line->id)->count());
         $this->assertNull($line->installment()->firstOrFail()->paid_transaction_id);
     }
 
@@ -227,7 +228,7 @@ class CreditPayAheadTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
-            ->call('startPay')
+            ->call('chooseInstallment')
             ->set('payAccountId', $account->id)
             ->call('payLine')
             ->assertHasNoErrors();
@@ -254,7 +255,7 @@ class CreditPayAheadTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(DebtShow::class, ['debt' => $debt])
-            ->call('startPay')
+            ->call('chooseInstallment')
             ->set('payAccountId', $account->id)
             ->call('payLine')
             ->assertHasNoErrors();

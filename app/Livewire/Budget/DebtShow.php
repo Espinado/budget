@@ -332,19 +332,55 @@ class DebtShow extends Component
 
     public function startPay(): void
     {
+        $this->payableLine();
+        $this->resetPaymentForms();
+        $this->paying = false;
+        $this->payMode = 'choose';
+        $this->payAccountId = null;
+        $this->paymentNonce = (string) Str::uuid();
+    }
+
+    public function chooseInstallment(): void
+    {
         $line = $this->payableLine();
         $this->resetPaymentForms();
         $this->paying = true;
+        $this->payMode = 'installment';
         $this->payAccountId = $line->account_id;
         $this->operationAccountId = $line->account_id;
         $this->operationDate = $this->today()->toDateString();
         $this->paymentNonce = (string) Str::uuid();
         $this->operationAmount = Money::toInput($this->outstandingCents());
+        $this->earlyEffect = app(EarlyPayoff::class)->effectFor($this->debt());
+    }
+
+    public function chooseVoluntary(): void
+    {
+        $this->openEarly();
+        $this->operationAmount = '';
+    }
+
+    public function choosePayoff(): void
+    {
+        $debt = $this->debt()->load(['installments.planLine.transactions', 'household']);
+        $quote = app(EarlyPayoff::class)->quote($debt);
+        $this->resetPaymentForms();
+        $this->paying = false;
+        $this->payMode = 'payoff';
+        $this->paymentNonce = (string) Str::uuid();
+        $this->operationDate = $this->today()->toDateString();
+        $this->operationAmount = Money::toInput($quote['total_cents']);
+        $this->earlyEffect = app(EarlyPayoff::class)->effectFor($debt);
+
+        $next = $debt->installments->first(fn (DebtInstallment $row): bool => ! $row->isPaid() && (int) $row->total_cents > 0);
+        $this->operationAccountId = $next?->planLine?->account_id;
+        $this->payAccountId = $this->operationAccountId;
     }
 
     public function cancelPay(): void
     {
         $this->paying = false;
+        $this->payMode = '';
         $this->payAccountId = null;
         $this->reset('operationAmount', 'operationDate', 'operationAccountId', 'operationNote', 'operationReceipt', 'paymentNonce');
         $this->resetErrorBag();
@@ -362,13 +398,23 @@ class DebtShow extends Component
             ]);
         }
 
-        if ($cents > $outstanding) {
+        $date = $this->operationDate !== ''
+            ? $this->typedDay($this->operationDate, 'operationDate')
+            : $this->today();
+        $quote = app(EarlyPayoff::class)->quote(
+            $this->debt()->load(['installments.planLine.transactions', 'household']),
+            $date,
+        );
+
+        if ($cents > $quote['total_cents']) {
             throw ValidationException::withMessages([
-                'operationAmount' => __('Сумма больше ближайшего платежа. Для большей суммы откройте «Досрочно».'),
+                'operationAmount' => __('Сумма больше, чем нужно, чтобы закрыть кредит. Закрытие стоит ').money($quote['total_cents']).'.',
             ]);
         }
 
         $line = $this->payableLine();
+        $effect = $this->earlyEffect;
+        app(EarlyPayoff::class)->rememberEffect($this->debt(), $effect);
 
         if ($cents === $outstanding && ! $line->transactions()->exists() && $outstanding === (int) $line->amount_cents) {
             $this->payLine($periods);
@@ -384,6 +430,34 @@ class DebtShow extends Component
             $this->paying = false;
             $this->payAccountId = null;
         }
+
+        if ($cents > $outstanding) {
+            $payment = Transaction::query()
+                ->where('plan_line_id', $line->id)
+                ->orderByDesc('id')
+                ->first();
+
+            if ($payment !== null) {
+                app(DebtBook::class)->applyEarlyRemainder(
+                    $this->debt()->fresh(['installments.planLine.transactions', 'household']),
+                    $payment,
+                    $effect,
+                );
+            }
+        }
+    }
+
+    public function confirmPayoff(PeriodGenerator $periods): void
+    {
+        $this->payMode = 'payoff';
+        $date = $this->typedDay($this->operationDate !== '' ? $this->operationDate : $this->today()->format('d.m.Y'), 'operationDate');
+        $quote = app(EarlyPayoff::class)->quote(
+            $this->debt()->load(['installments.planLine.transactions', 'household']),
+            $date,
+        );
+        $this->operationAmount = Money::toInput($quote['total_cents']);
+        $this->operationAccountId = $this->operationAccountId ?: $this->payAccountId;
+        $this->addOperation($periods);
     }
 
     public function payLine(PeriodGenerator $periods): void
@@ -418,7 +492,7 @@ class DebtShow extends Component
         $this->refuseFactOutsideCurrent($date, 'pay', $periods);
 
         if (! $this->paying) {
-            $this->startPay();
+            $this->chooseInstallment();
 
             return;
         }
@@ -525,7 +599,7 @@ class DebtShow extends Component
         $date = $this->typedDay($this->operationDate, 'operationDate');
         $this->refuseFactOutsideCurrent($date, 'operationDate', $periods);
 
-        if ($this->payMode === 'early') {
+        if (in_array($this->payMode, ['early', 'voluntary', 'payoff', 'installment', 'parts'], true)) {
             app(EarlyPayoff::class)->rememberEffect($this->debt(), $this->earlyEffect);
         }
         $line = $this->payableLine()->load('category');
@@ -545,13 +619,18 @@ class DebtShow extends Component
         }
 
         $nonce = $this->paymentNonce;
-        $early = $this->payMode === 'early';
+        $early = in_array($this->payMode, ['early', 'voluntary', 'payoff'], true);
         $effect = $this->earlyEffect;
         $transaction = null;
+        $debtId = (int) $this->debt()->id;
 
         try {
-            DB::transaction(function () use ($periods, $line, $cents, $date, $account, $nonce, &$transaction): void {
-                PlanLine::query()->whereKey($line->id)->lockForUpdate()->firstOrFail();
+            DB::transaction(function () use ($periods, $line, $cents, $date, $account, $nonce, $early, $debtId, &$transaction): void {
+                if ($early) {
+                    Debt::query()->whereKey($debtId)->lockForUpdate()->firstOrFail();
+                } else {
+                    PlanLine::query()->whereKey($line->id)->lockForUpdate()->firstOrFail();
+                }
 
                 if ($nonce === '' || ! Cache::add('debt-pay:'.$nonce, true, 120)) {
                     return;
@@ -564,7 +643,7 @@ class DebtShow extends Component
                     $cents,
                     $date,
                     $this->operationNote !== '' ? $this->operationNote : null,
-                    $line,
+                    $early ? null : $line,
                     auth()->id(),
                     $account,
                 );
@@ -585,7 +664,12 @@ class DebtShow extends Component
         $this->storeReceipt($transaction, $this->operationReceipt);
 
         if ($early) {
-            app(DebtBook::class)->applyEarlyRemainder(
+            $book = app(DebtBook::class);
+            $book->settleEarlyPayment(
+                $this->debt()->fresh(['installments.planLine.transactions', 'household']),
+                $transaction,
+            );
+            $book->applyEarlyRemainder(
                 $this->debt()->fresh(['installments.planLine.transactions', 'household']),
                 $transaction,
                 $effect,
@@ -616,7 +700,9 @@ class DebtShow extends Component
         $line = $next?->planLine;
         $progress = $debt->scheduleProgress();
         $earlyAsOf = AppDate::parse($this->operationDate) ?? $this->today();
-        $early = $this->payMode === 'early' ? app(EarlyPayoff::class)->quote($debt, $earlyAsOf) : null;
+        $early = in_array($this->payMode, ['early', 'voluntary', 'payoff', 'installment'], true)
+            ? app(EarlyPayoff::class)->quote($debt, $earlyAsOf)
+            : null;
         $earlyPreview = null;
         $earlyChoice = null;
         $forecast = $daily?->forecast($debt) ?? [];
@@ -625,7 +711,13 @@ class DebtShow extends Component
 
         if ($early !== null) {
             $typed = Money::toCents(Money::normalize($this->operationAmount));
-            $earlyPreview = $typed === null || $typed <= 0 ? null : app(EarlyPayoff::class)->preview($debt, $typed, $earlyAsOf, $this->earlyEffect);
+            $earlyPreview = $typed === null || $typed <= 0 ? null : app(EarlyPayoff::class)->preview(
+                $debt,
+                $typed,
+                $earlyAsOf,
+                $this->earlyEffect,
+                $this->payMode === 'installment',
+            );
         }
 
         if ($earlyPreview !== null) {
