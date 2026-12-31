@@ -206,6 +206,135 @@ class PlanCreditPaymentDisplayTest extends TestCase
         $this->assertSame(0, Transaction::query()->where('plan_line_id', $smsLine->id)->where('amount_cents', 3_344)->count());
     }
 
+    public function test_credits_section_and_plan_row_payments_stay_on_the_paid_credit(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-15 12:00:00', 'Europe/Riga'));
+        [$user, $household, $category, $account] = $this->household();
+        $creditea = $this->credit($household, $category, 'Creditea', '2026-12-12', 5_312, '2027-01-12', 11_169);
+        $inbank = $this->credit($household, $category, 'Inbank', '2026-12-15', 15_403, '2027-01-15', 15_403);
+        $sms = $this->credit($household, $category, 'SMScredit', '2026-12-27', 7_032, '2027-01-27', 7_032);
+        $crediteaLine = $creditea->installments()->where('sequence', 1)->firstOrFail()->planLine;
+        $inbankLine = $inbank->installments()->where('sequence', 1)->firstOrFail()->planLine;
+        $smsLine = $sms->installments()->where('sequence', 1)->firstOrFail()->planLine;
+        $december = app(PeriodGenerator::class)->periodFor($household, CarbonImmutable::parse('2026-12-15'));
+
+        Livewire::actingAs($user)
+            ->test(DebtShow::class, ['debt' => $creditea])
+            ->call('openParts')
+            ->set('operationAmount', '10,00')
+            ->set('operationDate', '15.12.2026')
+            ->set('operationAccountId', $account->id)
+            ->call('addOperation')
+            ->assertHasNoErrors();
+
+        $crediteaPayment = Transaction::query()->where('plan_line_id', $crediteaLine->id)->firstOrFail();
+
+        $this->assertSame(1_000, (int) $crediteaPayment->amount_cents);
+        $this->assertSame((int) $creditea->id, (int) $crediteaLine->fresh()->installment->debt_id);
+        $this->assertSame(0, Transaction::query()->where('plan_line_id', $smsLine->id)->count());
+        $this->assertSame(7_032, $sms->installments()->where('sequence', 1)->firstOrFail()->outstandingCents());
+
+        Livewire::actingAs($user)
+            ->withQueryParams(['period' => $december->id])
+            ->test(Dashboard::class)
+            ->call('toggleDetail', $smsLine->id)
+            ->set('operationAmount', '12,00')
+            ->set('operationDate', '15.12.2026')
+            ->set('operationAccountId', $account->id)
+            ->call('addOperation')
+            ->assertHasNoErrors();
+
+        $smsPayment = Transaction::query()->where('plan_line_id', $smsLine->id)->firstOrFail();
+
+        $this->assertSame(1_200, (int) $smsPayment->amount_cents);
+        $this->assertSame((int) $sms->id, (int) $smsLine->fresh()->installment->debt_id);
+        $this->assertSame(1, Transaction::query()->where('plan_line_id', $crediteaLine->id)->count());
+        $this->assertSame(1_000, (int) Transaction::query()->where('plan_line_id', $crediteaLine->id)->sum('amount_cents'));
+        $this->assertSame(4_312, $creditea->installments()->where('sequence', 1)->firstOrFail()->outstandingCents());
+        $this->assertSame(5_832, $sms->installments()->where('sequence', 1)->firstOrFail()->outstandingCents());
+        $this->assertSame(0, Transaction::query()->where('plan_line_id', $crediteaLine->id)->where('amount_cents', 1_200)->count());
+        $this->assertSame(0, Transaction::query()->where('plan_line_id', $smsLine->id)->where('amount_cents', 1_000)->count());
+        $this->assertSame(15_403, $inbank->installments()->where('sequence', 1)->firstOrFail()->outstandingCents());
+        $this->assertSame(0, Transaction::query()->where('plan_line_id', $inbankLine->id)->count());
+
+        Livewire::actingAs($user)
+            ->withQueryParams(['period' => $december->id])
+            ->test(Dashboard::class)
+            ->call('payLine', $inbankLine->id)
+            ->set('payAccountId', $account->id)
+            ->call('payLine', $inbankLine->id)
+            ->assertHasNoErrors();
+
+        $inbankPayment = Transaction::query()->where('plan_line_id', $inbankLine->id)->firstOrFail();
+
+        $this->assertSame(15_403, (int) $inbankPayment->amount_cents);
+        $this->assertSame((int) $inbank->id, (int) $inbankLine->fresh()->installment->debt_id);
+        $this->assertSame(0, $inbank->installments()->where('sequence', 1)->firstOrFail()->outstandingCents());
+        $this->assertSame(4_312, $creditea->installments()->where('sequence', 1)->firstOrFail()->outstandingCents());
+        $this->assertSame(5_832, $sms->installments()->where('sequence', 1)->firstOrFail()->outstandingCents());
+        $this->assertSame(1, Transaction::query()->where('plan_line_id', $crediteaLine->id)->count());
+        $this->assertSame(1, Transaction::query()->where('plan_line_id', $smsLine->id)->count());
+        $this->assertSame(0, Transaction::query()->where('plan_line_id', $crediteaLine->id)->whereKey($inbankPayment->id)->count());
+        $this->assertSame(0, Transaction::query()->where('plan_line_id', $smsLine->id)->whereKey($inbankPayment->id)->count());
+
+        $crediteaPage = Livewire::actingAs($user)
+            ->withQueryParams(['period' => $december->id])
+            ->test(Dashboard::class)
+            ->call('toggleCategory', $category->id)
+            ->call('toggleDeals', $crediteaLine->id)
+            ->assertSee(Money::format(1_000));
+
+        $crediteaHtml = $crediteaPage->html();
+        $crediteaAt = strpos($crediteaHtml, 'wire:key="line-'.$crediteaLine->id.'"');
+        $crediteaDealAt = strpos($crediteaHtml, 'wire:key="deal-'.$crediteaPayment->id.'"');
+        $inbankAt = strpos($crediteaHtml, 'wire:key="line-'.$inbankLine->id.'"');
+
+        $this->assertNotFalse($crediteaAt);
+        $this->assertNotFalse($crediteaDealAt);
+        $this->assertNotFalse($inbankAt);
+        $this->assertTrue($crediteaAt < $crediteaDealAt);
+        $this->assertTrue($crediteaDealAt < $inbankAt);
+        $this->assertStringNotContainsString('wire:key="deal-'.$smsPayment->id.'"', $crediteaHtml);
+        $this->assertStringNotContainsString('wire:key="deal-'.$inbankPayment->id.'"', $crediteaHtml);
+
+        $smsPage = Livewire::actingAs($user)
+            ->withQueryParams(['period' => $december->id])
+            ->test(Dashboard::class)
+            ->call('toggleCategory', $category->id)
+            ->call('toggleDeals', $smsLine->id)
+            ->assertSee(Money::format(1_200));
+
+        $smsHtml = $smsPage->html();
+        $smsAt = strpos($smsHtml, 'wire:key="line-'.$smsLine->id.'"');
+        $smsDealAt = strpos($smsHtml, 'wire:key="deal-'.$smsPayment->id.'"');
+
+        $this->assertNotFalse($smsAt);
+        $this->assertNotFalse($smsDealAt);
+        $this->assertTrue($smsAt < $smsDealAt);
+        $this->assertStringNotContainsString('wire:key="deal-'.$crediteaPayment->id.'"', $smsHtml);
+        $this->assertStringNotContainsString('wire:key="deal-'.$inbankPayment->id.'"', $smsHtml);
+
+        $inbankPage = Livewire::actingAs($user)
+            ->withQueryParams(['period' => $december->id])
+            ->test(Dashboard::class)
+            ->call('toggleCategory', $category->id)
+            ->call('toggleDeals', $inbankLine->id)
+            ->assertSee(Money::format(15_403));
+
+        $inbankHtml = $inbankPage->html();
+        $inbankAt = strpos($inbankHtml, 'wire:key="line-'.$inbankLine->id.'"');
+        $inbankDealAt = strpos($inbankHtml, 'wire:key="deal-'.$inbankPayment->id.'"');
+        $smsAt = strpos($inbankHtml, 'wire:key="line-'.$smsLine->id.'"');
+
+        $this->assertNotFalse($inbankAt);
+        $this->assertNotFalse($inbankDealAt);
+        $this->assertNotFalse($smsAt);
+        $this->assertTrue($inbankAt < $inbankDealAt);
+        $this->assertTrue($inbankDealAt < $smsAt);
+        $this->assertStringNotContainsString('wire:key="deal-'.$crediteaPayment->id.'"', $inbankHtml);
+        $this->assertStringNotContainsString('wire:key="deal-'.$smsPayment->id.'"', $inbankHtml);
+    }
+
     public function test_help_says_a_credit_payment_is_named_on_the_month_it_was_recorded(): void
     {
         $sentence = 'Платёж по кредиту из раздела долгов виден под этим кредитом на плане того месяца, в котором его записали: название кредита, дата и сумма.';
