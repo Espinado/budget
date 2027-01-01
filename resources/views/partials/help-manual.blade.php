@@ -52,11 +52,11 @@
             </div>
             <div class="help-shots mt-4 clear-both grid grid-cols-1 items-start gap-4 md:grid-cols-2">
                 <figure class="w-full max-w-sm">
-                    <img src="{{ asset('images/help/register.jpg') }}" alt="{{ __('Форма регистрации: имя, почта, пароль два раза и кнопка Создать аккаунт.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/register.jpg') }}" alt="{{ __('Форма регистрации: имя, почта, пароль два раза и кнопка Создать аккаунт.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Регистрация нового аккаунта.') }}</figcaption>
                 </figure>
                 <figure class="w-full max-w-sm">
-                    <img src="{{ asset('images/help/opening.jpg') }}" alt="{{ __('Начальные остатки: четыре счёта, день начала периода, Сохранить и продолжить, Пропустить.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/opening.jpg') }}" alt="{{ __('Начальные остатки: четыре счёта, день начала периода, Сохранить и продолжить, Пропустить.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Сколько сейчас на счетах. Пустое поле — ноль.') }}</figcaption>
                 </figure>
             </div>
@@ -70,7 +70,7 @@
             <h2 class="text-lg font-medium">{{ __('Навигация') }}</h2>
             <div class="help-wrap mt-3 md:flow-root">
                 <figure class="help-shot mb-3 w-full max-w-sm md:float-left md:mr-5 md:mb-4">
-                    <img src="{{ asset('images/help/header.jpg') }}?v=8" alt="{{ __('Шапка на телефоне в одну строку: логотип и полное название Family Money, справа знак вопроса, флаг с коротким кодом языка и значок темы.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/header.jpg') }}?v=8" alt="{{ __('Шапка на телефоне в одну строку: логотип и полное название Family Money, справа знак вопроса, флаг с коротким кодом языка и значок темы.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Знак вопроса в шапке открывает эту помощь.') }}</figcaption>
                 </figure>
                 <div class="space-y-3 text-lg text-stone-700">
@@ -86,7 +86,7 @@
             <h2 class="text-lg font-medium">{{ __('Вход') }}</h2>
             <div class="help-wrap mt-3 md:flow-root">
                 <figure class="help-shot mb-3 w-full max-w-sm md:float-left md:mr-5 md:mb-4">
-                    <img src="{{ asset('images/help/login.jpg') }}?v=2" alt="{{ __('Форма входа: почта, пароль, запомнить меня, забыли пароль, войти.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/login.jpg') }}?v=2" alt="{{ __('Форма входа: почта, пароль, запомнить меня, забыли пароль, войти.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Страница входа.') }}</figcaption>
                 </figure>
                 <div class="space-y-3 text-lg text-stone-700">
@@ -100,7 +100,7 @@
             <h2 class="text-lg font-medium">{{ __('Семья') }}</h2>
             <div class="help-wrap mt-3 md:flow-root">
                 <figure class="help-shot mb-3 w-full max-w-sm md:float-left md:mr-5 md:mb-4">
-                    <img src="{{ asset('images/help/family.jpg') }}" alt="{{ __('Блок Семья: участник Демо, поля имя и почта, кнопка Пригласить.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/family.jpg') }}" alt="{{ __('Блок Семья: участник Демо, поля имя и почта, кнопка Пригласить.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Имя, почта и «Пригласить». В списке те, кто уже ведёт этот бюджет.') }}</figcaption>
                 </figure>
                 <p class="text-lg text-stone-700">{{ __('В настройках, в блоке «Семья», укажите имя и почту мужа или жены и нажмите «Пригласить». На почту придёт ссылка, чтобы задать свой пароль. В списке под заголовком — кто уже в бюджете. После входа оба видят один бюджет. Когда один записывает приход, расход, перевод или строку плана, у другого внизу экрана появляется уведомление, а суммы на странице обновляются сами. Пока открыта форма и идёт набор текста, страница подождёт и обновится, когда поле освободится.') }}</p>
@@ -111,7 +111,7 @@
             <h2 class="text-lg font-medium">{{ __('Месяц') }}</h2>
             <div class="help-wrap mt-3 md:flow-root">
                 <figure class="help-shot mb-3 w-full max-w-sm md:float-left md:mr-5 md:mb-4">
-                    <img src="{{ asset('images/help/month.jpg') }}" alt="{{ __('Октябрь 2026, стрелки влево и вправо, кружок прогресса месяца.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/month.jpg') }}" alt="{{ __('Октябрь 2026, стрелки влево и вправо, кружок прогресса месяца.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Переключение месяца.') }}</figcaption>
                 </figure>
                 <div class="space-y-3 text-lg text-stone-700">
@@ -121,11 +121,11 @@
             </div>
             <div class="help-shots mt-4 clear-both grid grid-cols-1 items-start gap-4 md:grid-cols-2">
                 <figure class="w-full max-w-sm">
-                    <img src="{{ asset('images/help/closed-month.jpg') }}" alt="{{ __('Сентябрь 2026: под датами написано, что период уже закончился.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/closed-month.jpg') }}" alt="{{ __('Сентябрь 2026: под датами написано, что период уже закончился.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Закрытый месяц можно открыть, но не изменить.') }}</figcaption>
                 </figure>
                 <figure class="w-full max-w-sm">
-                    <img src="{{ asset('images/help/closed-plan.jpg') }}" alt="{{ __('Карточки плана сентября без кнопок Записать и без корзины.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/closed-plan.jpg') }}" alt="{{ __('Карточки плана сентября без кнопок Записать и без корзины.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('В закрытом месяце остаются суммы. Кнопок правки нет.') }}</figcaption>
                 </figure>
             </div>
@@ -135,7 +135,7 @@
             <h2 class="text-lg font-medium">{{ __('Счета и план месяца') }}</h2>
             <div class="help-wrap mt-3 md:flow-root">
                 <figure class="help-shot mb-3 w-full max-w-sm md:float-left md:mr-5 md:mb-4">
-                    <img src="{{ asset('images/help/wallets.jpg') }}?v=3" alt="{{ __('Всего денег на счетах, Копилка в накоплениях и план месяца: доход и расход.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/wallets.jpg') }}?v=3" alt="{{ __('Всего денег на счетах, Копилка в накоплениях и план месяца: доход и расход.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Счета, Копилка и план месяца.') }}</figcaption>
                 </figure>
                 <div class="space-y-3 text-lg text-stone-700">
@@ -151,7 +151,7 @@
             <h2 class="text-lg font-medium">{{ __('Сколько останется') }}</h2>
             <div class="help-wrap mt-3 md:flow-root">
                 <figure class="help-shot mb-3 w-full max-w-sm md:float-left md:mr-5 md:mb-4">
-                    <img src="{{ asset('images/help/balance.jpg') }}?v=6" alt="{{ __('Крупное число «останется к» дате конца периода и структура бюджета полосками с процентами.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/balance.jpg') }}?v=6" alt="{{ __('Крупное число «останется к» дате конца периода и структура бюджета полосками с процентами.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Сколько останется и доли плана.') }}</figcaption>
                 </figure>
                 <div class="space-y-3 text-lg text-stone-700">
@@ -172,7 +172,7 @@
             <h2 class="text-lg font-medium">{{ __('Кнопки над планом') }}</h2>
             <div class="help-wrap mt-3 md:flow-root">
                 <figure class="help-shot mb-3 w-full max-w-sm md:float-left md:mr-5 md:mb-4">
-                    <img src="{{ asset('images/help/actions.jpg') }}?v=3" alt="{{ __('Кнопки: копировать бюджет, перевод, добавить приход, добавить расход, добавить запись в бюджет.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/actions.jpg') }}?v=3" alt="{{ __('Кнопки: копировать бюджет, перевод, добавить приход, добавить расход, добавить запись в бюджет.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Копирование, перевод, приход, расход и запись в бюджет.') }}</figcaption>
                 </figure>
                 <div class="space-y-3 text-lg text-stone-700">
@@ -186,7 +186,7 @@
             <h2 class="text-lg font-medium">{{ __('Долги') }}</h2>
             <div class="help-wrap mt-3 md:flow-root">
                 <figure class="help-shot mb-3 w-full max-w-sm md:float-left md:mr-5 md:mb-4">
-                    <img src="{{ asset('images/help/debt-choices.jpg') }}" alt="{{ __('Форма нового долга: личный долг или банк / лизинг, дали или взяли, новый или существующий договор.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/debt-choices.jpg') }}" alt="{{ __('Форма нового долга: личный долг или банк / лизинг, дали или взяли, новый или существующий договор.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Сначала направление, потом договор и вид: кредит или лизинг.') }}</figcaption>
                 </figure>
                 <div class="space-y-3 text-lg text-stone-700">
@@ -199,25 +199,25 @@
             </div>
             <div class="help-shots mt-4 clear-both grid grid-cols-1 items-start gap-4 md:grid-cols-2">
                 <figure class="w-full max-w-sm">
-                    <img src="{{ asset('images/help/debt-lend.jpg') }}" alt="{{ __('Личный долг: полный возврат или возврат по частям.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/debt-lend.jpg') }}" alt="{{ __('Личный долг: полный возврат или возврат по частям.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Личный долг возвращают целиком или по частям.') }}</figcaption>
                 </figure>
                 <figure class="w-full max-w-sm">
-                    <img src="{{ asset('images/help/debt-running.jpg') }}" alt="{{ __('Существующий договор: остаток основной суммы, дата следующего платежа, дата окончания и ставка с EURIBOR.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/debt-running.jpg') }}" alt="{{ __('Существующий договор: остаток основной суммы, дата следующего платежа, дата окончания и ставка с EURIBOR.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('У существующего договора остаток основной суммы и ставка. EURIBOR вписывают сами.') }}</figcaption>
                 </figure>
                 <figure class="w-full max-w-sm">
-                    <img src="{{ asset('images/help/debt-preview.jpg') }}" alt="{{ __('Предпросмотр платежа существующего договора с фразой сверьте платёж с банком.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/debt-preview.jpg') }}" alt="{{ __('Предпросмотр платежа существующего договора с фразой сверьте платёж с банком.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Для уже идущего договора внизу написано: сверьте платёж с банком.') }}</figcaption>
                 </figure>
                 <figure class="w-full max-w-sm">
-                    <img src="{{ asset('images/help/debt-lease.jpg') }}" alt="{{ __('Лизинг: поле сколько останется выкупить в конце, заполнено круглой суммой 2000.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/debt-lease.jpg') }}" alt="{{ __('Лизинг: поле сколько останется выкупить в конце, заполнено круглой суммой 2000.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Операционный лизинг: сумма выкупа в конце. У финансового лизинга это поле оставляют пустым.') }}</figcaption>
                 </figure>
             </div>
             <div class="help-wrap mt-4 md:flow-root">
                 <figure class="help-shot mb-3 w-full max-w-sm md:float-left md:mr-5 md:mb-4">
-                    <img src="{{ asset('images/help/solvency.jpg') }}" alt="{{ __('Справа от ссылки к бюджету красная карточка: кредитоспособность нет.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/solvency.jpg') }}" alt="{{ __('Справа от ссылки к бюджету красная карточка: кредитоспособность нет.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Строка «Кредитоспособность: да» и значок «i». «Предварительно» пишется в пояснении.') }}</figcaption>
                 </figure>
                 <div class="space-y-3 text-lg text-stone-700">
@@ -228,7 +228,7 @@
             </div>
             <div class="help-shots mt-4 clear-both grid grid-cols-1 items-start gap-4 md:grid-cols-2">
                 <figure class="w-full max-w-sm">
-                    <img src="{{ asset('images/help/solvency-tip.jpg') }}" alt="{{ __('Открытое пояснение кредитоспособности: доля кредитных платежей, порог 40 процентов и пометка предварительно.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/solvency-tip.jpg') }}" alt="{{ __('Открытое пояснение кредитоспособности: доля кредитных платежей, порог 40 процентов и пометка предварительно.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Знак «i» показывает долю и когда ответ «Да».') }}</figcaption>
                 </figure>
             </div>
@@ -253,7 +253,7 @@
             <h2 class="text-lg font-medium">{{ __('Карточки плана') }}</h2>
             <div class="help-wrap mt-3 md:flow-root">
                 <figure class="help-shot mb-3 w-full max-w-sm md:float-left md:mr-5 md:mb-4">
-                    <img src="{{ asset('images/help/income.jpg') }}?v=2" alt="{{ __('Карточка аванса: план 200 евро, 0 процентов, корзина и кнопка Записать.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/income.jpg') }}?v=2" alt="{{ __('Карточка аванса: план 200 евро, 0 процентов, корзина и кнопка Записать.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Пока операций нет, слева ноль, справа план. Корзина и «Записать» на строке.') }}</figcaption>
                 </figure>
                 <div class="space-y-3 text-lg text-stone-700">
@@ -264,15 +264,15 @@
             </div>
             <div class="help-shots mt-4 clear-both grid grid-cols-1 items-start gap-4 md:grid-cols-2">
                 <figure class="w-full max-w-sm">
-                    <img src="{{ asset('images/help/expenses.jpg') }}?v=2" alt="{{ __('Строка Tet с фактом, полоской на 100 процентов и планом, и красная строка сигарет, где факт больше плана.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/expenses.jpg') }}?v=2" alt="{{ __('Строка Tet с фактом, полоской на 100 процентов и планом, и красная строка сигарет, где факт больше плана.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Бирюзовая полоска — факт догнал план. Красная карточка — расход больше плана.') }}</figcaption>
                 </figure>
                 <figure class="w-full max-w-sm">
-                    <img src="{{ asset('images/help/food.jpg') }}?v=2" alt="{{ __('Категория Питание без кнопки Записать: факт, полоска и план как сумма строк.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/food.jpg') }}?v=2" alt="{{ __('Категория Питание без кнопки Записать: факт, полоска и план как сумма строк.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('У категории кнопки «Записать» нет. Её план — сумма вложенных строк.') }}</figcaption>
                 </figure>
                 <figure class="w-full max-w-sm">
-                    <img src="{{ asset('images/help/nested.jpg') }}?v=2" alt="{{ __('Раскрытое питание: продукты домой и кофе, у строк есть Записать.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/nested.jpg') }}?v=2" alt="{{ __('Раскрытое питание: продукты домой и кофе, у строк есть Записать.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Стрелка открывает вложенные строки. «Записать» стоит на строке.') }}</figcaption>
                 </figure>
             </div>
@@ -282,7 +282,7 @@
             <h2 class="text-lg font-medium">{{ __('Записать операцию') }}</h2>
             <div class="help-wrap mt-3 md:flow-root">
                 <figure class="help-shot mb-3 w-full max-w-sm md:float-left md:mr-5 md:mb-4">
-                    <img src="{{ asset('images/help/record.jpg') }}" alt="{{ __('Форма операции по строке плана: сумма, дата, счёт, заметка, чек.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/record.jpg') }}" alt="{{ __('Форма операции по строке плана: сумма, дата, счёт, заметка, чек.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Операция по строке плана.') }}</figcaption>
                 </figure>
                 <div class="space-y-3 text-lg text-stone-700">
@@ -292,11 +292,11 @@
             </div>
             <div class="help-shots mt-4 clear-both grid grid-cols-1 items-start gap-4 md:grid-cols-2">
                 <figure class="w-full max-w-sm">
-                    <img src="{{ asset('images/help/expense.jpg') }}" alt="{{ __('Форма нового расхода: сумма, дата, категория, счёт, примечание и чек.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/expense.jpg') }}" alt="{{ __('Форма нового расхода: сумма, дата, категория, счёт, примечание и чек.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Быстрый расход. Приход выглядит так же.') }}</figcaption>
                 </figure>
                 <figure class="w-full max-w-sm">
-                    <img src="{{ asset('images/help/plan.jpg') }}" alt="{{ __('Форма новой строки плана: расход, приход или отложить, примечание, сумма и дата.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/plan.jpg') }}" alt="{{ __('Форма новой строки плана: расход, приход или отложить, примечание, сумма и дата.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('«Добавить запись в бюджет» — новая строка плана: расход, приход или «Отложить».') }}</figcaption>
                 </figure>
             </div>
@@ -306,7 +306,7 @@
             <h2 class="text-lg font-medium">{{ __('Список операций') }}</h2>
             <div class="help-wrap mt-3 md:flow-root">
                 <figure class="help-shot mb-3 w-full max-w-sm md:float-left md:mr-5 md:mb-4">
-                    <img src="{{ asset('images/help/deals.jpg') }}" alt="{{ __('Под строкой Tet операция: дата, заметка, сумма, чек, изменить и удалить.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/deals.jpg') }}" alt="{{ __('Под строкой Tet операция: дата, заметка, сумма, чек, изменить и удалить.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Операции под строкой плана.') }}</figcaption>
                 </figure>
                 <p class="text-lg text-stone-700">{{ __('Название строки, по которой уже есть операции, открывает список: дата, примечание и сумма. «Чек» открывает снимок. Если фото нет, надпись серая. «Изменить» правит операцию. «Удалить» возвращает сумму на счёт. Операцию с чеком удалить нельзя. У кредита изменить, удалить или перенести в план можно только последний платёж, после подтверждения: график, строка плана и остаток возвращаются как до этой оплаты. Более ранний платёж так менять нельзя, пока по этому кредиту есть более поздние платежи. Если вместо плана случайно записан факт, в правке выбирается месяц и нажимается «Перенести в план»: факт исчезает, сумма становится строкой плана, деньги возвращаются на счёт. У платежа по кредиту этот перенос тоже доступен только для последнего платежа и возвращает график. Менять можно только текущий месяц. Прошлый месяц закрыт: его операции и план остаются как есть, и датой задним числом туда ничего не записывается.') }}</p>
@@ -318,14 +318,14 @@
             <h2 class="text-lg font-medium">{{ __('Правка и удаление строки') }}</h2>
             <div class="help-wrap mt-3 md:flow-root">
                 <figure class="help-shot mb-3 w-full max-w-sm md:float-left md:mr-5 md:mb-4">
-                    <img src="{{ asset('images/help/edit.jpg') }}" alt="{{ __('Правка строки плана: сумма, категория, дата, счёт, сохранить и отмена.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/edit.jpg') }}" alt="{{ __('Правка строки плана: сумма, категория, дата, счёт, сохранить и отмена.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Правка строки плана.') }}</figcaption>
                 </figure>
                 <p class="text-lg text-stone-700">{{ __('Сумма на карточке или название строки открывает правку позиции плана: сумма, категория, дата и счёт. «Сохранить» записывает изменения. «Удалить» спрашивает подтверждение и убирает строку, только если операций по ней ещё нет. В закрытом месяце эта правка не открывается.') }}</p>
             </div>
             <div class="help-shots mt-4 clear-both grid grid-cols-1 items-start gap-4 md:grid-cols-2">
                 <figure class="w-full max-w-sm">
-                    <img src="{{ asset('images/help/confirm.jpg') }}" alt="{{ __('Окно подтверждения: убрать аванс из плана, кнопки удалить и отмена.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/confirm.jpg') }}" alt="{{ __('Окно подтверждения: убрать аванс из плана, кнопки удалить и отмена.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Перед удалением программа спрашивает ещё раз.') }}</figcaption>
                 </figure>
             </div>
@@ -335,7 +335,7 @@
             <h2 class="text-lg font-medium">{{ __('Перевод') }}</h2>
             <div class="help-wrap mt-3 md:flow-root">
                 <figure class="help-shot mb-3 w-full max-w-sm md:float-left md:mr-5 md:mb-4">
-                    <img src="{{ asset('images/help/transfer.jpg') }}" alt="{{ __('Форма перевода: откуда, куда, сумма, дата, перевести и отмена.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/transfer.jpg') }}" alt="{{ __('Форма перевода: откуда, куда, сумма, дата, перевести и отмена.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Перевод между счетами.') }}</figcaption>
                 </figure>
                 <p class="text-lg text-stone-700">{{ __('Выберите «Откуда», «Куда», сумму и дату, затем «Перевести». Перевод не меняет план месяца и его нельзя удалить. Список переводов — внизу статистики.') }}</p>
@@ -347,7 +347,7 @@
             <h2 class="text-lg font-medium">{{ __('Статистика') }}</h2>
             <div class="help-wrap mt-3 md:flow-root">
                 <figure class="help-shot mb-3 w-full max-w-sm md:float-left md:mr-5 md:mb-4">
-                    <img src="{{ asset('images/help/stats-button.jpg') }}" alt="{{ __('Под структурой бюджета широкая синяя кнопка Статистика.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/stats-button.jpg') }}" alt="{{ __('Под структурой бюджета широкая синяя кнопка Статистика.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Кнопка «Статистика» под структурой бюджета.') }}</figcaption>
                 </figure>
                 <div class="space-y-3 text-lg text-stone-700">
@@ -357,19 +357,19 @@
             </div>
             <div class="help-shots mt-4 clear-both grid grid-cols-1 items-start gap-4 md:grid-cols-2">
                 <figure class="w-full max-w-sm">
-                    <img src="{{ asset('images/help/stats.jpg') }}" alt="{{ __('Период статистики: расходы, доход и красная отрицательная разница.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/stats.jpg') }}" alt="{{ __('Период статистики: расходы, доход и красная отрицательная разница.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Период, расходы, доход и разница. Разница красная, когда расходы больше доходов.') }}</figcaption>
                 </figure>
                 <figure class="w-full max-w-sm">
-                    <img src="{{ asset('images/help/stats-cards.jpg') }}" alt="{{ __('Карточки расходов: сигареты, питание со стрелкой и телеком, у каждой полоска и процент.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/stats-cards.jpg') }}" alt="{{ __('Карточки расходов: сигареты, питание со стрелкой и телеком, у каждой полоска и процент.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Карточка показывает факт. Стрелка открывает вложенные.') }}</figcaption>
                 </figure>
                 <figure class="w-full max-w-sm">
-                    <img src="{{ asset('images/help/stats-buy.jpg') }}" alt="{{ __('Под карточкой кафе покупка: дата, заметка латте и сумма.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/stats-buy.jpg') }}" alt="{{ __('Под карточкой кафе покупка: дата, заметка латте и сумма.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Покупки открываются под карточкой.') }}</figcaption>
                 </figure>
                 <figure class="w-full max-w-sm">
-                    <img src="{{ asset('images/help/stats-transfer.jpg') }}" alt="{{ __('Перевод с дебетовой карты на наличные, дата и сумма.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/stats-transfer.jpg') }}" alt="{{ __('Перевод с дебетовой карты на наличные, дата и сумма.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Переводы внизу и в разницу не входят.') }}</figcaption>
                 </figure>
             </div>
@@ -391,11 +391,11 @@
             </div>
             <div class="help-shots mt-4 clear-both grid grid-cols-1 items-start gap-4 md:grid-cols-2">
                 <figure class="w-full max-w-sm">
-                    <img src="{{ asset('images/help/category.jpg') }}" alt="{{ __('Новая категория: название, расход или поступление, материнская и набор значков.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/category.jpg') }}" alt="{{ __('Новая категория: название, расход или поступление, материнская и набор значков.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Новая категория и значок.') }}</figcaption>
                 </figure>
                 <figure class="w-full max-w-sm">
-                    <img src="{{ asset('images/help/repeat.jpg') }}" alt="{{ __('Список категорий с галочками «повторяется каждый период».') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/repeat.jpg') }}" alt="{{ __('Список категорий с галочками «повторяется каждый период».') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Галочка ставит категорию в план каждого месяца.') }}</figcaption>
                 </figure>
             </div>
@@ -405,7 +405,7 @@
             <h2 class="text-lg font-medium">{{ __('Счета') }}</h2>
             <div class="help-wrap mt-3 md:flow-root">
                 <figure class="help-shot mb-3 w-full max-w-sm md:float-left md:mr-5 md:mb-4">
-                    <img src="{{ asset('images/help/accounts.jpg') }}" alt="{{ __('Открытый список расчётных счетов и свёрнутый накопительный.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/accounts.jpg') }}" alt="{{ __('Открытый список расчётных счетов и свёрнутый накопительный.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Два списка счетов. Копилка лежит в накопительном.') }}</figcaption>
                 </figure>
                 <p class="text-lg text-stone-700">{{ __('Счета — вкладка «Счета» внизу. Они лежат в двух списках: «Расчётный счёт» и «Накопительный счёт». Список открывается по круглой стрелке справа. «Создать новый счёт» показывает поля. При изменении счёта можно править остаток. У накопительного счёта можно указать процент годовых: каждый день к остатку добавляются проценты. Удалить счёт можно, только если на нём ноль и переводов не было.') }}</p>
@@ -416,7 +416,7 @@
             <h2 class="text-lg font-medium">{{ __('Настройки') }}</h2>
             <div class="help-wrap mt-3 md:flow-root">
                 <figure class="help-shot mb-3 w-full max-w-sm md:float-left md:mr-5 md:mb-4">
-                    <img src="{{ asset('images/help/profile.jpg') }}" alt="{{ __('Профиль: почта, кнопки сменить почту и сменить пароль.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/profile.jpg') }}" alt="{{ __('Профиль: почта, кнопки сменить почту и сменить пароль.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Почта и пароль.') }}</figcaption>
                 </figure>
                 <div class="space-y-3 text-lg text-stone-700">
@@ -451,7 +451,7 @@
             <h2 class="text-lg font-medium">{{ __('Хранение конфиденциальной информации') }}</h2>
             <div class="help-wrap mt-3 md:flow-root">
                 <figure class="help-shot mb-3 w-full max-w-sm md:float-left md:mr-5 md:mb-4">
-                    <img src="{{ asset('images/help/vault-gate.jpg') }}?v=2" alt="{{ __('Вход в раздел хранения конфиденциальной информации: поле пароля аккаунта и кнопка Открыть.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/vault-gate.jpg') }}?v=2" alt="{{ __('Вход в раздел хранения конфиденциальной информации: поле пароля аккаунта и кнопка Открыть.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Пароль аккаунта. Запомнить нельзя.') }}</figcaption>
                 </figure>
                 <div class="space-y-3 text-lg text-stone-700">
@@ -462,15 +462,15 @@
             </div>
             <div class="help-shots mt-4 clear-both grid grid-cols-1 items-start gap-4 md:grid-cols-2">
                 <figure class="w-full max-w-sm">
-                    <img src="{{ asset('images/help/vault-groups.jpg') }}?v=2" alt="{{ __('Список разделов: Банковские коды и кнопка Новый раздел.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/vault-groups.jpg') }}?v=2" alt="{{ __('Список разделов: Банковские коды и кнопка Новый раздел.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Разделы. Можно создать новый или открыть существующий.') }}</figcaption>
                 </figure>
                 <figure class="w-full max-w-sm">
-                    <img src="{{ asset('images/help/vault-codes.jpg') }}?v=2" alt="{{ __('Коды в разделе Банковские коды: pin1 и интернет-банк закрыты точками, глаз, изменить и удалить.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/vault-codes.jpg') }}?v=2" alt="{{ __('Коды в разделе Банковские коды: pin1 и интернет-банк закрыты точками, глаз, изменить и удалить.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Код закрыт точками. Глаз показывает его.') }}</figcaption>
                 </figure>
                 <figure class="w-full max-w-sm">
-                    <img src="{{ asset('images/help/vault-delete.jpg') }}?v=2" alt="{{ __('Удаление кода: запрос пароля аккаунта, кнопки Удалить и Отмена.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/vault-delete.jpg') }}?v=2" alt="{{ __('Удаление кода: запрос пароля аккаунта, кнопки Удалить и Отмена.') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Удаление снова спрашивает пароль.') }}</figcaption>
                 </figure>
             </div>
@@ -492,7 +492,7 @@
             <h2 class="text-lg font-medium">{{ __('Телефон') }}</h2>
             <div class="help-wrap mt-3 md:flow-root">
                 <figure class="help-shot mb-3 w-full max-w-sm md:float-left md:mr-5 md:mb-4">
-                    <img src="{{ asset('images/help/install.jpg') }}" alt="{{ __('Плашка обновления и установка на экран: кнопка Установить и шаги Safari «На экран Домой».') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
+                    <img loading="lazy" src="{{ asset('images/help/install.jpg') }}" alt="{{ __('Плашка обновления и установка на экран: кнопка Установить и шаги Safari «На экран Домой».') }}" class="w-full rounded-2xl ring-1 ring-stone-900/10">
                     <figcaption class="mt-2 text-base text-stone-600">{{ __('Обновление и установка. На iPhone — Safari и «На экран Домой».') }}</figcaption>
                 </figure>
                 <div class="space-y-3 text-lg text-stone-700">

@@ -69,6 +69,8 @@ class Dashboard extends Component
 
     public ?int $quickCategoryId = null;
 
+    private ?int $quickCategoryIdBeforeUpdate = null;
+
     public ?int $quickLineId = null;
 
     public string $quickDate = '';
@@ -268,10 +270,11 @@ class Dashboard extends Component
             return;
         }
 
+        $previousCategoryId = $this->quickCategoryId;
         $this->quickCategoryId = $category->id;
         $this->quickLineId = null;
         $this->quickCategoryTreeOpen = false;
-        $this->fillQuickExpenseFromCategory();
+        $this->fillQuickExpenseFromCategory($previousCategoryId);
     }
 
     public function revealOperationDate(): void
@@ -323,10 +326,15 @@ class Dashboard extends Component
         $this->resetErrorBag(['transferFromId', 'transferToId', 'transferAmount', 'transferDate', 'transferNote']);
     }
 
+    public function updatingQuickCategoryId(): void
+    {
+        $this->quickCategoryIdBeforeUpdate = $this->quickCategoryId;
+    }
+
     public function updatedQuickCategoryId(): void
     {
         $this->quickLineId = null;
-        $this->fillQuickExpenseFromCategory();
+        $this->fillQuickExpenseFromCategory($this->quickCategoryIdBeforeUpdate);
     }
 
     public function addOperation(PeriodGenerator $periods): void
@@ -691,7 +699,7 @@ class Dashboard extends Component
             ->values();
     }
 
-    private function fillQuickExpenseFromCategory(): void
+    private function fillQuickExpenseFromCategory(?int $previousCategoryId = null): void
     {
         if ($this->quickKind !== 'expense') {
             return;
@@ -705,7 +713,7 @@ class Dashboard extends Component
         $category = $this->quickExpenseCategory();
 
         if ($category === null || ! $this->categoryAllowsLastPaymentFill($category)) {
-            $this->quickAmount = '';
+            $this->clearQuickAmountUnlessTyped($previousCategoryId);
             $this->quickAccountId = $fallbackAccountId;
 
             return;
@@ -714,7 +722,7 @@ class Dashboard extends Component
         $transaction = $this->lastPaymentForCategory($category);
 
         if ($transaction === null) {
-            $this->quickAmount = '';
+            $this->clearQuickAmountUnlessTyped($previousCategoryId);
             $this->quickAccountId = $fallbackAccountId;
 
             return;
@@ -731,6 +739,27 @@ class Dashboard extends Component
         }
 
         $this->quickAccountId = $fallbackAccountId;
+    }
+
+    private function clearQuickAmountUnlessTyped(?int $previousCategoryId): void
+    {
+        if ($previousCategoryId !== null) {
+            $previous = Category::query()
+                ->where('household_id', $this->household()->id)
+                ->where('type', CashflowType::Expense)
+                ->whereNull('archived_at')
+                ->find($previousCategoryId);
+
+            if ($previous instanceof Category && $this->categoryAllowsLastPaymentFill($previous)) {
+                $lastPayment = $this->lastPaymentForCategory($previous);
+
+                if ($lastPayment instanceof Transaction && Money::normalize($this->quickAmount) === Money::toInput((int) $lastPayment->amount_cents)) {
+                    $this->quickAmount = '';
+
+                    return;
+                }
+            }
+        }
     }
 
     private function quickExpenseCategory(): ?Category

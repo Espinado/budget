@@ -27,7 +27,7 @@
     <div class="mt-3 grid grid-cols-1 gap-3 {{ $quickIsExpense ? '' : 'sm:grid-cols-2' }}">
         <label class="block">
             <span class="text-base text-stone-500">{{ __('Сумма, €') }}</span>
-            <input @if ($quickIsExpense) wire:model.live="quickAmount" @else wire:model="quickAmount" @endif data-money inputmode="decimal" placeholder="10,00" class="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2 text-lg outline-none focus:border-sky-500 {{ $errors->has('quickAmount') ? 'field-invalid' : '' }}">
+            <input wire:model="quickAmount" @if ($quickIsExpense) data-quick-expense-amount @endif data-money inputmode="decimal" placeholder="10,00" class="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2 text-lg outline-none focus:border-sky-500 {{ $errors->has('quickAmount') ? 'field-invalid' : '' }}">
             @error('quickAmount') <p class="mt-1 text-base text-rose-700">{{ $message }}</p> @enderror
         </label>
 

@@ -1,5 +1,5 @@
-const VERSION = 'family-money-24';
-const CACHE = 'family-money-budget-24';
+const VERSION = 'family-money-25';
+const CACHE = 'family-money-budget-25';
 const SHELL = [
     '/offline-budget.js',
     '/site-reachable.js',
@@ -157,9 +157,23 @@ function offlinePage() {
     );
 }
 
+function hashedBuild(url) {
+    return url.pathname.startsWith('/build/assets/');
+}
+
 async function shellFile(request) {
+    const url = new URL(request.url);
+
+    if (hashedBuild(url)) {
+        const cached = await caches.match(request);
+
+        if (cached) {
+            return cached;
+        }
+    }
+
     try {
-        const fresh = await fetch(request, { cache: 'no-store' });
+        const fresh = await fetch(request, hashedBuild(url) ? undefined : { cache: 'no-store' });
 
         if (fresh.ok) {
             const cache = await caches.open(CACHE);

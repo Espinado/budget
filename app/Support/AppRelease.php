@@ -10,6 +10,50 @@ final class AppRelease
 {
     public static function current(): string
     {
+        $stored = self::stored();
+
+        if ($stored !== null) {
+            return $stored;
+        }
+
+        return self::remember();
+    }
+
+    public static function remember(): string
+    {
+        $version = self::scan();
+        $path = self::path();
+        $directory = dirname($path);
+
+        if (! is_dir($directory)) {
+            mkdir($directory, 0775, true);
+        }
+
+        file_put_contents($path, $version, LOCK_EX);
+
+        return $version;
+    }
+
+    public static function path(): string
+    {
+        return base_path('bootstrap/cache/app-release');
+    }
+
+    private static function stored(): ?string
+    {
+        $path = self::path();
+
+        if (! is_file($path)) {
+            return null;
+        }
+
+        $version = trim((string) file_get_contents($path));
+
+        return $version !== '' ? $version : null;
+    }
+
+    private static function scan(): string
+    {
         $latest = 0;
         $bytes = 0;
         $count = 0;
@@ -47,4 +91,3 @@ final class AppRelease
         return $latest.'-'.$count.'-'.$bytes;
     }
 }
-

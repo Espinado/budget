@@ -190,8 +190,15 @@ document.getElementById('update-button')?.addEventListener('click', (event) => {
     window.setTimeout(() => window.location.reload(), 200);
 });
 
+let lastVersionCheckAt = 0;
+
 function watchForUpdates() {
-    checkAppVersion();
+    const now = Date.now();
+
+    if (now - lastVersionCheckAt >= 1000) {
+        lastVersionCheckAt = now;
+        checkAppVersion();
+    }
 
     if (!('serviceWorker' in navigator)) {
         return;
