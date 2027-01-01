@@ -14,40 +14,40 @@
                     @endguest
                 </div>
             </div>
-            <img src="{{ asset('images/help/month.jpg') }}" alt="{{ __('Месяц: какая часть уже прошла и сколько дней осталось.') }}" class="rounded-2xl shadow-sm ring-1 ring-stone-900/10" style="width: 12.5rem; max-height: 11rem; object-fit: cover; object-position: top">
+            <img loading="lazy" src="{{ asset('images/help/month.jpg') }}" alt="{{ __('Месяц: какая часть уже прошла и сколько дней осталось.') }}" class="rounded-2xl shadow-sm ring-1 ring-stone-900/10" style="width: 12.5rem; max-height: 11rem; object-fit: cover; object-position: top">
         </div>
 
         <div class="space-y-3">
             <article class="flex flex-wrap items-center gap-4 rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5">
-                <img src="{{ asset('images/help/food.jpg') }}" alt="{{ __('Питание: уже потрачено и план на одной строке.') }}" class="rounded-2xl ring-1 ring-stone-900/10" style="width: 12.5rem; max-height: 11rem; object-fit: cover; object-position: top">
+                <img loading="lazy" src="{{ asset('images/help/food.jpg') }}" alt="{{ __('Питание: уже потрачено и план на одной строке.') }}" class="rounded-2xl ring-1 ring-stone-900/10" style="width: 12.5rem; max-height: 11rem; object-fit: cover; object-position: top">
                 <div class="min-w-0 flex-1" style="flex: 1 1 16rem">
                     <h2 class="text-lg font-medium">{{ __('Просто') }}</h2>
                     <p class="mt-2 text-lg text-stone-700">{{ __('План и то, что уже потратили, стоят рядом. Сразу видно, сколько можно тратить в день и не остаться без денег к концу месяца.') }}</p>
                 </div>
             </article>
             <article class="flex flex-wrap items-center gap-4 rounded-3xl bg-tide-soft p-4 ring-1 ring-stone-900/5 sm:p-5">
-                <img src="{{ asset('images/help/family.jpg') }}" alt="{{ __('Семья: приглашение второго человека в тот же бюджет.') }}" class="rounded-2xl bg-white ring-1 ring-stone-900/10" style="width: 12.5rem; max-height: 11rem; object-fit: cover; object-position: top">
+                <img loading="lazy" src="{{ asset('images/help/family.jpg') }}" alt="{{ __('Семья: приглашение второго человека в тот же бюджет.') }}" class="rounded-2xl bg-white ring-1 ring-stone-900/10" style="width: 12.5rem; max-height: 11rem; object-fit: cover; object-position: top">
                 <div class="min-w-0 flex-1" style="flex: 1 1 16rem">
                     <h2 class="text-lg font-medium">{{ __('Вместе') }}</h2>
                     <p class="mt-2 text-lg text-stone-700">{{ __('Муж и жена ведут один бюджет. Когда один записал покупку, второй видит те же суммы, без пересылки скриншотов.') }}</p>
                 </div>
             </article>
             <article class="flex flex-wrap items-center gap-4 rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5">
-                <img src="{{ asset('images/help/wallets.jpg') }}" alt="{{ __('Счета: наличные, карты и копилка отдельно от накоплений.') }}" class="rounded-2xl ring-1 ring-stone-900/10" style="width: 12.5rem; max-height: 11rem; object-fit: cover; object-position: top">
+                <img loading="lazy" src="{{ asset('images/help/wallets.jpg') }}" alt="{{ __('Счета: наличные, карты и копилка отдельно от накоплений.') }}" class="rounded-2xl ring-1 ring-stone-900/10" style="width: 12.5rem; max-height: 11rem; object-fit: cover; object-position: top">
                 <div class="min-w-0 flex-1" style="flex: 1 1 16rem">
                     <h2 class="text-lg font-medium">{{ __('Где лежат деньги') }}</h2>
                     <p class="mt-2 text-lg text-stone-700">{{ __('Наличные, карты и копилка на одном экране. Перекладка между своими счетами не выглядит как расход. Запас легко не потратить случайно.') }}</p>
                 </div>
             </article>
             <article class="flex flex-wrap items-center gap-4 rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5">
-                <img src="{{ asset('images/help/expenses.jpg') }}" alt="{{ __('Расходы: видно, где план уже закрыт и где потратили больше.') }}" class="rounded-2xl ring-1 ring-stone-900/10" style="width: 12.5rem; max-height: 11rem; object-fit: cover; object-position: top">
+                <img loading="lazy" src="{{ asset('images/help/expenses.jpg') }}" alt="{{ __('Расходы: видно, где план уже закрыт и где потратили больше.') }}" class="rounded-2xl ring-1 ring-stone-900/10" style="width: 12.5rem; max-height: 11rem; object-fit: cover; object-position: top">
                 <div class="min-w-0 flex-1" style="flex: 1 1 16rem">
                     <h2 class="text-lg font-medium">{{ __('Перерасход виден сразу') }}</h2>
                     <p class="mt-2 text-lg text-stone-700">{{ __('Карточка краснеет, только когда потратили больше плана. Пока укладываетесь, она остаётся спокойной.') }}</p>
                 </div>
             </article>
             <article class="flex flex-wrap items-center gap-4 rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-900/5 sm:p-5">
-                <img src="{{ asset('images/help/balance.jpg') }}" alt="{{ __('Сколько останется и структура расходов полосками.') }}" class="rounded-2xl ring-1 ring-stone-900/10" style="width: 12.5rem; max-height: 11rem; object-fit: cover; object-position: top">
+                <img loading="lazy" src="{{ asset('images/help/balance.jpg') }}" alt="{{ __('Сколько останется и структура расходов полосками.') }}" class="rounded-2xl ring-1 ring-stone-900/10" style="width: 12.5rem; max-height: 11rem; object-fit: cover; object-position: top">
                 <div class="min-w-0 flex-1" style="flex: 1 1 16rem">
                     <h2 class="text-lg font-medium">{{ __('Куда ушли деньги') }}</h2>
                     <p class="mt-2 text-lg text-stone-700">{{ __('В конце месяца видно, сколько останется. Круг показывает, какие траты заняли большую часть.') }}</p>

@@ -26,6 +26,9 @@
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
+
+    # Hashed Vite files can be cached by name. HTML, /budget, and /app-version stay uncached here.
+    RewriteRule ^build/assets/.+\.(?:js|css|woff2?)$ - [E=FM_HASHED_BUILD:1]
 </IfModule>
 
 <IfModule mod_mime.c>
@@ -43,4 +46,5 @@
     <FilesMatch "^(sw\.js|pwa\.js|manifest\.webmanifest|offline-budget\.js|site-reachable\.js)$">
         Header set Cache-Control "no-cache, no-store, must-revalidate"
     </FilesMatch>
+    Header set Cache-Control "public, max-age=31536000, immutable" env=FM_HASHED_BUILD
 </IfModule>

@@ -1595,3 +1595,30 @@ if (document.readyState === 'loading') {
 } else {
     enhanceLanguageSelects();
 }
+
+function syncExpenseRecordButton() {
+    const field = document.querySelector('input[data-quick-expense-amount]');
+
+    if (!(field instanceof HTMLInputElement)) {
+        return;
+    }
+
+    const button = field.closest('form')?.querySelector('.quick-sheet-save');
+
+    if (!(button instanceof HTMLButtonElement) || button.hasAttribute('data-loading')) {
+        return;
+    }
+
+    button.disabled = field.value.trim() === '';
+}
+
+document.addEventListener('input', (event) => {
+    if (event.target instanceof HTMLInputElement && event.target.hasAttribute('data-quick-expense-amount')) {
+        syncExpenseRecordButton();
+    }
+});
+
+document.addEventListener('livewire:init', () => {
+    Livewire.hook('morph.updated', () => syncExpenseRecordButton());
+    Livewire.hook('morphed', () => syncExpenseRecordButton());
+});

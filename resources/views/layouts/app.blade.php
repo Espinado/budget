@@ -315,7 +315,11 @@
             <x-tab-bar />
             <x-more-sheet />
         @endif
-        @livewireScripts
+        @php($livewireAction = request()->route()?->getActionName())
+        @php($livewireClass = is_string($livewireAction) ? explode('@', $livewireAction)[0] : '')
+        @if ($livewireClass !== '' && is_subclass_of($livewireClass, \Livewire\Component::class))
+            @livewireScripts
+        @endif
         <script>
             (function () {
                 const trap = document.createElement('input');
